@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="PassiveData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/passives/passive_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "cpu_overclock"
+nombre_clave = "PASIVO_CPU"
+descripcion_clave = "DESC_CPU_OVERCLOCK"
+icono = "res://assets/ui/icono_pasivo_cpu.png"
+nivel_max = 5
+efecto = 2
+valor = 0.08
+efecto_secundario = 3
+valor_secundario = 0.05

@@ -1,0 +1,123 @@
+[gd_resource type="Resource" script_class="StageData" format=3]
+
+[ext_resource type="Script" path="res://scripts/systems/stage_data.gd" id="1_dkmqw"]
+
+[resource]
+script = ExtResource("1_dkmqw")
+nombre_clave = "ETAPA_NUBE"
+ruta_tileset = "res://assets/tilesets/nube.png"
+duracion_segundos = 600
+mult_vida = 1.25
+mult_velocidad = 1.1
+mult_dano = 1.15
+tramos = [{
+"densidad_min": 12.0,
+"eventos": [],
+"intervalo_spawn": 1.2,
+"minuto_desde": 0,
+"roster": [{
+"cantidad_lote": 2,
+"elite": false,
+"peso": 6.0,
+"tipo": "popup"
+}, {
+"cantidad_lote": 2,
+"elite": false,
+"peso": 6.0,
+"tipo": "gusano"
+}]
+}, {
+"densidad_min": 18.0,
+"eventos": ["lluvia_popups"],
+"intervalo_spawn": 1.0,
+"minuto_desde": 2,
+"roster": [{
+"cantidad_lote": 2,
+"elite": false,
+"peso": 7.0,
+"tipo": "popup"
+}, {
+"cantidad_lote": 4,
+"elite": false,
+"peso": 6.0,
+"tipo": "spam"
+}, {
+"cantidad_lote": 2,
+"elite": false,
+"peso": 5.0,
+"tipo": "gusano"
+}]
+}, {
+"densidad_min": 26.0,
+"eventos": ["lluvia_popups", "pantallazo_azul"],
+"intervalo_spawn": 0.85,
+"miniboss": {
+"cantidad": 4,
+"minuto": 5.0,
+"tipo": "popup"
+},
+"minuto_desde": 5,
+"roster": [{
+"cantidad_lote": 3,
+"elite": false,
+"peso": 8.0,
+"tipo": "popup"
+}, {
+"cantidad_lote": 4,
+"elite": false,
+"peso": 6.0,
+"tipo": "spam"
+}, {
+"cantidad_lote": 2,
+"elite": false,
+"peso": 3.0,
+"tipo": "bug"
+}]
+}, {
+"densidad_min": 34.0,
+"eventos": ["sobrecarga", "lluvia_popups"],
+"intervalo_spawn": 0.7,
+"minuto_desde": 7,
+"roster": [{
+"cantidad_lote": 3,
+"elite": false,
+"peso": 8.0,
+"tipo": "popup"
+}, {
+"cantidad_lote": 5,
+"elite": false,
+"peso": 7.0,
+"tipo": "spam"
+}, {
+"cantidad_lote": 3,
+"elite": false,
+"peso": 5.0,
+"tipo": "gusano"
+}, {
+"cantidad_lote": 1,
+"elite": false,
+"peso": 3.0,
+"tipo": "troyano"
+}]
+}, {
+"densidad_min": 42.0,
+"eventos": ["lluvia_popups", "sobrecarga"],
+"intervalo_spawn": 0.6,
+"minuto_desde": 9,
+"roster": [{
+"cantidad_lote": 6,
+"elite": false,
+"peso": 8.0,
+"tipo": "spam"
+}, {
+"cantidad_lote": 4,
+"elite": false,
+"peso": 7.0,
+"tipo": "popup"
+}, {
+"cantidad_lote": 3,
+"elite": false,
+"peso": 5.0,
+"tipo": "bug"
+}]
+}]

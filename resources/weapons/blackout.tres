@@ -1,0 +1,31 @@
+[gd_resource type="Resource" script_class="WeaponData" load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://scripts/weapons/weapon_data.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/weapons/weapon_stats.gd" id="2"]
+
+[sub_resource type="Resource" id="s1"]
+script = ExtResource("2")
+dano = 60
+cadencia = 0.7
+proyectiles = 1
+penetracion = 0
+velocidad = 190
+radio = 95
+prob_critico = 0.1
+mult_critico = 2.0
+rango = 220
+aturdir = 2.0
+color = Color(1.000000, 0.831373, 0.000000, 1)
+
+[resource]
+script = ExtResource("1")
+nombre = "Blackout"
+descripcion_clave = "DESC_BLACKOUT"
+modo = 2
+niveles = [SubResource("s1")]
+icono = "res://assets/ui/icono_arma_blackout.png"
+textura_proyectil = ""
+sfx = "disparo_emp"
+evoluciona_a = ""
+pasivo_requerido = ""
+base = "res://resources/weapons/pulso_emp.tres"

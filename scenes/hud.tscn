@@ -1,0 +1,158 @@
+[gd_scene load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/hud.gd" id="1"]
+[ext_resource type="Texture2D" path="res://assets/ui/icono_vida.png" id="2"]
+[ext_resource type="Texture2D" path="res://assets/ui/icono_escaneo.png" id="3"]
+[ext_resource type="Texture2D" path="res://assets/ui/icono_bajas.png" id="4"]
+[ext_resource type="Texture2D" path="res://assets/sprites/icono_infeccion.png" id="5"]
+
+[node name="HUD" type="CanvasLayer"]
+script = ExtResource("1")
+
+[node name="Margen" type="MarginContainer" parent="."]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Columna" type="VBoxContainer" parent="Margen"]
+layout_mode = 2
+theme_override_constants/separation = 2
+
+[node name="FilaVida" type="HBoxContainer" parent="Margen/Columna"]
+layout_mode = 2
+theme_override_constants/separation = 3
+
+[node name="IconoVida" type="TextureRect" parent="Margen/Columna/FilaVida"]
+custom_minimum_size = Vector2(12, 12)
+layout_mode = 2
+texture = ExtResource("2")
+
+[node name="BarraVida" type="ProgressBar" parent="Margen/Columna/FilaVida"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 14)
+layout_mode = 2
+size_flags_horizontal = 3
+show_percentage = false
+
+[node name="BarraXP" type="ProgressBar" parent="Margen/Columna"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 14)
+layout_mode = 2
+show_percentage = false
+
+[node name="FilaInfeccion" type="HBoxContainer" parent="Margen/Columna"]
+layout_mode = 2
+theme_override_constants/separation = 3
+
+[node name="IconoInfeccion" type="TextureRect" parent="Margen/Columna/FilaInfeccion"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(12, 12)
+layout_mode = 2
+texture = ExtResource("5")
+
+[node name="BarraInfeccion" type="ProgressBar" parent="Margen/Columna/FilaInfeccion"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 10)
+layout_mode = 2
+size_flags_horizontal = 3
+show_percentage = false
+
+[node name="FilaBoss" type="HBoxContainer" parent="Margen/Columna"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+theme_override_constants/separation = 3
+
+[node name="EtiquetaBoss" type="Label" parent="Margen/Columna/FilaBoss"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 8
+
+[node name="BarraBoss" type="ProgressBar" parent="Margen/Columna/FilaBoss"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(0, 10)
+size_flags_horizontal = 3
+show_percentage = false
+
+[node name="FilaEscaneo" type="HBoxContainer" parent="Margen/Columna"]
+layout_mode = 2
+theme_override_constants/separation = 3
+
+[node name="IconoEscaneo" type="TextureRect" parent="Margen/Columna/FilaEscaneo"]
+custom_minimum_size = Vector2(12, 12)
+layout_mode = 2
+texture = ExtResource("3")
+
+[node name="BarraEscaneo" type="ProgressBar" parent="Margen/Columna/FilaEscaneo"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 14)
+layout_mode = 2
+size_flags_horizontal = 3
+show_percentage = false
+
+[node name="EtiquetaEscaneo" type="Label" parent="Margen/Columna/FilaEscaneo"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "0%"
+
+[node name="FilaInfo" type="HBoxContainer" parent="Margen/Columna"]
+layout_mode = 2
+theme_override_constants/separation = 3
+
+[node name="FilaArmas" type="HBoxContainer" parent="Margen/Columna"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 2
+
+[node name="FilaPasivos" type="HBoxContainer" parent="Margen/Columna"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 2
+
+[node name="EtiquetaNivel" type="Label" parent="Margen/Columna/FilaInfo"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Nivel 1"
+
+[node name="Separador" type="Control" parent="Margen/Columna/FilaInfo"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="IconoBajas" type="TextureRect" parent="Margen/Columna/FilaInfo"]
+custom_minimum_size = Vector2(12, 12)
+layout_mode = 2
+texture = ExtResource("4")
+
+[node name="EtiquetaBajas" type="Label" parent="Margen/Columna/FilaInfo"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "0"
+
+[node name="Aviso" type="Label" parent="."]
+unique_name_in_owner = true
+visible = false
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -90.0
+offset_top = 46.0
+offset_right = 90.0
+offset_bottom = 62.0
+horizontal_alignment = 1
+
+[node name="Resultado" type="Label" parent="."]
+unique_name_in_owner = true
+visible = false
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -85.0
+offset_top = -10.0
+offset_right = 85.0
+offset_bottom = 10.0
+horizontal_alignment = 1
+vertical_alignment = 1
+theme_override_font_sizes/font_size = 12

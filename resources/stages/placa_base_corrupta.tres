@@ -1,0 +1,128 @@
+[gd_resource type="Resource" script_class="StageData" format=3]
+
+[ext_resource type="Script" path="res://scripts/systems/stage_data.gd" id="1_wgsra"]
+
+[resource]
+script = ExtResource("1_wgsra")
+nombre_clave = "ETAPA_PLACA_CORRUPTA"
+ruta_tileset = "res://assets/tilesets/placa_base.png"
+duracion_segundos = 600
+mult_vida = 1.35
+mult_velocidad = 1.15
+mult_dano = 1.2
+tramos = [{
+"densidad_min": 12.0,
+"eventos": [],
+"intervalo_spawn": 1.15,
+"minuto_desde": 0,
+"roster": [{
+"cantidad_lote": 2,
+"elite": false,
+"peso": 7.0,
+"tipo": "gusano"
+}, {
+"cantidad_lote": 2,
+"elite": false,
+"peso": 5.0,
+"tipo": "bug"
+}]
+}, {
+"densidad_min": 18.0,
+"eventos": ["pantallazo_azul"],
+"intervalo_spawn": 0.95,
+"minuto_desde": 2,
+"roster": [{
+"cantidad_lote": 2,
+"elite": false,
+"peso": 6.0,
+"tipo": "gusano"
+}, {
+"cantidad_lote": 2,
+"elite": false,
+"peso": 6.0,
+"tipo": "bug"
+}, {
+"cantidad_lote": 3,
+"elite": false,
+"peso": 5.0,
+"tipo": "spam"
+}]
+}, {
+"densidad_min": 26.0,
+"eventos": ["sobrecarga"],
+"intervalo_spawn": 0.8,
+"miniboss": {
+"cantidad": 3,
+"minuto": 5.0,
+"tipo": "bug"
+},
+"minuto_desde": 5,
+"roster": [{
+"cantidad_lote": 3,
+"elite": false,
+"peso": 8.0,
+"tipo": "bug"
+}, {
+"cantidad_lote": 2,
+"elite": false,
+"peso": 6.0,
+"tipo": "gusano"
+}, {
+"cantidad_lote": 2,
+"elite": false,
+"peso": 4.0,
+"tipo": "popup"
+}]
+}, {
+"densidad_min": 34.0,
+"eventos": ["pantallazo_azul", "lluvia_popups"],
+"intervalo_spawn": 0.7,
+"minuto_desde": 7,
+"roster": [{
+"cantidad_lote": 3,
+"elite": false,
+"peso": 8.0,
+"tipo": "bug"
+}, {
+"cantidad_lote": 4,
+"elite": false,
+"peso": 6.0,
+"tipo": "spam"
+}, {
+"cantidad_lote": 2,
+"elite": false,
+"peso": 4.0,
+"tipo": "troyano"
+}, {
+"cantidad_lote": 3,
+"elite": false,
+"peso": 5.0,
+"tipo": "gusano"
+}]
+}, {
+"densidad_min": 42.0,
+"eventos": ["sobrecarga", "lluvia_popups"],
+"intervalo_spawn": 0.6,
+"minuto_desde": 9,
+"roster": [{
+"cantidad_lote": 4,
+"elite": false,
+"peso": 9.0,
+"tipo": "bug"
+}, {
+"cantidad_lote": 5,
+"elite": false,
+"peso": 7.0,
+"tipo": "spam"
+}, {
+"cantidad_lote": 3,
+"elite": false,
+"peso": 5.0,
+"tipo": "popup"
+}, {
+"cantidad_lote": 3,
+"elite": false,
+"peso": 5.0,
+"tipo": "gusano"
+}]
+}]

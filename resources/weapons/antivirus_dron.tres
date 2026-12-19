@@ -1,0 +1,87 @@
+[gd_resource type="Resource" script_class="WeaponData" load_steps=8 format=3]
+
+[ext_resource type="Script" path="res://scripts/weapons/weapon_data.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/weapons/weapon_stats.gd" id="2"]
+
+[sub_resource type="Resource" id="s1"]
+script = ExtResource("2")
+dano = 7
+cadencia = 1.2
+proyectiles = 1
+penetracion = 0
+velocidad = 220
+radio = 26
+prob_critico = 0.05
+mult_critico = 2.0
+rango = 150
+aturdir = 0
+color = Color(1.000000, 0.168627, 0.839216, 1)
+
+[sub_resource type="Resource" id="s2"]
+script = ExtResource("2")
+dano = 10
+cadencia = 1.4
+proyectiles = 1
+penetracion = 0
+velocidad = 230
+radio = 27
+prob_critico = 0.05
+mult_critico = 2.0
+rango = 160
+aturdir = 0
+color = Color(1.000000, 0.168627, 0.839216, 1)
+
+[sub_resource type="Resource" id="s3"]
+script = ExtResource("2")
+dano = 13
+cadencia = 1.6
+proyectiles = 1
+penetracion = 0
+velocidad = 240
+radio = 29
+prob_critico = 0.08
+mult_critico = 2.0
+rango = 175
+aturdir = 0
+color = Color(1.000000, 0.168627, 0.839216, 1)
+
+[sub_resource type="Resource" id="s4"]
+script = ExtResource("2")
+dano = 17
+cadencia = 1.8
+proyectiles = 1
+penetracion = 0
+velocidad = 250
+radio = 30
+prob_critico = 0.08
+mult_critico = 2.0
+rango = 190
+aturdir = 0
+color = Color(1.000000, 0.168627, 0.839216, 1)
+
+[sub_resource type="Resource" id="s5"]
+script = ExtResource("2")
+dano = 22
+cadencia = 2.0
+proyectiles = 2
+penetracion = 0
+velocidad = 260
+radio = 32
+prob_critico = 0.15
+mult_critico = 2.0
+rango = 200
+aturdir = 0
+color = Color(1.000000, 0.168627, 0.839216, 1)
+
+[resource]
+script = ExtResource("1")
+nombre = "Antivirus_Drone"
+descripcion_clave = "DESC_ANTIVIRUS_DRON"
+modo = 4
+niveles = [SubResource("s1"), SubResource("s2"), SubResource("s3"), SubResource("s4"), SubResource("s5")]
+icono = "res://assets/ui/icono_arma_dron.png"
+textura_proyectil = "res://assets/sprites/proyectil_dron.png"
+sfx = "disparo_dron"
+evoluciona_a = ""
+pasivo_requerido = ""
+base = ""

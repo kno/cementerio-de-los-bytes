@@ -1,0 +1,97 @@
+keys,es,en
+GAME_TITLE,Cementerio de los Bytes,Graveyard of Bytes
+MENU_PLAY,Jugar,Play
+MENU_OPTIONS,Opciones,Options
+MENU_QUIT,Salir,Quit
+MENU_RESUME,Continuar,Resume
+PAUSE_TITLE,Pausa,Paused
+HUD_HEALTH,Vida,Health
+HUD_XP,XP,XP
+HUD_LEVEL,Nivel,Level
+HUD_KILLS,Bajas,Kills
+HUD_SCAN,Escaneo,Scan
+OPT_MUSIC,Música,Music
+OPT_SFX,Efectos,Effects
+OPT_VOLUME,Volumen,Volume
+OPT_LANGUAGE,Idioma,Language
+OPT_VIBRATION,Vibración,Vibration
+GAME_OVER,Sistema comprometido,System compromised
+RESULT_WIN,¡Escaneo completo!,Scan complete
+LEVEL_UP,¡Subida de nivel!,Level up!
+PANEL_TITLE,Actualización disponible,Update available
+PANEL_SUBTITLE,Elige una actualización,Choose an upgrade
+BTN_REINTENTAR,Reintentar,Retry
+BTN_CUARENTENA,Poner en cuarentena,Quarantine
+BTN_OMITIR,Omitir,Skip
+BTN_INSTALAR,Instalar,Install
+CARD_ARMA_NUEVA,Arma nueva,New weapon
+CARD_ARMA_MEJORA,Mejora de arma,Weapon upgrade
+CARD_PASIVO_NUEVO,Pasivo nuevo,New passive
+CARD_PASIVO_MEJORA,Pasivo mejorado,Passive upgrade
+CARD_EVOLUCION,Evolución,Evolution
+CARD_NIVEL,Nivel %d,Level %d
+PASIVO_RAM,RAM extra,RAM extra
+PASIVO_CPU,CPU Overclock,CPU Overclock
+PASIVO_SSD,SSD,SSD
+PASIVO_VENTILADOR,Ventilador,Cooling Fan
+PASIVO_USB,Cable USB,USB Cable
+PASIVO_POWER,Fuente de poder,Power Supply
+DESC_PING_EXE,Dispara paquetes al virus más cercano.,Fires packets at the nearest virus.
+DESC_FIREWALL_DLL,Aura que quema a los enemigos cercanos.,Aura that burns nearby enemies.
+DESC_PULSO_EMP,Onda expansiva que daña y aturde.,Shockwave that damages and stuns.
+DESC_SCAN_BEAM,Rayo que perfora varios enemigos.,Beam that pierces several enemies.
+DESC_ANTIVIRUS_DRON,Un dron orbital dispara por ti.,An orbital drone shoots for you.
+DESC_SUDO_STRIKE,Impacto pesado con críticos altos.,Heavy impact with high crits.
+DESC_PING_OF_DEATH,Evolución: enjambre de paquetes letales.,Evolution: a swarm of lethal packets.
+DESC_GREAT_FIREWALL,Evolución: muralla de fuego gigante.,Evolution: a giant wall of fire.
+DESC_BLACKOUT,Evolución: apagón que lo paraliza todo.,Evolution: a blackout that stops everything.
+DESC_DEEP_SCAN,Evolución: escáner profundo y veloz.,Evolution: deep and fast scanner.
+DESC_RAM_EXTRA,Memoria ampliada del sistema.,Expanded system memory.
+DESC_CPU_OVERCLOCK,El procesador lleva al límite.,The processor pushed to its limit.
+DESC_SSD,Las gemas vuelan hacia ti.,Gems fly toward you.
+DESC_VENTILADOR,Refrigeración para disparar más.,Cooling to fire more.
+DESC_CABLE_USB,Conexión directa al núcleo.,Direct connection to the core.
+DESC_FUENTE_PODER,Energía extra para tus armas.,Extra energy for your weapons.
+STAT_DANO,Daño %s,Damage %s
+STAT_CADENCIA,Cadencia %s/s,Rate %s/s
+STAT_PROYECTILES,Proy. %s,Proj. %s
+STAT_PENETRACION,Pen. %s,Pierce %s
+STAT_RADIO,Radio %s,Radius %s
+STAT_ATURDIR,Aturde %s s,Stun %s s
+EF_VIDA_MAX,Vida máx %s,Max HP %s
+EF_CADENCIA,Cadencia %s,Fire rate %s
+EF_VEL_PROYECTIL,Vel. de proyectil %s,Proj. speed %s
+EF_RADIO_IMAN,Radio de recog. %s,Pickup radius %s
+EF_PROYECTILES,Proyectiles %s por nivel,Projectiles %s per level
+EF_PENETRACION,Penetración %s por nivel,Piercing %s per level
+EF_DANO,Daño %s,Damage %s
+ENEMIGO_GUSANO,Gusano,Worm
+ENEMIGO_TROYANO,Troyano,Trojan
+ENEMIGO_POPUP,Popup,Popup
+ENEMIGO_SPAM,Spam,Spam
+ENEMIGO_BUG,Bug,Bug
+ENEMIGO_RANSOMWARE,Ransomware,Ransomware
+JEFE_KERNEL_CORRUPTO,Kernel Corrupto,Corrupt Kernel
+ENEMIGO_ELITE,Élite,Elite
+ETAPA_PLACA_BASE,Placa Base,Mainboard
+ETAPA_DISCO_DURO,Disco Duro,Hard Disk
+ETAPA_NUBE,Nube,Cloud
+ETAPA_PLACA_CORRUPTA,Sector corrupto,Corrupt sector
+ETAPA_NUCLEO,Núcleo del Sistema,System Core
+SELECCION_TITULO,Selecciona etapa,Select stage
+SELECCION_BLOQUEADA,Bloqueada,Locked
+SELECCION_MEJOR,"Mejor: %d bajas · %s","Best: %d kills · %s"
+BTN_VOLVER,Volver,Back
+BTN_SIGUIENTE,Siguiente etapa,Next stage
+BTN_MENU,Menú,Menu
+MENU_OPCIONES_PROXIMO,Opciones próximamente,Options coming soon
+RESULT_ETAPA,Etapa,Stage
+RESULT_TIEMPO,Tiempo,Time
+RESULT_CRIPTO,Cripto-bits ganados,Crypto-bits earned
+EVENTO_PANTALLAZO_AZUL,¡Pantallazo azul!,Blue screen!
+EVENTO_LLUVIA_POPUPS,¡Lluvia de popups!,Popup rain!
+EVENTO_SOBRECARGA,¡Sobrecarga!,Overload!
+OBJETO_BACKUP,Backup,Backup
+OBJETO_DEFRAG,Defrag,Defrag
+OBJETO_FORMATEAR,Formatear,Format
+HUD_INFECCION,Infección,Infection

@@ -1,0 +1,31 @@
+[gd_resource type="Resource" script_class="WeaponData" load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://scripts/weapons/weapon_data.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/weapons/weapon_stats.gd" id="2"]
+
+[sub_resource type="Resource" id="s1"]
+script = ExtResource("2")
+dano = 55
+cadencia = 3.5
+proyectiles = 3
+penetracion = 2
+velocidad = 260
+radio = 0
+prob_critico = 0.3
+mult_critico = 2.5
+rango = 220
+aturdir = 0
+color = Color(0.909804, 0.941176, 1.000000, 1)
+
+[resource]
+script = ExtResource("1")
+nombre = "Ping_of_Death"
+descripcion_clave = "DESC_PING_OF_DEATH"
+modo = 0
+niveles = [SubResource("s1")]
+icono = "res://assets/ui/icono_arma_ping_of_death.png"
+textura_proyectil = ""
+sfx = "disparo_ping"
+evoluciona_a = ""
+pasivo_requerido = ""
+base = "res://resources/weapons/ping_exe.tres"

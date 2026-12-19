@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="PassiveData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/passives/passive_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "fuente_poder"
+nombre_clave = "PASIVO_POWER"
+descripcion_clave = "DESC_FUENTE_PODER"
+icono = "res://assets/ui/icono_pasivo_power.png"
+nivel_max = 5
+efecto = 7
+valor = 0.1
+efecto_secundario = 0
+valor_secundario = 0.0

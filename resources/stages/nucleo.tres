@@ -1,0 +1,168 @@
+[gd_resource type="Resource" script_class="StageData" format=3]
+
+[ext_resource type="Script" path="res://scripts/systems/stage_data.gd" id="1_ysut5"]
+
+[resource]
+script = ExtResource("1_ysut5")
+nombre_clave = "ETAPA_NUCLEO"
+ruta_tileset = "res://assets/tilesets/nucleo.png"
+duracion_segundos = 600
+mult_vida = 1.5
+mult_velocidad = 1.2
+mult_dano = 1.3
+tramos = [{
+"densidad_min": 14.0,
+"eventos": [],
+"intervalo_spawn": 1.1,
+"minuto_desde": 0,
+"roster": [{
+"cantidad_lote": 2,
+"elite": false,
+"peso": 8.0,
+"tipo": "gusano"
+}, {
+"cantidad_lote": 3,
+"elite": false,
+"peso": 4.0,
+"tipo": "spam"
+}]
+}, {
+"densidad_min": 20.0,
+"eventos": ["pantallazo_azul"],
+"intervalo_spawn": 0.95,
+"minuto_desde": 2,
+"roster": [{
+"cantidad_lote": 2,
+"elite": false,
+"peso": 7.0,
+"tipo": "gusano"
+}, {
+"cantidad_lote": 2,
+"elite": false,
+"peso": 5.0,
+"tipo": "bug"
+}, {
+"cantidad_lote": 2,
+"elite": false,
+"peso": 4.0,
+"tipo": "popup"
+}, {
+"cantidad_lote": 3,
+"elite": false,
+"peso": 4.0,
+"tipo": "spam"
+}]
+}, {
+"densidad_min": 26.0,
+"eventos": ["lluvia_popups"],
+"intervalo_spawn": 0.85,
+"minuto_desde": 4,
+"roster": [{
+"cantidad_lote": 2,
+"elite": false,
+"peso": 7.0,
+"tipo": "gusano"
+}, {
+"cantidad_lote": 2,
+"elite": false,
+"peso": 4.0,
+"tipo": "troyano"
+}, {
+"cantidad_lote": 4,
+"elite": false,
+"peso": 5.0,
+"tipo": "spam"
+}, {
+"cantidad_lote": 2,
+"elite": false,
+"peso": 4.0,
+"tipo": "bug"
+}]
+}, {
+"densidad_min": 32.0,
+"eventos": ["pantallazo_azul", "sobrecarga"],
+"intervalo_spawn": 0.7,
+"minuto_desde": 6,
+"roster": [{
+"cantidad_lote": 2,
+"elite": false,
+"peso": 6.0,
+"tipo": "gusano"
+}, {
+"cantidad_lote": 2,
+"elite": false,
+"peso": 5.0,
+"tipo": "troyano"
+}, {
+"cantidad_lote": 2,
+"elite": false,
+"peso": 5.0,
+"tipo": "popup"
+}, {
+"cantidad_lote": 4,
+"elite": false,
+"peso": 5.0,
+"tipo": "spam"
+}, {
+"cantidad_lote": 3,
+"elite": false,
+"peso": 5.0,
+"tipo": "bug"
+}]
+}, {
+"densidad_min": 36.0,
+"eventos": ["lluvia_popups"],
+"intervalo_spawn": 0.65,
+"minuto_desde": 7,
+"roster": [{
+"cantidad_lote": 3,
+"elite": false,
+"peso": 6.0,
+"tipo": "gusano"
+}, {
+"cantidad_lote": 5,
+"elite": false,
+"peso": 6.0,
+"tipo": "spam"
+}, {
+"cantidad_lote": 3,
+"elite": false,
+"peso": 5.0,
+"tipo": "bug"
+}]
+}, {
+"densidad_min": 44.0,
+"eventos": ["sobrecarga", "pantallazo_azul"],
+"intervalo_spawn": 0.55,
+"minuto_desde": 9,
+"roster": [{
+"cantidad_lote": 3,
+"elite": false,
+"peso": 6.0,
+"tipo": "gusano"
+}, {
+"cantidad_lote": 2,
+"elite": false,
+"peso": 5.0,
+"tipo": "troyano"
+}, {
+"cantidad_lote": 5,
+"elite": false,
+"peso": 6.0,
+"tipo": "spam"
+}, {
+"cantidad_lote": 3,
+"elite": false,
+"peso": 5.0,
+"tipo": "bug"
+}, {
+"cantidad_lote": 2,
+"elite": false,
+"peso": 4.0,
+"tipo": "popup"
+}]
+}]
+jefe = {
+"escena": "res://scenes/enemies/kernel_corrupto.tscn",
+"minuto": 7.0
+}

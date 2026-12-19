@@ -1,0 +1,87 @@
+[gd_resource type="Resource" script_class="WeaponData" load_steps=8 format=3]
+
+[ext_resource type="Script" path="res://scripts/weapons/weapon_data.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/weapons/weapon_stats.gd" id="2"]
+
+[sub_resource type="Resource" id="s1"]
+script = ExtResource("2")
+dano = 8
+cadencia = 1.5
+proyectiles = 1
+penetracion = 1
+velocidad = 400
+radio = 0
+prob_critico = 0.05
+mult_critico = 2.0
+rango = 140
+aturdir = 0
+color = Color(0.223529, 1.000000, 0.078431, 1)
+
+[sub_resource type="Resource" id="s2"]
+script = ExtResource("2")
+dano = 12
+cadencia = 1.8
+proyectiles = 1
+penetracion = 2
+velocidad = 400
+radio = 0
+prob_critico = 0.05
+mult_critico = 2.0
+rango = 165
+aturdir = 0
+color = Color(0.223529, 1.000000, 0.078431, 1)
+
+[sub_resource type="Resource" id="s3"]
+script = ExtResource("2")
+dano = 17
+cadencia = 2.0
+proyectiles = 1
+penetracion = 2
+velocidad = 400
+radio = 0
+prob_critico = 0.08
+mult_critico = 2.0
+rango = 190
+aturdir = 0
+color = Color(0.223529, 1.000000, 0.078431, 1)
+
+[sub_resource type="Resource" id="s4"]
+script = ExtResource("2")
+dano = 23
+cadencia = 2.3
+proyectiles = 1
+penetracion = 3
+velocidad = 400
+radio = 0
+prob_critico = 0.08
+mult_critico = 2.0
+rango = 215
+aturdir = 0
+color = Color(0.223529, 1.000000, 0.078431, 1)
+
+[sub_resource type="Resource" id="s5"]
+script = ExtResource("2")
+dano = 30
+cadencia = 2.5
+proyectiles = 1
+penetracion = 4
+velocidad = 400
+radio = 0
+prob_critico = 0.12
+mult_critico = 2.0
+rango = 240
+aturdir = 0
+color = Color(0.223529, 1.000000, 0.078431, 1)
+
+[resource]
+script = ExtResource("1")
+nombre = "Scan_Beam"
+descripcion_clave = "DESC_SCAN_BEAM"
+modo = 3
+niveles = [SubResource("s1"), SubResource("s2"), SubResource("s3"), SubResource("s4"), SubResource("s5")]
+icono = "res://assets/ui/icono_arma_scan.png"
+textura_proyectil = ""
+sfx = "disparo_scan"
+evoluciona_a = "res://resources/weapons/deep_scan.tres"
+pasivo_requerido = "ssd"
+base = ""

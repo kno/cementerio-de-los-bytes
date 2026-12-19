@@ -1,0 +1,2038 @@
+extends SceneTree
+## Comprobación headless de la Fase 1 (esqueleto T1 + jugabilidad T2).
+## Uso: godot --headless --path . -s tools/check_project.gd
+## 1) Comprobaciones estáticas (recursos, escenas, scripts, audio, textos).
+## 2) Simulación acelerada de una partida completa: spawner, disparos, bajas,
+##    pool acotado y escaneo al 100 %.
+## Termina con código 1 si falta algo (RED) y 0 si todo está (GREEN).
+
+## Ajustes de la simulación.
+const TIME_SCALE_PRUEBA := 90.0 # el tiempo de juego avanza 90x el real
+const LIMITE_PARED_S := 60.0 # tope de tiempo real de la simulación
+const ENEMIGOS_MEDICION := 250 # a partir de esta población se mide FPS
+## Semilla fija de la partida simulada: GameState siembra los RNG del mundo
+## (grupo "mundo") desde ella, así el desarrollo de la partida (y el orden de
+## las mejoras del panel) es determinista entre ejecuciones. El juego real
+## sigue usando semilla aleatoria por partida (main.gd: semilla_partida = -1).
+## Valor cambiado en T5 (12345 → 54321): con el sorteo diverso (S3), la
+## secuencia determinista de "aceptar siempre la primera opción" de 12345 no
+## llega a offerir ningún pasivo en 7 subidas (sesgo estructural: al inicio
+## hay 2 categorías de arma frente a 1 de pasivo). 54321 da una secuencia
+## variada (arma_nivel, arma, arma_nivel, pasivo, pasivo_nivel, ...) que
+## ejercita obtención y mejora de pasivos.
+const SEMILLA_FIJA := 54321
+
+var fallos: Array[String] = []
+var _gs: Node # GameState, accedido dinámicamente (con -s no hay identificador global).
+
+func _initialize() -> void:
+	# Esperar un frame: los autoloads reciben _ready() cuando el árbol arranca.
+	await process_frame
+	_gs = root.get_node_or_null("GameState")
+	_exige(_gs != null, "autoload GameState no accesible en la simulación")
+	_comprobar_ajustes()
+	_comprobar_autoloads()
+	_comprobar_buses()
+	_comprobar_paleta()
+	_comprobar_theme()
+	_comprobar_assets()
+	_comprobar_audio()
+	_comprobar_traducciones()
+	_comprobar_docs()
+	_comprobar_fase1_t2()
+	_comprobar_fase2()
+	_comprobar_descripciones()
+	_comprobar_sorteo_variedad()
+	await _comprobar_fase3_t6()
+	await _comprobar_fase3_t7()
+	if _gs != null and ResourceLoader.exists("res://scenes/main.tscn"):
+		await _comprobar_panel_nivel()
+		await _simular_partida()
+	await _comprobar_fase3_t8()
+	if fallos.is_empty():
+		print("CHECK OK: Fases 1-3 completas (estático + partida simulada + T6 + T7 + T8)")
+		quit(0)
+	else:
+		for f in fallos:
+			printerr("FALLO: ", f)
+		printerr("CHECK FALLIDO: %d problemas" % fallos.size())
+		quit(1)
+
+func _exige(cond: bool, msg: String) -> void:
+	if not cond:
+		fallos.append(msg)
+
+func _comprobar_ajustes() -> void:
+	_exige(ProjectSettings.get_setting("rendering/renderer/rendering_method") == "gl_compatibility", "renderer no es gl_compatibility")
+	# Orientación vertical portrait (decisión del usuario, bugfix orientacion S2/S3).
+	_exige(ProjectSettings.get_setting("display/window/size/viewport_width") == 180, "viewport_width != 180 (portrait)")
+	_exige(ProjectSettings.get_setting("display/window/size/viewport_height") == 320, "viewport_height != 320 (portrait)")
+	_exige(ProjectSettings.get_setting("display/window/handheld/orientation") == 1, "handheld/orientation != 1 (portrait)")
+	var vw: int = int(ProjectSettings.get_setting("display/window/size/window_width_override", 0))
+	var vh: int = int(ProjectSettings.get_setting("display/window/size/window_height_override", 0))
+	_exige(vw % 180 == 0 and vh % 320 == 0, "el override de ventana (%dx%d) no es múltiplo entero del viewport 180x320" % [vw, vh])
+	_exige(ProjectSettings.get_setting("display/window/stretch/mode") == "canvas_items", "stretch mode != canvas_items")
+	_exige(ProjectSettings.get_setting("display/window/stretch/aspect") == "expand", "aspect != expand")
+	_exige(ProjectSettings.get_setting("rendering/textures/canvas_textures/default_texture_filter") == 0, "filtro de textura no es nearest")
+	for a in ["move_left", "move_right", "move_up", "move_down", "pause"]:
+		_exige(InputMap.has_action(a), "falta acción de input " + a)
+
+func _comprobar_autoloads() -> void:
+	for n in ["GameState", "SaveManager", "AudioManager", "UIManager", "Platform"]:
+		_exige(ProjectSettings.has_setting("autoload/" + n), "falta autoload " + n)
+		_exige(root.has_node(n), "autoload no instanciado: " + n)
+
+func _comprobar_buses() -> void:
+	for b in ["Master", "Música", "SFX", "UI"]:
+		_exige(AudioServer.get_bus_index(b) != -1, "falta bus " + b)
+
+func _comprobar_paleta() -> void:
+	var p = load("res://resources/palette.tres")
+	_exige(p != null, "falta resources/palette.tres")
+	if p:
+		_exige(p.colores().size() <= 16, "la paleta tiene más de 16 colores")
+		_exige(p.fondo == Color("0B0F1A"), "paleta: fondo incorrecto")
+		_exige(p.verde == Color("39FF14"), "paleta: verde incorrecto")
+		_exige(p.cian == Color("00E5FF"), "paleta: cian incorrecto")
+		_exige(p.magenta == Color("FF2BD6"), "paleta: magenta incorrecto")
+		_exige(p.amarillo == Color("FFD400"), "paleta: amarillo incorrecto")
+		_exige(p.rojo == Color("FF3B30"), "paleta: rojo incorrecto")
+
+func _comprobar_theme() -> void:
+	var t = load("res://resources/theme/main_theme.tres") as Theme
+	_exige(t != null, "falta resources/theme/main_theme.tres")
+	if t:
+		for e in ["normal", "hover", "pressed", "disabled", "focus"]:
+			_exige(t.has_stylebox(e, "Button"), "theme: falta stylebox Button/" + e)
+		_exige(t.has_stylebox("panel", "PanelContainer"), "theme: falta PanelContainer/panel")
+		_exige(t.has_stylebox("background", "ProgressBar") and t.has_stylebox("fill", "ProgressBar"), "theme: falta ProgressBar")
+		_exige(t.has_stylebox("panel", "TooltipPanel"), "theme: falta TooltipPanel")
+		_exige(t.default_font != null, "theme: sin fuente por defecto")
+
+func _comprobar_assets() -> void:
+	var lista := [
+		"player_idle_%d", "player_run_%d", "player_hurt_%d", "gusano_walk_%d", "gusano_death_%d",
+	]
+	for base in lista:
+		for i in 4:
+			var ruta: String = "res://assets/sprites/" + (base % i) + ".png"
+			_exige(FileAccess.file_exists(ruta), "falta " + ruta)
+	for r in ["sprites/ping_proyectil.png", "sprites/byte_gema.png", "tilesets/placa_base.png",
+			"ui/icono_vida.png", "ui/icono_xp.png", "ui/icono_bajas.png", "ui/icono_escaneo.png"]:
+		_exige(FileAccess.file_exists("res://assets/" + r), "falta assets/" + r)
+	for f in ["VT323-Regular.ttf"]:
+		_exige(FileAccess.file_exists("res://assets/fonts/" + f), "falta fuente " + f)
+
+func _comprobar_audio() -> void:
+	for n in ["disparo_ping", "impacto", "muerte", "byte", "level_up", "dano"]:
+		_exige(_hay_audio("sfx", n + "_1"), "falta sfx " + n + "_1")
+		_exige(_hay_audio("sfx", n + "_2"), "falta sfx " + n + "_2")
+	for n in ["hover", "click", "confirm", "error"]:
+		_exige(_hay_audio("ui", n + "_1"), "falta ui " + n + "_1")
+	for n in ["capa_1", "capa_2", "capa_3", "menu"]:
+		_exige(_hay_audio("music", n), "falta música " + n)
+
+func _hay_audio(dir: String, nombre: String) -> bool:
+	for ext in ["ogg", "wav"]:
+		if FileAccess.file_exists("res://assets/audio/%s/%s.%s" % [dir, nombre, ext]):
+			return true
+	return false
+
+func _comprobar_traducciones() -> void:
+	_exige(ResourceLoader.exists("res://translations/translations.es.translation"), "falta traducción es compilada")
+	_exige(ResourceLoader.exists("res://translations/translations.en.translation"), "falta traducción en compilada")
+	_exige(TranslationServer.get_locale().begins_with("es"), "locale por defecto no es es")
+	_exige(tr("MENU_PLAY") == "Jugar", "tr(MENU_PLAY) != Jugar en es")
+	_exige(tr("RESULT_WIN") == "¡Escaneo completo!", "tr(RESULT_WIN) != mensaje de victoria en es")
+	TranslationServer.set_locale("en")
+	_exige(tr("MENU_PLAY") == "Play", "tr(MENU_PLAY) != Play en en")
+	_exige(tr("RESULT_WIN") == "Scan complete", "tr(RESULT_WIN) != Scan complete en en")
+	TranslationServer.set_locale("es")
+
+func _comprobar_docs() -> void:
+	for d in ["ASSETS.md", "AUDIO.md", "CREDITS.md"]:
+		_exige(FileAccess.file_exists("res://" + d), "falta " + d)
+
+# --- Fase 1, T2: estáticos ----------------------------------------------------
+
+func _comprobar_fase1_t2() -> void:
+	# La escena principal debe ser la partida (main.tscn), no el boot.
+	_exige(ResourceLoader.exists("res://scenes/main.tscn"), "falta scenes/main.tscn")
+	_exige(str(ProjectSettings.get_setting("application/run/main_scene")) == "res://scenes/main.tscn",
+			"run/main_scene no es res://scenes/main.tscn")
+	# Escenas modulares.
+	for r in ["scenes/player.tscn", "scenes/gusano.tscn", "scenes/hud.tscn", "scenes/ping_proyectil.tscn"]:
+		_exige(ResourceLoader.exists("res://" + r), "falta " + r)
+	# Scripts de los sistemas de T2.
+	for r in [
+		"scripts/main.gd",
+		"scripts/player/player.gd",
+		"scripts/enemies/gusano.gd",
+		"scripts/weapons/weapon_data.gd",
+		"scripts/weapons/ping_proyectil.gd",
+		"scripts/systems/spatial_grid.gd",
+		"scripts/systems/pool_nodos.gd",
+		"scripts/systems/spawner.gd",
+		"scripts/systems/touch_joystick.gd",
+		"scripts/systems/bytes.gd",
+		"scripts/ui/hud.gd",
+		"scripts/ui/damage_numbers.gd",
+	]:
+		_exige(FileAccess.file_exists("res://" + r), "falta " + r)
+	# Datos del arma Ping.exe (WeaponData .tres).
+	var wd = load("res://resources/weapons/ping_exe.tres")
+	_exige(wd != null, "falta resources/weapons/ping_exe.tres")
+	if wd != null:
+		for campo in ["dano", "cadencia", "proyectiles", "penetracion", "velocidad", "prob_critico", "mult_critico", "rango"]:
+			_exige(wd.get(campo) != null, "WeaponData sin campo " + campo)
+
+# --- Fase 2: estáticos ---------------------------------------------------------
+
+const ARMAS_FASE2: Array[String] = [
+	"ping_exe", "firewall_dll", "pulso_emp", "scan_beam", "antivirus_dron", "sudo_strike",
+	"ping_of_death", "great_firewall", "blackout", "deep_scan",
+]
+const PASIVOS_FASE2: Array[String] = ["ram_extra", "cpu_overclock", "ssd", "ventilador", "cable_usb", "fuente_poder"]
+
+func _comprobar_fase2() -> void:
+	# Armas (base + evoluciones) como .tres con WeaponData y niveles de dato.
+	for r in ARMAS_FASE2:
+		var ruta := "res://resources/weapons/%s.tres" % r
+		var wd = null
+		if ResourceLoader.exists(ruta):
+			wd = load(ruta)
+		_exige(wd != null, "falta " + ruta)
+		if wd != null:
+			var niveles = wd.get("niveles")
+			_exige(niveles != null and niveles.size() >= 1, ruta + " sin niveles de WeaponStats")
+			_exige(wd.get("modo") != null, ruta + " sin modo de disparo")
+	# Pasivos como .tres con PassiveData.
+	for r in PASIVOS_FASE2:
+		var ruta := "res://resources/passives/%s.tres" % r
+		var pd = null
+		if ResourceLoader.exists(ruta):
+			pd = load(ruta)
+		_exige(pd != null, "falta " + ruta)
+		if pd != null:
+			_exige(pd.get("id") != null and str(pd.get("id")) != "", ruta + " sin id")
+			_exige(int(pd.get("nivel_max")) >= 2, ruta + " sin nivel_max")
+	# Scripts y escenas del gameplay de Fase 2.
+	for r in [
+		"scripts/weapons/arsenal.gd", "scripts/weapons/weapon_stats.gd",
+		"scripts/weapons/onda_efecto.gd", "scripts/fx/chispa.gd",
+		"scripts/passives/passive_data.gd", "scripts/systems/sorteo.gd",
+		"scripts/ui/level_up_panel.gd", "scenes/level_up_panel.tscn",
+		"scenes/onda_efecto.tscn", "scenes/chispa.tscn",
+	]:
+		_exige(FileAccess.file_exists("res://" + r), "falta " + r)
+	# GameState guarda semilla y cuarentena (sorteo determinista por partida).
+	if _gs != null:
+		_exige(_gs.get("semilla") != null, "GameState sin semilla")
+		_exige(_gs.get("cuarentena") != null, "GameState sin cuarentena")
+	# Sorteo determinista: misma semilla -> mismas opciones; cuarentena respetada.
+	_comprobar_sorteo()
+	# Sfx de disparo por arma nueva.
+	for n in ["disparo_firewall", "disparo_emp", "disparo_scan", "disparo_dron", "disparo_sudo"]:
+		_exige(_hay_audio("sfx", n + "_1"), "falta sfx " + n + "_1")
+	# Sprites provisionales: iconos de armas/pasivos y proyectiles nuevos.
+	for r in _rutas_sprites_fase2():
+		_exige(FileAccess.file_exists("res://assets/" + r), "falta assets/" + r)
+	# Textos nuevos es/en.
+	_exige(tr("PANEL_TITLE") == "Actualización disponible", "tr(PANEL_TITLE) != mensaje es")
+	_exige(tr("BTN_REINTENTAR") == "Reintentar", "tr(BTN_REINTENTAR) != es")
+	_exige(tr("BTN_CUARENTENA") == "Poner en cuarentena", "tr(BTN_CUARENTENA) != es")
+	_exige(tr("BTN_OMITIR") == "Omitir", "tr(BTN_OMITIR) != es")
+	TranslationServer.set_locale("en")
+	_exige(tr("PANEL_TITLE") == "Update available", "tr(PANEL_TITLE) != mensaje en")
+	TranslationServer.set_locale("es")
+
+func _rutas_sprites_fase2() -> Array[String]:
+	var r: Array[String] = []
+	for a in ["ping", "firewall", "emp", "scan", "dron", "sudo", "ping_of_death", "great_firewall", "blackout", "deep_scan"]:
+		r.append("ui/icono_arma_%s.png" % a)
+	for p in ["ram", "cpu", "ssd", "ventilador", "usb", "power"]:
+		r.append("ui/icono_pasivo_%s.png" % p)
+	r.append("sprites/proyectil_sudo.png")
+	r.append("sprites/proyectil_dron.png")
+	r.append("sprites/onda_anillo.png")
+	return r
+
+func _fixture_sorteo(cuarentena: Array[String] = []) -> Dictionary:
+	var armas: Array = []
+	var todas_armas: Array = []
+	for r in ARMAS_FASE2:
+		var ruta := "res://resources/weapons/%s.tres" % r
+		todas_armas.append(ruta)
+	armas.append({"ruta": "res://resources/weapons/ping_exe.tres", "nivel": 2, "nivel_max": 5})
+	var pasivos: Array = []
+	var todos_pasivos: Array = []
+	for r in PASIVOS_FASE2:
+		var ruta := "res://resources/passives/%s.tres" % r
+		todos_pasivos.append(ruta)
+	pasivos.append({"ruta": "res://resources/passives/ram_extra.tres", "nivel": 1, "nivel_max": 5})
+	return {
+		"semilla": 12345, "reintentos": 0,
+		"armas": armas, "pasivos": pasivos,
+		"cuarentena": cuarentena,
+		"evolucion": "",
+		"max_armas": 6, "max_pasivos": 6,
+		"todas_armas": todas_armas, "todos_pasivos": todos_pasivos,
+	}
+
+func _comprobar_sorteo() -> void:
+	var ruta_script := "res://scripts/systems/sorteo.gd"
+	if not ResourceLoader.exists(ruta_script):
+		return # ya reportado como falta
+	var s = load(ruta_script)
+	var f := _fixture_sorteo()
+	var a: Array = s.call("generar", f)
+	var b: Array = s.call("generar", _fixture_sorteo())
+	_exige(a.size() == 3, "el sorteo no devuelve 3 opciones (%d)" % a.size())
+	_exige(JSON.stringify(a) == JSON.stringify(b), "el sorteo no es determinista con la misma semilla")
+	# Sin duplicados.
+	var vistos := {}
+	var duplicado := false
+	for o in a:
+		var id: String = o.get("id")
+		if vistos.has(id):
+			duplicado = true
+		vistos[id] = true
+	_exige(not duplicado, "el sorteo devolvió opciones duplicadas")
+	# Cuarentena: la opción excluida no vuelve a salir.
+	if not a.is_empty():
+		var id_excluida: String = a[0].get("id")
+		var excluida: Array[String] = [id_excluida]
+		for c in range(5):
+			var f2 := _fixture_sorteo(excluida)
+			f2["reintentos"] = c
+			var r: Array = s.call("generar", f2)
+			for o in r:
+				_exige(str(o.get("id")) != id_excluida,
+						"la opción en cuarentena (%s) siguió saliendo en el sorteo" % id_excluida)
+
+# --- T5 (S1/S4): descripciones en los Resources --------------------------------
+
+## Cada WeaponData/PassiveData lleva clave de descripción y genera texto no
+## vacío en es y en, con números reales del recurso y sin claves sin resolver.
+func _comprobar_descripciones() -> void:
+	print("-- T5: descripciones de armas y pasivos (S1/S4) --")
+	for r in ARMAS_FASE2:
+		var ruta := "res://resources/weapons/%s.tres" % r
+		var wd = null
+		if ResourceLoader.exists(ruta):
+			wd = load(ruta)
+		if wd == null:
+			continue # ya reportado como falta
+		_exige(wd.has_method("descripcion"), ruta + ": WeaponData sin descripcion()")
+		_exige(str(wd.get("descripcion_clave")) != "", ruta + ": WeaponData sin descripcion_clave")
+		if not wd.has_method("descripcion"):
+			continue
+		TranslationServer.set_locale("es")
+		var d_es: String = str(wd.call("descripcion"))
+		var d_es_m: String = str(wd.call("descripcion", 1, 2))
+		TranslationServer.set_locale("en")
+		var d_en: String = str(wd.call("descripcion"))
+		_exige(d_es != "", ruta + ": descripción es vacía")
+		_exige(d_en != "", ruta + ": descripción en vacía")
+		_exige(d_es_m != "", ruta + ": descripción de mejora es vacía")
+		_exige(_tiene_numero(d_es), ruta + ": descripción es sin números")
+		_exige(not _clave_filtrada(d_es, ["DESC_", "STAT_"]), \
+				ruta + ": clave de traducción sin resolver en es (%s)" % d_es)
+		_exige(not _clave_filtrada(d_en, ["DESC_", "STAT_"]), \
+				ruta + ": clave de traducción sin resolver en en (%s)" % d_en)
+	for r in PASIVOS_FASE2:
+		var ruta := "res://resources/passives/%s.tres" % r
+		var pd = null
+		if ResourceLoader.exists(ruta):
+			pd = load(ruta)
+		if pd == null:
+			continue
+		_exige(pd.has_method("descripcion"), ruta + ": PassiveData sin descripcion()")
+		_exige(str(pd.get("descripcion_clave")) != "", ruta + ": PassiveData sin descripcion_clave")
+		if not pd.has_method("descripcion"):
+			continue
+		TranslationServer.set_locale("es")
+		var d_es: String = str(pd.call("descripcion"))
+		var d_es_m: String = str(pd.call("descripcion", 1, 2))
+		TranslationServer.set_locale("en")
+		var d_en: String = str(pd.call("descripcion"))
+		_exige(d_es != "", ruta + ": descripción es vacía")
+		_exige(d_en != "", ruta + ": descripción en vacía")
+		_exige(d_es_m != "", ruta + ": descripción de mejora es vacía")
+		_exige(_tiene_numero(d_es), ruta + ": descripción es sin números")
+		_exige(not _clave_filtrada(d_es, ["DESC_", "EF_"]), \
+				ruta + ": clave de traducción sin resolver en es (%s)" % d_es)
+		_exige(not _clave_filtrada(d_en, ["DESC_", "EF_"]), \
+				ruta + ": clave de traducción sin resolver en en (%s)" % d_en)
+	TranslationServer.set_locale("es")
+
+func _tiene_numero(s: String) -> bool:
+	for c in s:
+		if c >= "0" and c <= "9":
+			return true
+	return false
+
+func _clave_filtrada(s: String, prefijos: Array) -> bool:
+	for p in prefijos:
+		if s.contains(str(p)):
+			return true
+	return false
+
+# --- T5 (S3): variedad de categorías en el sorteo --------------------------------
+
+## Con arsenal mixto (>=3 categorías disponibles) las 3 opciones salen de
+## categorías distintas (varias semillas). Con arsenal casi completo solo
+## quedan categorías de mejora y la cuarentena se respeta.
+func _comprobar_sorteo_variedad() -> void:
+	print("-- T5: variedad de categorías en el sorteo (S3) --")
+	var ruta_script := "res://scripts/systems/sorteo.gd"
+	if not ResourceLoader.exists(ruta_script):
+		return # ya reportado como falta
+	var s = load(ruta_script)
+	# (b1) Arsenal mixto: 1 arma equipada subible + 5 armas nuevas, 1 pasivo
+	# equipado subible + 5 pasivos nuevos → 4 categorías disponibles.
+	for semilla in [1, 7, 42, 999, 12345, 65535]:
+		var f := _fixture_sorteo()
+		f["semilla"] = semilla
+		var r: Array = s.call("generar", f)
+		_exige(r.size() == 3, "sorteo mixto semilla %d: no devolvió 3 opciones (%d)" % [semilla, r.size()])
+		var tipos := {}
+		for o in r:
+			tipos[str(o.get("tipo", ""))] = true
+		_exige(tipos.size() == 3, "sorteo mixto semilla %d: %d categorías distintas (esperaba 3): %s" \
+				% [semilla, tipos.size(), JSON.stringify(r)])
+	# (b2) Arsenal casi completo: 6 armas equipadas (5 subibles, 1 al máximo)
+	# y 6 pasivos al máximo → sin huecos nuevos; solo categoría arma_nivel.
+	var f2 := _fixture_sorteo()
+	f2["armas"] = []
+	for i in range(6):
+		var ruta := "res://resources/weapons/%s.tres" % ARMAS_FASE2[i]
+		f2["armas"].append({"ruta": ruta, "nivel": 1 if i < 5 else 5, "nivel_max": 5})
+	f2["pasivos"] = []
+	for r in PASIVOS_FASE2:
+		f2["pasivos"].append({"ruta": "res://resources/passives/%s.tres" % r, "nivel": 5, "nivel_max": 5})
+	var excluidas: Array[String] = [
+			"arma_nivel:" + str(f2["armas"][0]["ruta"]),
+			"arma_nivel:" + str(f2["armas"][1]["ruta"]),
+		]
+	f2["cuarentena"] = excluidas
+	for semilla in [3, 77, 2024]:
+		f2["semilla"] = semilla
+		var r2: Array = s.call("generar", f2)
+		_exige(r2.size() == 3, "casi completo semilla %d: %d opciones" % [semilla, r2.size()])
+		for o in r2:
+			_exige(not excluidas.has(str(o.get("id"))), \
+					"casi completo: la opción en cuarentena (%s) salió" % str(o.get("id")))
+			_exige(str(o.get("tipo")) == "arma_nivel", \
+					"casi completo: tipo inesperado (%s) con arsenal completo" % str(o.get("tipo")))
+
+# --- Bugfix orientación/panel (T4, S1-S5): encaje y encadenado ----------------
+
+## (a) El rectángulo del panel con 3 opciones debe caber dentro del viewport
+## vertical y estar centrado horizontalmente. (b) Subidas de nivel encadenadas
+## (>=5 seguidas) aceptando siempre la primera opción: nivel final >= 6, el
+## juego se reanuda tras cada cierre y GameState.panel_nivel vuelve a false.
+func _comprobar_panel_nivel() -> void:
+	print("-- Panel de nivel: encaje en viewport 180x320 + encadenado --")
+	# El headless arranca con una ventana cuadrada; se fuerza el override de
+	# ventana del proyecto (540x960, múltiplo entero x3) para que el rect
+	# visible coincida con el viewport base 180x320 como en la ejecución real.
+	root.size = Vector2i(540, 960)
+	await process_frame
+	var main = load("res://scenes/main.tscn").instantiate()
+	root.add_child(main)
+	await process_frame
+	await process_frame
+	# Aislamiento (T8): el panel es una prueba de UI/flujo; una partida nueva
+	# garantiza nivel/XP/infección limpios (sin residuos de comprobaciones
+	# anteriores, p. ej. la infección residual que recortaría la XP exacta del
+	# primer ganar_xp) y semilla fija para el sorteo.
+	_gs.call("nueva_partida", SEMILLA_FIJA)
+	# Mundo congelado (time_scale 0): la prueba es de UI/flujo, no de
+	# gameplay; así ninguna baja suelta da XP y altera el encadenado.
+	Engine.time_scale = 0.0
+	var panel: Node = main.get_node_or_null("PanelNivel")
+	_exige(panel != null, "main.tscn sin nodo PanelNivel")
+	if panel == null:
+		main.queue_free()
+		return
+	var vp: Vector2 = root.get_visible_rect().size
+	_exige(vp == Vector2(180, 320), "visible rect != 180x320 (es %s)" % vp)
+	# (a) Abrir el panel con 3 opciones y medir su rectángulo.
+	_gs.call("ganar_xp", int(_gs.call("xp_necesaria")))
+	await process_frame
+	_exige(bool(panel.call("esta_abierto")), "el panel no se abrió al subir de nivel")
+	var opciones: Array = panel.get("_opciones")
+	_exige(opciones.size() == 3, "el panel no ofrece 3 opciones (%d)" % opciones.size())
+	if not panel.has_method("rectangulo_panel"):
+		fallos.append("el panel no expone rectangulo_panel() para la comprobación de encaje")
+	else:
+		var rect: Rect2 = panel.call("rectangulo_panel")
+		_exige(rect.position.x >= -0.5 and rect.position.y >= -0.5 \
+				and rect.end.x <= vp.x + 0.5 and rect.end.y <= vp.y + 0.5, \
+				"el panel desborda el viewport %s: rect %s" % [vp, rect])
+		_exige(absf(rect.get_center().x - vp.x * 0.5) <= 1.0, \
+				"el panel no está centrado horizontalmente (centro %.1f, viewport %.1f)" % [rect.get_center().x, vp.x * 0.5])
+	# (c) T5/S2: regenerar tarjetas (Reintentar) deja el container solo con
+	# las opciones actuales: las viejas se retiran YA (no quedan huérfanas).
+	panel.call("_reintentar")
+	var contenedor: Node = panel.get("_contenedor")
+	_exige(contenedor != null, "el panel no expone _contenedor")
+	if contenedor != null:
+		var opciones_n: Array = panel.get("_opciones")
+		var visibles := 0
+		for h in contenedor.get_children():
+			if h.visible:
+				visibles += 1
+		_exige(contenedor.get_child_count() == opciones_n.size(), \
+				"quedaron tarjetas huérfanas tras Reintentar (%d hijos, %d opciones)" \
+				% [contenedor.get_child_count(), opciones_n.size()])
+		_exige(visibles == opciones_n.size(), \
+				"tras Reintentar hay %d tarjetas visibles y %d opciones" % [visibles, opciones_n.size()])
+	# (b) Encadenado: 5 subidas de nivel seguidas aceptando la primera opción.
+	for i in 5:
+		if not bool(panel.call("esta_abierto")):
+			_gs.call("ganar_xp", int(_gs.call("xp_necesaria")))
+			await process_frame
+		_exige(bool(panel.call("esta_abierto")), "el panel no se abrió en la subida encadenada %d" % (i + 1))
+		panel.call("aceptar_primera_para_prueba")
+		await process_frame
+		_exige(bool(_gs.call("jugando")), "el juego no se reanudó tras aceptar (iteración %d)" % (i + 1))
+		_exige(not bool(_gs.get("panel_nivel")), "GameState.panel_nivel quedó en true tras aceptar (iteración %d)" % (i + 1))
+	_exige(int(_gs.get("nivel")) >= 6, "nivel final %d < 6 tras encadenar subidas" % int(_gs.get("nivel")))
+	Engine.time_scale = 1.0
+	main.queue_free()
+	await process_frame
+
+# --- Fase 1, T2: simulación acelerada de una partida --------------------------
+
+func _simular_partida() -> void:
+	print("-- Simulación de partida acelerada (time_scale %.0f) --" % TIME_SCALE_PRUEBA)
+	var main = load("res://scenes/main.tscn").instantiate()
+	# Partida determinista: semilla fija (el mundo se siembra desde ella) y
+	# arranque directo (omitir_menu: el flujo de menús se comprueba aparte).
+	main.set("semilla_partida", SEMILLA_FIJA)
+	main.set("omitir_menu", true)
+	root.add_child(main)
+	await process_frame
+	await process_frame
+	var jugador: Node = main.get_node_or_null("Jugador")
+	var pool: Node = main.get_node_or_null("Enemigos/Pool")
+	_exige(jugador != null, "main.tscn sin nodo Jugador")
+	_exige(pool != null, "main.tscn sin pool de enemigos en Enemigos/Pool")
+	if jugador == null or pool == null:
+		return
+	# Gancho de prueba: el jugador sobrevive para poder medir escaneo y bajas.
+	jugador.set("invulnerable", true)
+	var panel = main.get_node_or_null("PanelNivel")
+	var proy_pool: Node = main.get_node_or_null("Proyectiles")
+	var total_proy := 0
+	var max_proy_activos := 0
+	if proy_pool != null:
+		total_proy = int(proy_pool.get("total"))
+	var aceptadas := 0
+	Engine.time_scale = TIME_SCALE_PRUEBA
+	var t0 := Time.get_ticks_msec()
+	var max_activos := 0
+	var fps_frames := 0
+	var fps_t0 := -1
+	var muestreo := 0
+	while float(_gs.call("progreso_escaneo")) < 1.0:
+		var transcurrido_s := (Time.get_ticks_msec() - t0) / 1000.0
+		if transcurrido_s > LIMITE_PARED_S:
+			fallos.append("la simulación no terminó en %.0f s reales (escaneo al %.1f %%)"
+					% [LIMITE_PARED_S, float(_gs.call("progreso_escaneo")) * 100.0])
+			break
+		var activos: int = int(pool.get("activos"))
+		max_activos = maxi(max_activos, activos)
+		if activos >= ENEMIGOS_MEDICION:
+			if fps_t0 < 0:
+				fps_t0 = Time.get_ticks_msec()
+			fps_frames += 1
+		muestreo += 1
+		if muestreo % 60 == 0:
+			# El pool está pre-instanciado: nunca debe crecer más allá de su máximo.
+			if max_activos > int(pool.get("total")):
+				fallos.append("el pool de enemigos superó su máximo (%d > %d)" % [max_activos, int(pool.get("total"))])
+				break
+			if proy_pool != null:
+				_exige(int(proy_pool.get("total")) == total_proy,
+						"el pool de proyectiles creció durante la partida (%d != %d)" % [int(proy_pool.get("total")), total_proy])
+				max_proy_activos = maxi(max_proy_activos, int(proy_pool.get("activos")))
+		if panel != null and bool(panel.call("esta_abierto")):
+			# Prueba: aceptar siempre la primera opción de mejora.
+			panel.call("aceptar_primera_para_prueba")
+			aceptadas += 1
+		await process_frame
+	Engine.time_scale = 1.0
+	var total_pool: int = int(pool.get("total"))
+	var fps_medido := 0.0
+	if fps_frames > 1 and fps_t0 > 0:
+		fps_medido = fps_frames * 1000.0 / float(Time.get_ticks_msec() - fps_t0)
+		print("   FPS headless con >= %d enemigos: %.1f" % [ENEMIGOS_MEDICION, fps_medido])
+	else:
+		print("   (no se midió FPS: la población no llegó a %d enemigos)" % ENEMIGOS_MEDICION)
+	print("   tiempo de juego: %.0f s | bajas: %d | nivel: %d | población máx: %d / pool %d | mejoras aceptadas: %d | proyectiles máx: %d / pool %d"
+			% [float(_gs.get("tiempo")), int(_gs.get("bajas")), int(_gs.get("nivel")), max_activos, total_pool,
+				aceptadas, max_proy_activos, total_proy])
+	_exige(float(_gs.call("progreso_escaneo")) >= 1.0, "el escaneo no llegó a 100 %")
+	_exige(int(_gs.get("bajas")) > 0, "el contador de bajas no subió durante la partida")
+	_exige(max_activos <= total_pool, "hubo más enemigos activos (%d) que el pool (%d)" % [max_activos, total_pool])
+	_exige(bool(_gs.call("ha_terminado")), "la partida no terminó en FIN al llegar el escaneo a 100 %")
+	# Fase 2: la subida de nivel automática debe dejar armas y pasivos equipados.
+	_exige(aceptadas >= 3, "el panel de nivel no ofreció/mejoras aceptadas (aceptadas: %d, nivel: %d)" % [aceptadas, int(_gs.get("nivel"))])
+	_exige(int(_gs.get("nivel")) >= 5, "la partida no subió de nivel 5 (nivel final: %d)" % int(_gs.get("nivel")))
+	var arsenal: Node = jugador.get_node_or_null("Arsenal")
+	_exige(arsenal != null, "Jugador sin nodo Arsenal")
+	if arsenal != null:
+		var armas: Array = arsenal.get("armas")
+		var pasivos: Array = arsenal.get("pasivos")
+		_exige(armas.size() >= 2, "el arsenal acaba con menos de 2 armas (%d)" % armas.size())
+		_exige(pasivos.size() >= 1, "el arsenal acaba sin pasivos")
+		_exige(armas.size() <= 6 and pasivos.size() <= 6, "el arsenal superó los límites (armas %d, pasivos %d)" % [armas.size(), pasivos.size()])
+	if proy_pool != null:
+		_exige(int(proy_pool.get("total")) == total_proy, "el pool de proyectiles cambió de tamaño al final")
+		_exige(max_proy_activos <= total_proy, "hubo más proyectiles activos (%d) que el pool (%d)" % [max_proy_activos, total_proy])
+	main.queue_free()
+	await process_frame
+
+# --- Fase 3, T6: enemigos nuevos, élites y jefe Kernel Corrupto (S1/S2/S9) ----
+
+const ENEMIGOS_FASE3: Array[String] = ["troyano", "popup", "spam", "bug", "ransomware"]
+const TODOS_ENEMIGOS_FASE3: Array[String] = ["gusano", "troyano", "popup", "spam", "bug", "ransomware"]
+
+## El Gusano es anterior a T6: su escena sigue en scenes/ (la usa main.tscn).
+func _ruta_escena_enemigo(tipo: String) -> String:
+	if tipo == "gusano":
+		return "res://scenes/gusano.tscn"
+	return "res://scenes/enemies/%s.tscn" % tipo
+
+## Estáticos: scripts, escenas, sprites, sfx y textos de T6.
+func _comprobar_fase3_archivos() -> void:
+	for e in TODOS_ENEMIGOS_FASE3:
+		_exige(FileAccess.file_exists("res://scripts/enemies/%s.gd" % e), "falta scripts/enemies/%s.gd" % e)
+		_exige(ResourceLoader.exists(_ruta_escena_enemigo(e)), "falta %s" % _ruta_escena_enemigo(e))
+	for e in ["kernel_corrupto", "proyectil_jefe"]:
+		_exige(FileAccess.file_exists("res://scripts/enemies/%s.gd" % e), "falta scripts/enemies/%s.gd" % e)
+		_exige(ResourceLoader.exists("res://scenes/enemies/%s.tscn" % e), "falta scenes/enemies/%s.tscn" % e)
+	_exige(FileAccess.file_exists("res://scripts/enemies/enemy_base.gd"), "falta scripts/enemies/enemy_base.gd")
+	_exige(FileAccess.file_exists("res://scripts/enemies/test_arena.gd"), "falta scripts/enemies/test_arena.gd")
+	_exige(ResourceLoader.exists("res://scenes/enemies/test_arena.tscn"), "falta scenes/enemies/test_arena.tscn")
+	# La arena de pruebas es sólo de desarrollo: main.tscn no debe referenciarla.
+	var main_txt := FileAccess.get_file_as_string("res://scenes/main.tscn")
+	_exige(not main_txt.contains("test_arena"), "main.tscn referencia test_arena (sólo desarrollo)")
+	# Sprites: walk y muerte con >= 4 frames por enemigo, y frames propios del jefe (S9).
+	for e in TODOS_ENEMIGOS_FASE3 + ["kernel_corrupto"]:
+		for anim in ["walk", "death"]:
+			for i in 4:
+				var ruta := "res://assets/sprites/%s_%s_%d.png" % [e, anim, i]
+				_exige(FileAccess.file_exists(ruta), "falta " + ruta)
+	_exige(FileAccess.file_exists("res://assets/sprites/proyectil_jefe.png"), "falta assets/sprites/proyectil_jefe.png")
+	# Sfx placeholder nuevos (S9).
+	for n in ["aparicion_popup", "explota_popup", "explosion_troyano", "rugido_jefe", "disparo_jefe", "cripto_bonus"]:
+		_exige(_hay_audio("sfx", n + "_1"), "falta sfx " + n + "_1")
+	# Nombres con clave tr() es/en (S9).
+	var claves := ["ENEMIGO_GUSANO", "ENEMIGO_TROYANO", "ENEMIGO_POPUP", "ENEMIGO_SPAM", \
+			"ENEMIGO_BUG", "ENEMIGO_RANSOMWARE", "JEFE_KERNEL_CORRUPTO"]
+	TranslationServer.set_locale("es")
+	for c in claves:
+		_exige(tr(c) != c and tr(c) != "", "falta traducción es de " + c)
+	TranslationServer.set_locale("en")
+	for c in claves:
+		_exige(tr(c) != c and tr(c) != "", "falta traducción en de " + c)
+	TranslationServer.set_locale("es")
+	# Estadísticas base por enemigo (constante ESTADISTICAS): perfiles distintos.
+	var est := {}
+	for e in ENEMIGOS_FASE3:
+		var s = null
+		if FileAccess.file_exists("res://scripts/enemies/%s.gd" % e):
+			s = load("res://scripts/enemies/%s.gd" % e)
+		if s == null:
+			continue
+		var mapa: Dictionary = s.get_script_constant_map()
+		_exige(mapa.has("ESTADISTICAS"), "%s.gd sin constante ESTADISTICAS" % e)
+		if mapa.has("ESTADISTICAS"):
+			est[e] = mapa["ESTADISTICAS"]
+			for campo in ["vida", "velocidad", "dano_contacto"]:
+				_exige(est[e].has(campo), "%s.gd: ESTADISTICAS sin %s" % [e, campo])
+	if est.size() == ENEMIGOS_FASE3.size():
+		var vida_max := ""
+		var vida_min := ""
+		var vel_max := ""
+		for e in est:
+			if vida_max == "" or float(est[e]["vida"]) > float(est[vida_max]["vida"]):
+				vida_max = e
+			if vida_min == "" or float(est[e]["vida"]) < float(est[vida_min]["vida"]):
+				vida_min = e
+			if vel_max == "" or float(est[e]["velocidad"]) > float(est[vel_max]["velocidad"]):
+				vel_max = e
+		_exige(vida_max == "troyano", "el tanque de vida no es troyano (%s)" % vida_max)
+		_exige(vel_max == "spam" and vida_min == "spam", \
+				"el enjambre rápido no es spam (velocidad máx: %s, vida mín: %s)" % [vel_max, vida_min])
+		_exige(float(est["troyano"]["velocidad"]) < float(est["popup"]["velocidad"]), \
+				"troyano no es más lento que popup")
+
+## API común de EnemyBase y comportamiento de los 6 enemigos (gusano incluido).
+func _comprobar_fase3_api() -> void:
+	var base = null
+	if FileAccess.file_exists("res://scripts/enemies/enemy_base.gd"):
+		base = load("res://scripts/enemies/enemy_base.gd")
+	_exige(base != null, "no se pudo cargar enemy_base.gd")
+	var mult_elite := 8.0
+	if base != null:
+		mult_elite = float(base.get_script_constant_map().get("ELITE_VIDA_MULT", 8.0))
+	# Todos los enemigos heredan directamente de EnemyBase.
+	for e in TODOS_ENEMIGOS_FASE3:
+		var s = null
+		if FileAccess.file_exists("res://scripts/enemies/%s.gd" % e):
+			s = load("res://scripts/enemies/%s.gd" % e)
+		_exige(s != null and s.get_base_script() == base, "%s.gd no hereda directamente de EnemyBase" % e)
+	# La API común se comprueba sobre una instancia (has_method/has_signal no
+	# resuelven los métodos del script desde el recurso Script).
+	var muestra: Node2D = null
+	if ResourceLoader.exists(_ruta_escena_enemigo("gusano")):
+		muestra = load(_ruta_escena_enemigo("gusano")).instantiate()
+		root.add_child(muestra)
+		await process_frame
+	if muestra != null:
+		for m in ["reset", "morir", "esta_muerto", "recibir_dano", "aturdir", "sembrar", "iniciar", "aplicar_elite"]:
+			_exige(muestra.has_method(m), "EnemyBase sin método %s" % m)
+		_exige(muestra.has_signal("muerta"), "EnemyBase sin señal muerta(tipo, posicion, es_elite)")
+		muestra.queue_free()
+		await process_frame
+	# La partida debe estar en curso para que los enemigos se procesen.
+	_gs.call("nueva_partida", -1)
+	var grid = load("res://scripts/systems/spatial_grid.gd").new()
+	root.add_child(grid)
+	var objetivo := Node2D.new()
+	objetivo.global_position = Vector2(90.0, 160.0)
+	root.add_child(objetivo)
+	# Stub de jugador (grupo "jugador") para la explosión del Popup.
+	var stub_script := GDScript.new()
+	stub_script.source_code = "extends Node2D\nvar dano_recibido := 0.0\nfunc recibir_dano(cantidad: float) -> void:\n\tdano_recibido += cantidad\n"
+	stub_script.reload()
+	var stub := Node2D.new()
+	stub.set_script(stub_script)
+	stub.global_position = Vector2(90.0, 160.0)
+	stub.add_to_group("jugador")
+	root.add_child(stub)
+	for e in TODOS_ENEMIGOS_FASE3:
+		await _comprobar_enemigo(e, base, mult_elite, grid, objetivo, stub)
+	# Limpieza: ningún nodo de prueba sobrevive a la comprobación.
+	grid.queue_free()
+	objetivo.queue_free()
+	stub.queue_free()
+	await process_frame
+
+func _comprobar_enemigo(tipo: String, base, mult_elite: float, grid: Node, objetivo: Node2D, stub: Node) -> void:
+	if not ResourceLoader.exists(_ruta_escena_enemigo(tipo)):
+		return # ya reportado como falta
+	var escena = load(_ruta_escena_enemigo(tipo))
+	var pool = load("res://scripts/systems/pool_nodos.gd").new()
+	pool.escena = escena
+	pool.tamano = 4
+	root.add_child(pool)
+	await process_frame
+	var n: Node2D = pool.pedir()
+	_exige(n != null, "%s: el pool no devolvió nodo" % tipo)
+	if n == null:
+		pool.queue_free()
+		await process_frame
+		return
+	# Animaciones con >= 4 frames (walk y death).
+	var sprite: AnimatedSprite2D = n.get("_sprite")
+	_exige(sprite != null and sprite.sprite_frames != null, "%s sin Sprite/SpriteFrames" % tipo)
+	if sprite != null and sprite.sprite_frames != null:
+		_exige(sprite.sprite_frames.get_frame_count("walk") >= 4, "%s: walk con < 4 frames" % tipo)
+		_exige(sprite.sprite_frames.get_frame_count("death") >= 4, "%s: death con < 4 frames" % tipo)
+	# Reset (API común de pool) y registro en la rejilla espacial.
+	var stats := {
+		"vida": 100.0, "velocidad": 40.0, "dano_contacto": 10.0,
+		"grid": grid, "jugador": objetivo, "pool": pool,
+	}
+	n.call("reset", Vector2(40.0, 40.0), stats)
+	_exige(not bool(n.call("esta_muerto")), "%s: esta_muerto() == true tras reset" % tipo)
+	_exige(float(n.get("vida")) > 0.0, "%s: vida <= 0 tras reset" % tipo)
+	var cerca: Array = grid.consultar_circulo(n.global_position, 6.0)
+	_exige(cerca.has(n), "%s: no registrado en la rejilla tras reset" % tipo)
+	# Comportamientos específicos (con el nodo aún vivo).
+	if tipo == "popup":
+		await _comprobar_ciclo_popup(n)
+	if tipo == "bug":
+		await _comprobar_zigzag_bug(n, objetivo)
+	# Muerte: señal muerta(tipo, posicion, es_elite) y esta_muerto().
+	var senal: Array = []
+	if n.has_signal("muerta"):
+		n.connect("muerta", func(t: String, p: Vector2, elite: bool) -> void: senal.append([t, p, elite]))
+	var antes_dano := float(stub.get("dano_recibido"))
+	if tipo == "popup":
+		n.global_position = stub.global_position + Vector2(10.0, 0.0)
+	# Daño letal generoso: el ransomware de élite parte con vida x8.
+	var dano_letal := float(n.get("vida")) * 10.0 + 100.0
+	var murio := bool(n.call("recibir_dano", dano_letal))
+	_exige(murio, "%s: recibir_dano(%d) no devolvió true al matar" % [tipo, int(dano_letal)])
+	_exige(bool(n.call("esta_muerto")), "%s: esta_muerto() == false tras morir" % tipo)
+	_exige(senal.size() == 1, "%s: la señal muerta no se emitió (%d veces)" % [tipo, senal.size()])
+	if senal.size() == 1:
+		_exige(str(senal[0][0]) == tipo, "%s: muerta emitió el tipo '%s'" % [tipo, senal[0][0]])
+		_exige((senal[0][1] as Vector2).distance_to(n.global_position) < 1.0,
+				"%s: muerta no emitió la posición" % tipo)
+		_exige(bool(senal[0][2]) == bool(n.get("es_elite")), "%s: muerta emitió es_elite incoherente" % tipo)
+	# Popup: al morir explota en daño pequeño en área (jugador cercano).
+	if tipo == "popup":
+		_exige(float(stub.get("dano_recibido")) - antes_dano >= 8.0, \
+				"popup: la explosión no dañó al jugador cercano (daño %.1f)" % (float(stub.get("dano_recibido")) - antes_dano))
+	# Flags de élite (minibosses de T7): vida x8, escala 1.5, restaurables.
+	# Ransomware es élite por defecto: en él, aplicar_elite es idempotente.
+	var n2: Node2D = pool.pedir()
+	if n2 != null:
+		n2.call("reset", Vector2(60.0, 40.0), stats.duplicate())
+		var vida_antes := float(n2.get("vida"))
+		if tipo == "ransomware":
+			# Élite por defecto: vida x8 ya en el reset; aplicar_elite es idempotente.
+			_exige(bool(n2.get("es_elite")), "ransomware: no es élite por defecto")
+			_exige(is_equal_approx(vida_antes, 100.0 * mult_elite), \
+				"ransomware: la vida de élite no es x%.0f (%.1f)" % [mult_elite, vida_antes])
+			n2.call("aplicar_elite")
+			_exige(is_equal_approx(float(n2.get("vida")), vida_antes), \
+				"ransomware: aplicar_elite() no es idempotente (%.1f -> %.1f)" % [vida_antes, float(n2.get("vida"))])
+		else:
+			_exige(not bool(n2.get("es_elite")), "%s: salió élite sin pedirlo" % tipo)
+			_exige(is_equal_approx(vida_antes, 100.0), "%s: vida tras reset != 100 (%.1f)" % [tipo, vida_antes])
+			n2.call("aplicar_elite")
+			_exige(bool(n2.get("es_elite")), "%s: aplicar_elite() no marcó es_elite" % tipo)
+			_exige(is_equal_approx(float(n2.get("vida")), vida_antes * mult_elite), \
+				"%s: élite no multiplicó la vida (%.1f -> %.1f, esperado x%.0f)" \
+				% [tipo, vida_antes, float(n2.get("vida")), mult_elite])
+		_exige(n2.scale == Vector2(1.5, 1.5), "%s: élite sin escala 1.5 (%s)" % [tipo, n2.scale])
+		if tipo != "ransomware":
+			# Reset sin élite restaura el estado normal (flags y escala).
+			n2.call("reset", Vector2(60.0, 40.0), stats.duplicate())
+			_exige(not bool(n2.get("es_elite")) and n2.scale == Vector2.ONE \
+					and is_equal_approx(float(n2.get("vida")), 100.0), \
+					"%s: reset no restauró el estado no élite" % tipo)
+		grid.call("quitar", n2) # sin referencias colgantes en la rejilla
+	# Ransomware: señal de bonus (cripto-bits/cofre para T7) al morir.
+	if tipo == "ransomware":
+		var n3: Node2D = pool.pedir()
+		if n3 != null:
+			n3.call("reset", Vector2(60.0, 60.0), stats.duplicate())
+			_exige(n3.has_signal("bonus_soltado"), "ransomware sin señal bonus_soltado")
+			var bonus: Array = []
+			if n3.has_signal("bonus_soltado"):
+				n3.connect("bonus_soltado", func(p: Vector2) -> void: bonus.append(p))
+			n3.call("recibir_dano", 99999.0)
+			_exige(bonus.size() == 1, "ransomware: bonus_soltado no se emitió al morir")
+			grid.call("quitar", n3)
+		pool.devolver(n3)
+	grid.call("quitar", n)
+	pool.queue_free()
+	await process_frame
+
+## Popup: aparece/desaparece cíclicamente (visible + en rejilla / oculto + fuera).
+func _comprobar_ciclo_popup(n: Node2D) -> void:
+	var sprite: AnimatedSprite2D = n.get("_sprite")
+	if sprite == null:
+		return
+	var grid: Node = n.get("_grid")
+	Engine.time_scale = 30.0
+	var visto := false
+	var oculto := false
+	for i in 40:
+		await process_frame
+		var en_grid: bool = grid != null and grid.consultar_circulo(n.global_position, 6.0).has(n)
+		if sprite.visible and en_grid:
+			visto = true
+		if not sprite.visible and not en_grid:
+			oculto = true
+	Engine.time_scale = 1.0
+	_exige(visto and oculto, \
+			"popup: no alternó aparición/desaparición (visto=%s, oculto=%s)" % [visto, oculto])
+
+## Bug: zigzag errático — el camino recorrido debe ser más largo que la recta.
+func _comprobar_zigzag_bug(n: Node2D, objetivo: Node2D) -> void:
+	n.global_position = objetivo.global_position + Vector2(120.0, 0.0)
+	Engine.time_scale = 5.0
+	var p0: Vector2 = n.global_position
+	var camino := 0.0
+	var anterior: Vector2 = p0
+	for i in 30:
+		await process_frame
+		var p: Vector2 = n.global_position
+		camino += p.distance_to(anterior)
+		anterior = p
+	Engine.time_scale = 1.0
+	var recta := p0.distance_to(anterior)
+	_exige(camino >= recta * 1.15, \
+			"bug: sin zigzag perceptible (camino %.1f px, recta %.1f px)" % [camino, recta])
+
+## Jefe Kernel Corrupto: vida/señales para la barra (T7), fases por % de vida,
+## proyectiles poolados (el pool no crece) y muerte con secuencia.
+func _comprobar_fase3_jefe() -> void:
+	if not ResourceLoader.exists("res://scenes/enemies/kernel_corrupto.tscn"):
+		return # ya reportado como falta
+	var escena = load("res://scenes/enemies/kernel_corrupto.tscn")
+	var jefe: Node2D = escena.instantiate()
+	root.add_child(jefe)
+	await process_frame
+	# Campos y señales para la barra de jefe (los provee T7).
+	_exige(jefe.has_signal("vida_cambiada"), "jefe sin señal vida_cambiada")
+	_exige(jefe.has_signal("fase_cambiada"), "jefe sin señal fase_cambiada")
+	_exige(jefe.has_signal("jefe_muerto"), "jefe sin señal jefe_muerto")
+	_exige(float(jefe.get("vida_max")) > 0.0, "jefe sin vida_max > 0")
+	_exige(jefe.has_method("esta_muerto"), "jefe sin esta_muerto()")
+	var mapa: Dictionary = jefe.get_script().get_script_constant_map()
+	_exige(mapa.has("UMBRAL_FASE2") and mapa.has("UMBRAL_FASE3"), "jefe sin umbrales de fase (>= 2 fases)")
+	if not mapa.has("UMBRAL_FASE2") or not mapa.has("UMBRAL_FASE3"):
+		jefe.queue_free()
+		await process_frame
+		return
+	# Pool propio de proyectiles (sin instantiate en caliente).
+	var pool_proy = jefe.get_node_or_null("PoolProyectiles")
+	_exige(pool_proy != null, "jefe sin nodo PoolProyectiles")
+	if pool_proy == null:
+		jefe.queue_free()
+		await process_frame
+		return
+	var total_antes := int(pool_proy.get("total"))
+	_exige(total_antes > 0, "PoolProyectiles del jefe vacío")
+	var grid = load("res://scripts/systems/spatial_grid.gd").new()
+	root.add_child(grid)
+	var objetivo := Node2D.new()
+	objetivo.global_position = Vector2(90.0, 200.0)
+	root.add_child(objetivo)
+	jefe.call("reset", Vector2(90.0, 60.0), {"grid": grid, "jugador": objetivo})
+	_exige(int(jefe.get("fase")) == 1, "jefe: la fase inicial no es 1")
+	# Fases por % de vida: daño simulado -> cambio de fase con señal.
+	var fases: Array = []
+	if jefe.has_signal("fase_cambiada"):
+		jefe.connect("fase_cambiada", func(f: int) -> void: fases.append(f))
+	var vm := float(jefe.get("vida_max"))
+	var u2 := float(mapa["UMBRAL_FASE2"])
+	var u3 := float(mapa["UMBRAL_FASE3"])
+	jefe.call("recibir_dano", vm * (1.0 - u2) + 5.0)
+	_exige(int(jefe.get("fase")) == 2, "jefe: no cambió a fase 2 al pasar del umbral %.2f" % u2)
+	jefe.call("recibir_dano", vm * (u2 - u3) + 5.0)
+	_exige(int(jefe.get("fase")) == 3, "jefe: no cambió a fase 3 al pasar del umbral %.2f" % u3)
+	_exige(fases.size() == 2 and int(fases[0]) == 2 and int(fases[1]) == 3, \
+			"jefe: fase_cambiada emitió %s (esperaba [2, 3])" % JSON.stringify(fases))
+	# Ataques en fase 3: los proyectiles salen del pool interno y el pool no crece.
+	var jefe_muerto: Array = []
+	if jefe.has_signal("jefe_muerto"):
+		jefe.connect("jefe_muerto", func(p: Vector2) -> void: jefe_muerto.append(p))
+	var max_activos := 0
+	Engine.time_scale = 40.0
+	for i in 120:
+		await process_frame
+		max_activos = maxi(max_activos, int(pool_proy.get("activos")))
+	Engine.time_scale = 1.0
+	_exige(max_activos > 0, "jefe: no disparó proyectiles en fase 3")
+	_exige(int(pool_proy.get("total")) == total_antes, \
+			"el pool de proyectiles del jefe creció (%d != %d)" % [int(pool_proy.get("total")), total_antes])
+	# Muerte con secuencia: señal jefe_muerto y estado muerto.
+	jefe.call("recibir_dano", vm * 3.0)
+	Engine.time_scale = 40.0
+	for i in 60:
+		await process_frame
+		if not jefe_muerto.is_empty():
+			break
+	Engine.time_scale = 1.0
+	_exige(not jefe_muerto.is_empty(), "jefe: no emitió jefe_muerto tras morir")
+	_exige(bool(jefe.call("esta_muerto")), "jefe: esta_muerto() == false tras morir")
+	_exige(int(pool_proy.get("total")) == total_antes, \
+			"el pool de proyectiles del jefe cambió durante la muerte")
+	grid.queue_free()
+	objetivo.queue_free()
+	jefe.queue_free()
+	await process_frame
+
+func _comprobar_fase3_t6() -> void:
+	print("-- T6: enemigos, élites y jefe Kernel Corrupto (S1/S2/S9-parcial) --")
+	_comprobar_fase3_archivos()
+	await _comprobar_fase3_api()
+	await _comprobar_fase3_jefe()
+
+# --- Fase 3, T7: StageData, spawner por tabla, flujo y resultados (S6/S7/S8) --
+
+const ETAPAS_RUTAS: Array[String] = [
+	"res://resources/stages/placa_base.tres",
+	"res://resources/stages/disco_duro.tres",
+	"res://resources/stages/nube.tres",
+	"res://resources/stages/placa_base_corrupta.tres",
+	"res://resources/stages/nucleo.tres",
+]
+
+func _comprobar_fase3_t7() -> void:
+	print("-- T7: StageData, spawner por tabla, flujo completo (S6/S7/S8) --")
+	_comprobar_stage_data()
+	await _comprobar_spawner_tabla()
+	await _comprobar_flujo_ui()
+	_comprobar_save_progreso()
+	await _comprobar_barra_jefe()
+
+## (S6) Los 5 .tres de etapa: StageData válido, tramos que cubren la duración,
+## roster sólo con tipos existentes y jefe Kernel Corrupto en núcleo.
+func _comprobar_stage_data() -> void:
+	var sd_script = null
+	if FileAccess.file_exists("res://scripts/systems/stage_data.gd"):
+		sd_script = load("res://scripts/systems/stage_data.gd")
+	_exige(sd_script != null, "falta scripts/systems/stage_data.gd (class_name StageData)")
+	if sd_script != null:
+		var proto: Resource = sd_script.new()
+		_exige(proto is Resource, "StageData no extiende Resource")
+	var claves_nombres: Array[String] = []
+	for ruta in ETAPAS_RUTAS:
+		_exige(FileAccess.file_exists(ruta.replace("res://", "res://")), "falta " + ruta)
+		var sd = null
+		if ResourceLoader.exists(ruta):
+			sd = load(ruta)
+		_exige(sd != null, "no se pudo cargar " + ruta)
+		if sd == null:
+			continue
+		if sd_script != null:
+			_exige(sd.get_script() == sd_script, ruta + " no usa el script StageData")
+		var nombre := str(sd.get("nombre_clave"))
+		_exige(nombre != "", ruta + ": nombre_clave vacío")
+		if nombre != "":
+			claves_nombres.append(nombre)
+		var dur := float(sd.get("duracion_segundos"))
+		_exige(dur >= 480.0 and dur <= 600.0, "%s: duracion_segundos %f fuera de 480-600" % [ruta, dur])
+		var tileset := str(sd.get("ruta_tileset"))
+		_exige(tileset != "" and FileAccess.file_exists(tileset), "%s: ruta_tileset inexistente (%s)" % [ruta, tileset])
+		# Tramos: no vacíos, crecientes, con roster/densidad/intervalo válidos.
+		var tramos: Array = sd.get("tramos")
+		_exige(tramos.size() >= 3, "%s: menos de 3 tramos (%d)" % [ruta, tramos.size()])
+		if tramos.is_empty():
+			continue
+		var prev := -1
+		for t in tramos:
+			var m := int(t.get("minuto_desde", -1))
+			_exige(m > prev, "%s: minuto_desde no creciente" % ruta)
+			prev = m
+			var roster: Array = t.get("roster", [])
+			_exige(not roster.is_empty(), "%s: tramo %d sin roster" % [ruta, m])
+			for r in roster:
+				_exige(TODOS_ENEMIGOS_FASE3.has(str(r.get("tipo", ""))), \
+						"%s: tipo %s fuera del catálogo de enemigos" % [ruta, str(r.get("tipo", ""))])
+				_exige(float(r.get("peso", 0.0)) > 0.0, "%s: peso <= 0 en el roster" % ruta)
+				_exige(int(r.get("cantidad_lote", 0)) >= 1, "%s: cantidad_lote < 1 en el roster" % ruta)
+				_exige(typeof(r.get("elite", false)) == TYPE_BOOL, "%s: elite no es bool en el roster" % ruta)
+			_exige(float(t.get("densidad_min", 0.0)) > 0.0, "%s: densidad_min <= 0" % ruta)
+			_exige(float(t.get("intervalo_spawn", 0.0)) > 0.0, "%s: intervalo_spawn <= 0" % ruta)
+			_exige(t.get("eventos", null) is Array, "%s: eventos no es Array" % ruta)
+			var mb = t.get("miniboss", null)
+			if mb != null:
+				_exige(mb is Dictionary and not (mb as Dictionary).is_empty(), "%s: miniboss mal formado" % ruta)
+				if mb is Dictionary:
+					_exige(TODOS_ENEMIGOS_FASE3.has(str(mb.get("tipo", ""))), \
+							"%s: miniboss con tipo %s inválido" % [ruta, str(mb.get("tipo", ""))])
+		# Cobertura de la duración: el primer tramo empieza en 0 y el último
+		# arranca antes de que termine la etapa.
+		_exige(int(tramos[0].get("minuto_desde", -1)) == 0, "%s: el primer tramo no empieza en el minuto 0" % ruta)
+		_exige(float(tramos[tramos.size() - 1].get("minuto_desde", 0.0)) * 60.0 < dur, \
+				"%s: los tramos no cubren la duración (%.0f s)" % [ruta, dur])
+		# Jefe: sólo el núcleo (Kernel Corrupto al final).
+		var jefe = sd.get("jefe")
+		if jefe == null:
+			jefe = {}
+		var es_nucleo := ruta.ends_with("nucleo.tres")
+		if es_nucleo:
+			_exige(not jefe.is_empty(), "nucleo: falta el jefe programado")
+			_exige(str(jefe.get("escena", "")) == "res://scenes/enemies/kernel_corrupto.tscn", \
+					"nucleo: el jefe no es kernel_corrupto (%s)" % str(jefe.get("escena", "")))
+			var mmin := float(jefe.get("minuto", 0.0))
+			_exige(mmin > 0.0 and mmin * 60.0 < dur, "nucleo: minuto del jefe fuera de la duración")
+		else:
+			_exige(jefe.is_empty(), "%s: sólo el núcleo debe tener jefe" % ruta)
+		# Validación propia del recurso.
+		if sd.has_method("validar"):
+			var problemas: Array = sd.call("validar")
+			_exige(problemas.is_empty(), "%s: validar() reportó %s" % [ruta, JSON.stringify(problemas)])
+		else:
+			_exige(false, ruta + ": StageData sin validar()")
+	# Nombres de etapa con clave tr() resuelta en es y en.
+	for nombre in claves_nombres:
+		TranslationServer.set_locale("es")
+		_exige(tr(nombre) != nombre and tr(nombre) != "", "falta traducción es de " + nombre)
+		TranslationServer.set_locale("en")
+		_exige(tr(nombre) != nombre and tr(nombre) != "", "falta traducción en de " + nombre)
+	TranslationServer.set_locale("es")
+
+## (S7) El spawner respeta la tabla: semilla fija, tramo por minuto, roster con
+## pesos, miniboss programado y densidad mínima; el pool cubre los 6 tipos y
+## no crece.
+func _comprobar_spawner_tabla() -> void:
+	var ruta_spawner := "res://scripts/systems/spawner.gd"
+	var ruta_pools := "res://scripts/systems/pools_enemigos.gd"
+	_exige(FileAccess.file_exists("res://" + ruta_pools.trim_prefix("res://")), "falta " + ruta_pools)
+	if not (ResourceLoader.exists(ruta_spawner) and ResourceLoader.exists(ruta_pools)):
+		return # ya reportado como falta
+	_gs.call("set_state", 0) # MENU: el arnés controla el estado a mano
+	var pools = load(ruta_pools).new()
+	root.add_child(pools)
+	await process_frame
+	var tipos: Array = pools.call("tipos") if pools.has_method("tipos") else []
+	for e in TODOS_ENEMIGOS_FASE3:
+		_exige(tipos.has(e), "el pool de enemigos no cubre el tipo %s" % e)
+	var grid = load("res://scripts/systems/spatial_grid.gd").new()
+	root.add_child(grid)
+	var jugador := Node2D.new()
+	jugador.global_position = Vector2(90.0, 160.0)
+	root.add_child(jugador)
+	var spawner = load(ruta_spawner).new()
+	root.add_child(spawner)
+	await process_frame
+	_exige(spawner.has_method("establecer_etapa"), "el spawner no tiene establecer_etapa(stage)")
+	_exige(spawner.has_method("tipos_spawnidos"), "el spawner no expone tipos_spawnidos() (depuración/comprobación)")
+	if not spawner.has_method("establecer_etapa"):
+		for n in [spawner, pools, grid, jugador]:
+			n.queue_free()
+		await process_frame
+		return
+	spawner.call("configurar", pools, grid, jugador)
+	var stage = load(ETAPAS_RUTAS[0])
+	spawner.call("establecer_etapa", stage)
+	_gs.call("nueva_partida", 4242)
+	spawner.call("sembrar", 777) # semilla fija del arnés: simulación determinista
+	var mini: Array = []
+	if spawner.has_signal("miniboss_spawn"):
+		spawner.connect("miniboss_spawn", func(n: Node) -> void: mini.append(n))
+	var delta := 1.0 / 30.0
+	# (a) Primer minuto de placa_base: sólo gusanos (roster del tramo 0).
+	for i in range(int(60.0 / delta)):
+		_gs.set("tiempo", float(i) * delta)
+		spawner.call("_process", delta)
+	var vistos := {}
+	for t in spawner.call("tipos_spawnidos"):
+		vistos[str(t)] = true
+	_exige(not vistos.is_empty(), "el spawner no spawnió nada en el primer minuto")
+	for t in vistos:
+		_exige(t == "gusano", "el tramo 0 de placa_base spawnió %s (esperaba sólo gusano)" % t)
+	# (b) Miniboss programado: ransomware élite en el minuto 4.
+	var spawnado_mb := false
+	_gs.set("tiempo", 4.0 * 60.0 + 0.5)
+	for i in 30:
+		spawner.call("_process", delta)
+		if not mini.is_empty():
+			spawnado_mb = true
+			break
+	_exige(spawnado_mb, "el spawner no spawnó el miniboss (ransomware) en el minuto 4")
+	if not mini.is_empty():
+		_exige(str(mini[0].get("tipo")) == "ransomware", "miniboss inesperado: %s" % str(mini[0].get("tipo")))
+		_exige(bool(mini[0].get("es_elite")), "el miniboss no es élite")
+	# (c) Resto de la etapa: densidad mínima, roster completo y sin tipos ajenos.
+	# (El ransomware del miniboss también es esperado: no está en ningún roster.)
+	var union := {}
+	for t in stage.get("tramos"):
+		for r in t.get("roster", []):
+			union[str(r.get("tipo"))] = true
+		var mb_esperado = t.get("miniboss", null)
+		if mb_esperado != null:
+			union[str(mb_esperado.get("tipo"))] = true
+	for i in range(int((480.0 - 241.0) / delta)):
+		_gs.set("tiempo", 241.0 + float(i) * delta)
+		spawner.call("_process", delta)
+	for t in spawner.call("tipos_spawnidos"):
+		_exige(union.has(str(t)), "el spawner spawnió %s fuera de la tabla de placa_base" % str(t))
+		vistos[str(t)] = true
+	for e in union:
+		_exige(vistos.has(e), "el tipo %s de la tabla nunca apareció en 480 s" % e)
+	var activos := int(pools.get("activos"))
+	var total_pool := int(pools.get("total"))
+	_exige(activos > 0 and activos <= total_pool, "población fuera de rango (%d/%d)" % [activos, total_pool])
+	_exige(activos >= 30, "la densidad mínima no se respetó (activos %d al final)" % activos)
+	# (d) Jefe programado: núcleo, Kernel Corrupto en el minuto 7.
+	spawner.call("establecer_etapa", load(ETAPAS_RUTAS[4]))
+	var jefes: Array = []
+	if spawner.has_signal("jefe_spawn"):
+		spawner.connect("jefe_spawn", func(n: Node) -> void: jefes.append(n))
+	_gs.set("tiempo", 6.0 * 60.0)
+	for i in 30:
+		spawner.call("_process", delta)
+	_exige(jefes.is_empty(), "el jefe apareció antes de su minuto programado")
+	_gs.set("tiempo", 7.0 * 60.0 + 0.5)
+	for i in 30:
+		spawner.call("_process", delta)
+		if not jefes.is_empty():
+			break
+	_exige(not jefes.is_empty(), "el jefe Kernel Corrupto no apareció en el minuto 7 de núcleo")
+	if not jefes.is_empty():
+		_exige(float(jefes[0].get("vida_max")) > 0.0, "el jefe spawnido no tiene vida_max")
+		jefes[0].queue_free()
+	# Limpieza del arnés.
+	_gs.call("set_state", 0)
+	for n in [spawner, pools, grid, jugador]:
+		n.queue_free()
+	await process_frame
+
+## (S8) Flujo headless: menú → selección → partida → resultados, instanciables
+## y navegables por señal; main.tscn arranca con menú salvo gancho de pruebas.
+func _comprobar_flujo_ui() -> void:
+	for r in ["scenes/ui/menu.tscn", "scenes/ui/seleccion_etapa.tscn", "scenes/ui/resultados.tscn",
+			"scripts/ui/menu.gd", "scripts/ui/seleccion_etapa.gd", "scripts/ui/resultados.gd"]:
+		_exige(ResourceLoader.exists("res://" + r), "falta " + r)
+	if not ResourceLoader.exists("res://scenes/ui/menu.tscn"):
+		return # ya reportado como falta
+	# (a) Menú: señales + botones (no se pulsa Salir: cerraría el proceso).
+	var menu = load("res://scenes/ui/menu.tscn").instantiate()
+	root.add_child(menu)
+	await process_frame
+	for s in ["jugar_solicitado", "opciones_solicitado", "salir_solicitado"]:
+		_exige(menu.has_signal(s), "menu sin señal %s" % s)
+	var jugadas: Array = []
+	menu.connect("jugar_solicitado", func() -> void: jugadas.append(true))
+	var boton_jugar: Button = menu.get_node_or_null("%BotonJugar") as Button
+	_exige(boton_jugar is Button, "menu sin %BotonJugar")
+	if boton_jugar is Button:
+		boton_jugar.emit_signal("pressed")
+		_exige(jugadas.size() == 1, "menú: Jugar no emitió jugar_solicitado")
+	var opts: Array = []
+	menu.connect("opciones_solicitado", func() -> void: opts.append(true))
+	var boton_opts: Button = menu.get_node_or_null("%BotonOpciones") as Button
+	if boton_opts is Button:
+		boton_opts.emit_signal("pressed")
+		_exige(opts.size() == 1, "menú: Opciones no emitió opciones_solicitado")
+	menu.queue_free()
+	await process_frame
+	# (b) Selección de etapa: 5 tarjetas, bloqueo progresivo por SaveManager.
+	if ResourceLoader.exists("res://scenes/ui/seleccion_etapa.tscn"):
+		var sm: Node = root.get_node_or_null("SaveManager")
+		_exige(sm != null, "autoload SaveManager no accesible")
+		var save_snapshot: Dictionary = sm.get("data").duplicate(true)
+		sm.get("data")["etapa_desbloqueada"] = [true, false, false, false, false]
+		sm.get("data")["mejor_resultado"] = [[], [], [], [], []]
+		var sel = load("res://scenes/ui/seleccion_etapa.tscn").instantiate()
+		root.add_child(sel)
+		await process_frame
+		_exige(sel.has_signal("etapa_elegida"), "selección sin señal etapa_elegida")
+		_exige(sel.has_signal("volver_solicitado"), "selección sin señal volver_solicitado")
+		var elegidas: Array = []
+		sel.connect("etapa_elegida", func(i: int) -> void: elegidas.append(i))
+		var contenedor: Node = sel.get_node_or_null("%Tarjetas")
+		_exige(contenedor != null, "selección sin %Tarjetas")
+		if contenedor != null:
+			_exige(contenedor.get_child_count() == 5, "la selección no muestra 5 tarjetas (%d)" % contenedor.get_child_count())
+			var c0: Button = contenedor.get_child(0) as Button
+			var c1: Button = contenedor.get_child(1) as Button
+			_exige(c0 != null and not c0.disabled, "la etapa 1 debería estar desbloqueada por defecto")
+			_exige(c1 != null and c1.disabled, "la etapa 2 no debería estar bloqueada por defecto")
+			if c1 != null:
+				c1.emit_signal("pressed")
+				_exige(elegidas.is_empty(), "una tarjeta bloqueada emitió etapa_elegida")
+			if c0 != null:
+				c0.emit_signal("pressed")
+				_exige(elegidas.size() == 1 and int(elegidas[0]) == 0, \
+						"la tarjeta desbloqueada no emitió etapa_elegida(0) (%s)" % JSON.stringify(elegidas))
+		# Mejor resultado visible en la tarjeta.
+		sm.call("registrar_resultado", 0, {"bajas": 12, "tiempo_seg": 100.0, "nivel": 3, "victoria": true, "cripto": 5})
+		var sel2 = load("res://scenes/ui/seleccion_etapa.tscn").instantiate()
+		root.add_child(sel2)
+		await process_frame
+		var cont2: Node = sel2.get_node_or_null("%Tarjetas")
+		if cont2 != null and cont2.get_child_count() >= 1:
+			var texto: String = (cont2.get_child(0) as Button).text
+			_exige(texto.contains("12"), "la tarjeta no muestra el mejor resultado (%s)" % texto)
+		sel.queue_free()
+		sel2.queue_free()
+		sm.set("data", save_snapshot)
+		sm.call("save_data")
+		await process_frame
+	# (c) Resultados: estadísticas y botones por señal.
+	if ResourceLoader.exists("res://scenes/ui/resultados.tscn"):
+		var res = load("res://scenes/ui/resultados.tscn").instantiate()
+		root.add_child(res)
+		await process_frame
+		for s in ["siguiente_solicitado", "reintentar_solicitado", "menu_solicitado"]:
+			_exige(res.has_signal(s), "resultados sin señal %s" % s)
+		_exige(res.has_method("configurar"), "resultados sin configurar(datos)")
+		res.call("configurar", {"gano": true, "etapa": 0, "tiempo": 245.0, "bajas": 42,
+				"nivel": 6, "cripto": 120, "hay_siguiente": true})
+		var bajas_lbl: Label = res.get_node_or_null("%EtiquetaBajas")
+		_exige(bajas_lbl != null and str(bajas_lbl.text).contains("42"), \
+				"resultados: las bajas no se muestran (%s)" % (bajas_lbl.text if bajas_lbl != null else "sin nodo"))
+		var sig_ui: Array = []
+		res.connect("reintentar_solicitado", func() -> void: sig_ui.append("r"))
+		res.connect("menu_solicitado", func() -> void: sig_ui.append("m"))
+		var br: Button = res.get_node_or_null("%BotonReintentar")
+		var bm: Button = res.get_node_or_null("%BotonMenu")
+		if br is Button:
+			br.emit_signal("pressed")
+		if bm is Button:
+			bm.emit_signal("pressed")
+		_exige(sig_ui.size() == 2 and sig_ui[0] == "r" and sig_ui[1] == "m", \
+				"resultados: los botones no emitieron sus señales (%s)" % JSON.stringify(sig_ui))
+		# Sin etapa siguiente (última etapa): el botón no debe quedar accionable.
+		res.call("configurar", {"gano": true, "etapa": 4, "tiempo": 300.0, "bajas": 50,
+				"nivel": 7, "cripto": 200, "hay_siguiente": false})
+		var bs: Button = res.get_node_or_null("%BotonSiguiente")
+		_exige(bs != null and (not bs.visible or bs.disabled), \
+				"sin etapa siguiente, el botón Siguiente no debe quedar accionable")
+		res.queue_free()
+		await process_frame
+	# (d) main.tscn como entrada: sin omitir_menu muestra el menú y elegir_etapa
+	# inicia la partida con su StageData.
+	_gs.call("set_state", 0)
+	var main = load("res://scenes/main.tscn").instantiate()
+	root.add_child(main)
+	await process_frame
+	await process_frame
+	_exige(int(_gs.get("state")) == 0, "main sin omitir_menu debería quedar en el menú (MENU)")
+	var flujo: Node = main.get_node_or_null("Flujo")
+	_exige(flujo != null and flujo.get_child_count() > 0, "main sin la capa Flujo con el menú cargado")
+	_exige(main.has_method("elegir_etapa"), "main sin elegir_etapa(indice)")
+	main.call("elegir_etapa", 0)
+	await process_frame
+	_exige(bool(_gs.call("jugando")), "elegir_etapa(0) no inició la partida")
+	var spawner_main: Node = main.get_node_or_null("Spawner")
+	if spawner_main != null:
+		var etapa_activa = spawner_main.get("etapa")
+		_exige(etapa_activa != null, "el spawner de la partida no recibió su StageData")
+		if etapa_activa != null:
+			_exige(str(etapa_activa.get("nombre_clave")) == "ETAPA_PLACA_BASE", \
+					"la etapa activa no es placa_base (%s)" % str(etapa_activa.get("nombre_clave")))
+	main.queue_free()
+	await process_frame
+
+## (S8) Progreso persistente: cripto-bits, desbloqueo progresivo y mejor
+## resultado sobreviven a save/load en user:// (con restauración del estado).
+func _comprobar_save_progreso() -> void:
+	var sm: Node = root.get_node_or_null("SaveManager")
+	_exige(sm != null, "autoload SaveManager no accesible")
+	for m in ["get_cripto_bits", "sumar_cripto_bits", "etapa_desbloqueada", "desbloquear_etapa",
+			"obtener_mejor_resultado", "registrar_resultado"]:
+		_exige(sm.has_method(m), "SaveManager sin %s()" % m)
+		if not sm.has_method(m):
+			return
+	var snapshot: Dictionary = sm.get("data").duplicate(true)
+	# Cripto-bits: acumula y persiste.
+	var antes: int = int(sm.call("get_cripto_bits"))
+	sm.call("sumar_cripto_bits", 37)
+	_exige(int(sm.call("get_cripto_bits")) == antes + 37, "cripto-bits: la suma no quedó en memoria")
+	sm.call("save_data")
+	sm.call("load_data")
+	_exige(int(sm.call("get_cripto_bits")) == antes + 37, "cripto-bits: no persistió en user://")
+	# Desbloqueo progresivo.
+	sm.get("data")["etapa_desbloqueada"] = [true, false, false, false, false]
+	sm.call("desbloquear_etapa", 2)
+	_exige(bool(sm.call("etapa_desbloqueada", 2)), "el desbloqueo de etapa no quedó en memoria")
+	sm.call("save_data")
+	sm.call("load_data")
+	_exige(bool(sm.call("etapa_desbloqueada", 2)), "el desbloqueo de etapa no persistió")
+	_exige(not bool(sm.call("etapa_desbloqueada", 3)), "se desbloqueó una etapa vecina por error")
+	# Mejor resultado: conserva el mejor de cada etapa.
+	sm.get("data")["mejor_resultado"] = [[], [], [], [], []]
+	sm.call("registrar_resultado", 0, {"bajas": 10, "tiempo_seg": 100.0, "nivel": 3, "victoria": true, "cripto": 5})
+	sm.call("registrar_resultado", 0, {"bajas": 5, "tiempo_seg": 50.0, "nivel": 2, "victoria": false, "cripto": 1})
+	var mejor: Array = sm.call("obtener_mejor_resultado", 0)
+	_exige(mejor.size() >= 4 and int(mejor[0]) == 10, "mejor resultado: no conservó el mejor (%s)" % JSON.stringify(mejor))
+	sm.call("registrar_resultado", 0, {"bajas": 20, "tiempo_seg": 90.0, "nivel": 4, "victoria": true, "cripto": 9})
+	mejor = sm.call("obtener_mejor_resultado", 0)
+	_exige(mejor.size() >= 4 and int(mejor[0]) == 20, "mejor resultado: no actualizó con uno mejor (%s)" % JSON.stringify(mejor))
+	# Restauración del estado original.
+	sm.set("data", snapshot)
+	sm.call("save_data")
+
+## (S8) La barra de jefe del HUD refleja la vida del jefe (daño simulado) y el
+## rótulo de élite aparece en los minibosses.
+func _comprobar_barra_jefe() -> void:
+	if not ResourceLoader.exists("res://scenes/enemies/kernel_corrupto.tscn"):
+		return # ya reportado como falta
+	_exige(ResourceLoader.exists("res://scenes/hud.tscn"), "falta scenes/hud.tscn")
+	var jefe: Node2D = load("res://scenes/enemies/kernel_corrupto.tscn").instantiate()
+	root.add_child(jefe)
+	await process_frame
+	var grid = load("res://scripts/systems/spatial_grid.gd").new()
+	root.add_child(grid)
+	var objetivo := Node2D.new()
+	objetivo.global_position = Vector2(90.0, 200.0)
+	root.add_child(objetivo)
+	jefe.call("reset", Vector2(90.0, 60.0), {"grid": grid, "jugador": objetivo})
+	var hud = load("res://scenes/hud.tscn").instantiate()
+	root.add_child(hud)
+	await process_frame
+	_exige(hud.has_method("mostrar_boss") and hud.has_method("ocultar_boss"), \
+			"el HUD no tiene mostrar_boss()/ocultar_boss()")
+	if not (hud.has_method("mostrar_boss") and hud.has_method("ocultar_boss")):
+		for n in [hud, jefe, grid, objetivo]:
+			n.queue_free()
+		await process_frame
+		return
+	hud.call("mostrar_boss", tr("JEFE_KERNEL_CORRUPTO"), jefe)
+	var barra: ProgressBar = hud.get_node_or_null("%BarraBoss")
+	_exige(barra != null and barra.is_visible_in_tree(), "la barra de jefe no se mostró")
+	if barra != null:
+		_exige(is_equal_approx(barra.value, 100.0), "la barra de jefe no arrancó en 100 (%.1f)" % barra.value)
+		jefe.call("recibir_dano", float(jefe.get("vida_max")) * 0.5)
+		_exige(absf(barra.value - 50.0) < 1.0, "la barra de jefe no refleja el daño (%.1f)" % barra.value)
+	# Rótulo de élite para minibosses (enemigo normal con elite=true).
+	var gusano: Node2D = load("res://scenes/gusano.tscn").instantiate()
+	root.add_child(gusano)
+	await process_frame
+	gusano.call("reset", Vector2(50.0, 50.0), {"vida": 20.0, "velocidad": 40.0,
+			"dano_contacto": 10.0, "grid": grid, "jugador": objetivo, "elite": true})
+	hud.call("mostrar_boss", tr("ENEMIGO_GUSANO"), gusano)
+	await process_frame
+	var etiq: Label = hud.get_node_or_null("%EtiquetaBoss")
+	_exige(etiq != null and str(etiq.text).contains(tr("ENEMIGO_ELITE")), \
+			"sin rótulo de élite para el miniboss (%s)" % (etiq.text if etiq != null else "sin nodo"))
+	# El jefe muere -> señal jefe_muerto y la barra se oculta.
+	var oculto := [false]
+	jefe.connect("jefe_muerto", func(_p: Vector2) -> void:
+			hud.call("ocultar_boss")
+			oculto[0] = true)
+	jefe.call("recibir_dano", float(jefe.get("vida_max")) * 3.0)
+	Engine.time_scale = 40.0
+	for i in 150:
+		await process_frame
+		if oculto[0]:
+			break
+	Engine.time_scale = 1.0
+	_exige(oculto[0], "el jefe no emitió jefe_muerto tras morir")
+	if barra != null:
+		_exige(not barra.is_visible_in_tree(), "la barra de jefe quedó visible tras la muerte")
+	for n in [hud, jefe, gusano, grid, objetivo]:
+		n.queue_free()
+	await process_frame
+
+# --- Fase 3, T8: eventos, objetos, infección y rendimiento (S3/S4/S5/S10) ----
+
+const EVENTOS_T8: Array[String] = ["pantallazo_azul", "lluvia_popups", "sobrecarga"]
+const RUTAS_EVENTOS_T8: Array[String] = [
+	"res://scripts/events/evento_base.gd",
+	"res://scripts/events/pantallazo_azul.gd",
+	"res://scripts/events/lluvia_popups.gd",
+	"res://scripts/events/sobrecarga.gd",
+]
+
+func _comprobar_fase3_t8() -> void:
+	print("-- T8: eventos, objetos, infección y rendimiento (S3/S4/S5/S10) --")
+	_comprobar_t8_estaticos()
+	await _comprobar_eventos_t8()
+	await _comprobar_objetos_t8()
+	await _comprobar_infeccion_t8()
+	await _comprobar_densidad_t8()
+	await _simular_nucleo()
+
+## ¿El script de `ruta` declara el método `metodo`? (sin instanciar)
+func _script_tiene_metodo(ruta: String, metodo: String) -> bool:
+	if not FileAccess.file_exists(ruta):
+		return false
+	var s = load(ruta)
+	if s == null:
+		return false
+	for m in s.get_script_method_list():
+		if str(m.get("name")) == metodo:
+			return true
+	return false
+
+## Estáticos: scripts, artefacto basura borrado, tablas de eventos, sfx,
+## sprites y textos de T8.
+func _comprobar_t8_estaticos() -> void:
+	for r in RUTAS_EVENTOS_T8:
+		_exige(FileAccess.file_exists(r), "falta " + r)
+	_exige(FileAccess.file_exists("res://scripts/systems/objetos.gd"), "falta scripts/systems/objetos.gd")
+	# Artefacto basura de T7 (nombre equivocado; ningún código lo carga).
+	_exige(not FileAccess.file_exists("res://resources/stages/placa_corrupta.tres"),
+			"resources/stages/placa_corrupta.tres no debe existir (artefacto de T7)")
+	# Cada etapa programa al menos un evento y sólo con claves válidas.
+	for ruta in ETAPAS_RUTAS:
+		if not ResourceLoader.exists(ruta):
+			continue
+		var sd = load(ruta)
+		var con_eventos := false
+		for t in sd.get("tramos"):
+			var claves_tramo: Array = t.get("eventos", [])
+			for clave in claves_tramo:
+				_exige(EVENTOS_T8.has(str(clave)), "%s: clave de evento inválida %s" % [ruta, str(clave)])
+			if not claves_tramo.is_empty():
+				con_eventos = true
+		_exige(con_eventos, "%s: ningún tramo programa eventos" % ruta)
+	# API común de los eventos (nivel de script): iniciar(duracion).
+	for r in RUTAS_EVENTOS_T8:
+		_exige(_script_tiene_metodo(r, "iniciar"), r + " sin iniciar(duracion)")
+	# Los pools exponen los enemigos activos (Pantallazo los congela).
+	_exige(_script_tiene_metodo("res://scripts/systems/pool_nodos.gd", "nodos_en_uso"),
+			"PoolNodos sin nodos_en_uso()")
+	_exige(_script_tiene_metodo("res://scripts/systems/pools_enemigos.gd", "enemigos_activos"),
+			"PoolsEnemigos sin enemigos_activos()")
+	# El jugador se cura (objeto Backup).
+	_exige(_script_tiene_metodo("res://scripts/player/player.gd", "curar"), "player.gd sin curar(cantidad)")
+	# GameState: medidor de infección con reset por etapa.
+	_exige(_gs != null and _gs.get("infeccion") != null, "GameState sin campo infeccion")
+	_exige(_script_tiene_metodo("res://scripts/autoload/game_state.gd", "sumar_infeccion"),
+			"GameState sin sumar_infeccion(cantidad)")
+	_exige(_script_tiene_metodo("res://scripts/autoload/game_state.gd", "reducir_infeccion"),
+			"GameState sin reducir_infeccion(cantidad)")
+	# main.tscn aloja el nodo de objetos.
+	var main_txt := FileAccess.get_file_as_string("res://scenes/main.tscn")
+	_exige(main_txt.contains("Objetos"), "main.tscn sin nodo Objetos")
+	# Sfx placeholder nuevos (T8).
+	for n in ["evento_aviso", "backup", "defrag", "formatear", "infeccion"]:
+		_exige(_hay_audio("sfx", n + "_1"), "falta sfx " + n + "_1")
+		_exige(_hay_audio("sfx", n + "_2"), "falta sfx " + n + "_2")
+	# Sprites de los objetos y icono de infección.
+	for r in ["sprites/item_backup.png", "sprites/item_defrag.png", "sprites/item_formatear.png"]:
+		_exige(FileAccess.file_exists("res://assets/" + r), "falta assets/" + r)
+	_exige(FileAccess.file_exists("res://assets/sprites/icono_infeccion.png"), "falta assets/sprites/icono_infeccion.png")
+	# Textos es/en (avisos de evento, objetos e infección).
+	var claves := ["EVENTO_PANTALLAZO_AZUL", "EVENTO_LLUVIA_POPUPS", "EVENTO_SOBRECARGA", \
+			"OBJETO_BACKUP", "OBJETO_DEFRAG", "OBJETO_FORMATEAR", "HUD_INFECCION"]
+	TranslationServer.set_locale("es")
+	for c in claves:
+		_exige(tr(c) != c and tr(c) != "", "falta traducción es de " + c)
+	TranslationServer.set_locale("en")
+	for c in claves:
+		_exige(tr(c) != c and tr(c) != "", "falta traducción en de " + c)
+	TranslationServer.set_locale("es")
+
+## (S3) API común de los eventos de forma aislada: iniciar(fin), activo y
+## señal finalizado (una sola vez al expirar).
+func _comprobar_eventos_api() -> void:
+	for clave in EVENTOS_T8:
+		var ruta := "res://scripts/events/%s.gd" % clave
+		if not FileAccess.file_exists(ruta):
+			continue # ya reportado como falta
+		var e = load(ruta).new()
+		# Sin agregar al árbol: la cuenta atrás se conduce a mano para que el
+		# motor no se mezcle con la comprobación.
+		_exige(e.has_method("iniciar"), "%s sin iniciar(duracion)" % clave)
+		_exige(e.has_signal("finalizado"), "%s sin señal finalizado" % clave)
+		var fin: Array = []
+		e.connect("finalizado", func(c: String) -> void: fin.append(c))
+		if e.has_method("configurar"):
+			e.call("configurar", null) # sin dependencias: el evento no spawnea
+		var dur := float(e.get("duracion"))
+		_exige(dur > 0.0, "%s sin duracion > 0" % clave)
+		e.call("iniciar", dur)
+		_exige(bool(e.get("activo")), "%s: activo == false tras iniciar()" % clave)
+		e.call("_process", dur + 0.5)
+		_exige(not bool(e.get("activo")), "%s: activo == true tras expirar" % clave)
+		_exige(fin.size() == 1 and str(fin[0]) == clave, \
+				"%s: finalizado no se emitió una sola vez (%s)" % [clave, JSON.stringify(fin)])
+		e.queue_free()
+
+## (S3) Integración: el spawner dispara los eventos de la tabla de la etapa
+## activa (semilla fija), con aviso, efecto reversible (Pantallazo congela y
+## reduce spawns) y oleadas de Lluvia/Sobrecarga.
+func _comprobar_eventos_t8() -> void:
+	print("-- T8: eventos guionizados (S3) --")
+	_comprobar_eventos_api()
+	var ruta_spawner := "res://scripts/systems/spawner.gd"
+	var ruta_pools := "res://scripts/systems/pools_enemigos.gd"
+	var ruta_stage := "res://scripts/systems/stage_data.gd"
+	if not (ResourceLoader.exists(ruta_spawner) and ResourceLoader.exists(ruta_pools) \
+			and ResourceLoader.exists(ruta_stage)):
+		return # ya reportado como falta
+	var sd_script = load(ruta_stage)
+	# Etapa de prueba: roster sólo gusanos (todo lo demás viene de eventos),
+	# densidad baja y los 3 eventos programados en el tramo 0.
+	var stage = sd_script.new()
+	stage.set("nombre_clave", "ETAPA_PLACA_BASE")
+	stage.set("ruta_tileset", "res://assets/tilesets/placa_base.png")
+	stage.set("duracion_segundos", 540.0)
+	stage.set("tramos", [{
+		"minuto_desde": 0,
+		"roster": [{"tipo": "gusano", "peso": 10.0, "cantidad_lote": 1, "elite": false}],
+		"densidad_min": 6.0,
+		"intervalo_spawn": 1.0,
+		"eventos": ["pantallazo_azul", "lluvia_popups", "sobrecarga"],
+	}])
+	_gs.call("set_state", 0)
+	var pools = load(ruta_pools).new()
+	root.add_child(pools)
+	var grid = load("res://scripts/systems/spatial_grid.gd").new()
+	root.add_child(grid)
+	var jugador := Node2D.new()
+	jugador.global_position = Vector2(90.0, 160.0)
+	root.add_child(jugador)
+	var spawner = load(ruta_spawner).new()
+	root.add_child(spawner)
+	await process_frame
+	if not spawner.has_method("establecer_etapa"):
+		for n in [spawner, pools, grid, jugador]:
+			n.queue_free()
+		await process_frame
+		return
+	spawner.call("configurar", pools, grid, jugador)
+	spawner.call("establecer_etapa", stage)
+	_gs.call("nueva_partida", 999)
+	spawner.call("sembrar", 4242)
+	var avisos: Array = []
+	if spawner.has_signal("evento_aviso"):
+		spawner.connect("evento_aviso", func(c: String) -> void: avisos.append(c))
+	var finalizados: Array = []
+	for clave in EVENTOS_T8:
+		var nodo_evento: Node = spawner.get_node_or_null("Eventos/" + clave)
+		if nodo_evento != null and nodo_evento.has_signal("finalizado"):
+			nodo_evento.connect("finalizado", func(c: String) -> void: finalizados.append(c))
+	# Observación del congelamiento (Pantallazo) y de su reversibilidad.
+	var congelado_observado := false
+	var modificador_observado := 0.0
+	var muestra_congelada: Node2D = null
+	var t_verificacion := -1.0
+	var reversible_ok := true
+	Engine.time_scale = 30.0
+	var t0 := Time.get_ticks_msec()
+	while float(_gs.get("tiempo")) < 200.0:
+		if (Time.get_ticks_msec() - t0) / 1000.0 > 30.0:
+			fallos.append("la simulación de eventos no llegó a 200 s de juego en 30 s reales")
+			break
+		var pantallazo: Node = spawner.get_node_or_null("Eventos/pantallazo_azul")
+		if pantallazo != null and bool(pantallazo.get("activo")):
+			modificador_observado = maxf(modificador_observado, float(pantallazo.get("modificador_spawn")))
+			if not congelado_observado and pools.has_method("enemigos_activos"):
+				for e in pools.call("enemigos_activos"):
+					if float(e.get("_aturdir")) > 0.0:
+						congelado_observado = true
+						muestra_congelada = e
+						break
+			if t_verificacion < 0.0:
+				# El congelamiento dura 2 s: se comprueba 3.5 s después de
+				# verlo activo (ya expirado y reversible).
+				t_verificacion = float(_gs.get("tiempo")) + 3.5
+		elif t_verificacion > 0.0 and float(_gs.get("tiempo")) >= t_verificacion:
+			if muestra_congelada != null and is_instance_valid(muestra_congelada):
+				reversible_ok = float(muestra_congelada.get("_aturdir")) <= 0.0
+			t_verificacion = -2.0 # ya verificado
+		await process_frame
+	Engine.time_scale = 1.0
+	var tipos: Dictionary = spawner.call("tipos_spawnidos")
+	for clave in EVENTOS_T8:
+		_exige(avisos.has(clave), "el evento %s no se disparó en 200 s (avisos: %s)" % [clave, JSON.stringify(avisos)])
+		_exige(finalizados.has(clave), "el evento %s no finalizó (señal finalizado)" % clave)
+	# El roster de la etapa sólo spawnéa gusanos: popup/bug/spam sólo pueden
+	# venir de Lluvia de popups y Sobrecarga.
+	_exige(int(tipos.get("popup", 0)) >= 5, \
+			"Lluvia de popups no spawnió popups suficientes (%d)" % int(tipos.get("popup", 0)))
+	_exige(int(tipos.get("spam", 0)) >= 5 and int(tipos.get("bug", 0)) >= 3, \
+			"Sobrecarga no spawnió la oleada de Bug/Spam (spam %d, bug %d)" \
+			% [int(tipos.get("spam", 0)), int(tipos.get("bug", 0))])
+	_exige(congelado_observado, "Pantallazo azul no congeló enemigos (aturdir > 0 nunca observado)")
+	_exige(reversible_ok, "Pantallazo azul: el congelamiento no fue reversible")
+	_exige(modificador_observado > 1.0, "Pantallazo azul no redujo el spawn mientras estaba activo")
+	var pantallazo_fin: Node = spawner.get_node_or_null("Eventos/pantallazo_azul")
+	if pantallazo_fin != null:
+		_exige(is_equal_approx(float(pantallazo_fin.get("modificador_spawn")), 1.0), \
+				"Pantallazo azul: modificador_spawn no volvió a 1.0 (%.2f)" % float(pantallazo_fin.get("modificador_spawn")))
+	for n in [spawner, pools, grid, jugador]:
+		n.queue_free()
+	await process_frame
+
+## (S4) Objetos en el suelo: aparecen por tiempo, se recogen al tocar y
+## aplican su efecto (cura 30 %, daño en área, daño+aturdimiento en radio).
+func _comprobar_objetos_t8() -> void:
+	print("-- T8: objetos en el suelo (S4) --")
+	var ruta := "res://scripts/systems/objetos.gd"
+	if not FileAccess.file_exists(ruta) or not ResourceLoader.exists("res://scenes/player.tscn"):
+		return # ya reportado como falta
+	_gs.call("set_state", 0)
+	_gs.call("nueva_partida", 777) # JUGANDO: Objetos y jugador procesan
+	var hay_infeccion := _gs.get("infeccion") != null
+	var jugador: Node2D = load("res://scenes/player.tscn").instantiate()
+	jugador.set("invulnerable", true)
+	root.add_child(jugador)
+	await process_frame
+	var grid = load("res://scripts/systems/spatial_grid.gd").new()
+	root.add_child(grid)
+	var objs = load(ruta).new()
+	if not objs.has_method("configurar") or not objs.has_method("spawn_item"):
+		fallos.append("Objetos sin configurar(jugador, grid)/spawn_item(tipo, pos)")
+		objs.queue_free()
+		jugador.queue_free()
+		grid.queue_free()
+		await process_frame
+		return
+	objs.call("configurar", jugador, grid)
+	root.add_child(objs)
+	await process_frame
+	# (a) Backup: cura 30 % de la vida máxima y baja la infección.
+	jugador.set("vida", 40.0)
+	if hay_infeccion:
+		_gs.set("infeccion", 50.0)
+	objs.call("spawn_item", "backup", jugador.global_position)
+	await process_frame
+	await process_frame
+	_exige(absf(float(jugador.get("vida")) - 70.0) < 0.5, \
+			"Backup no curó al 30 %% (vida %.1f, esperada 70)" % float(jugador.get("vida")))
+	if hay_infeccion:
+		_exige(absf(float(_gs.get("infeccion")) - 30.0) < 0.5, \
+				"Backup no bajó la infección a 30 (%.1f)" % float(_gs.get("infeccion")))
+	# (b) Formatear: daño en área alrededor del jugador (radio 55).
+	var enemigo := _spawn_enemigo_prueba(grid, jugador, jugador.global_position + Vector2(40.0, 0.0))
+	objs.call("spawn_item", "formatear", jugador.global_position)
+	await process_frame
+	await process_frame
+	_exige(enemigo != null and is_instance_valid(enemigo) and float(enemigo.get("vida")) < 70.0, \
+			"Formatear no dañó al enemigo cercano (vida %.1f)" % (float(enemigo.get("vida")) if enemigo != null and is_instance_valid(enemigo) else -1.0))
+	# (c) Defrag: daño+aturdimiento en radio grande (90) y baja la infección.
+	if hay_infeccion:
+		_gs.set("infeccion", 50.0)
+	var enemigo2 := _spawn_enemigo_prueba(grid, jugador, jugador.global_position + Vector2(0.0, 70.0))
+	objs.call("spawn_item", "defrag", jugador.global_position)
+	await process_frame
+	await process_frame
+	if enemigo2 != null and is_instance_valid(enemigo2):
+		_exige(float(enemigo2.get("vida")) < 85.0, "Defrag no dañó al enemigo en radio 90 (vida %.1f)" % float(enemigo2.get("vida")))
+		_exige(float(enemigo2.get("_aturdir")) > 0.0, "Defrag no aturdío al enemigo")
+	else:
+		fallos.append("Defrag: el enemigo de prueba no existe")
+	if hay_infeccion:
+		_exige(absf(float(_gs.get("infeccion")) - 40.0) < 0.5, \
+				"Defrag no bajó la infección a 40 (%.1f)" % float(_gs.get("infeccion")))
+	# (d) Spawn por tiempo: cerca del umbral 60-90 s aparece un objeto.
+	if objs.has_method("activos"):
+		objs.set("_acumulador", 90.0) # el umbral 60-90 s se alcanza en el próximo frame
+		objs.set("_proximo", 90.0)
+		var aparecido := false
+		for i in 10:
+			await process_frame
+			if not (objs.call("activos") as Array).is_empty():
+				aparecido = true
+				break
+		_exige(aparecido, "los objetos no aparecen con el temporizador (60-90 s)")
+	else:
+		fallos.append("Objetos sin activos() para la comprobación de spawn por tiempo")
+	for n in [objs, jugador, grid]:
+		n.queue_free()
+	await process_frame
+
+## Enemigo de prueba para los objetos: Gusano con velocidad 0 (no se mueve).
+func _spawn_enemigo_prueba(grid: Node, jugador: Node2D, pos: Vector2) -> Node2D:
+	if not ResourceLoader.exists("res://scenes/gusano.tscn"):
+		return null
+	var e: Node2D = load("res://scenes/gusano.tscn").instantiate()
+	root.add_child(e)
+	e.call("reset", pos, {"vida": 100.0, "velocidad": 0.0, "dano_contacto": 0.0,
+			"grid": grid, "jugador": jugador})
+	return e
+
+## (S5) Nivel de infección: sube con el tiempo, penaliza spawn y XP, sube con
+## la muerte de élites, se resetea por etapa y se ve en el HUD.
+func _comprobar_infeccion_t8() -> void:
+	print("-- T8: Nivel de infección (S5) --")
+	if _gs == null:
+		return
+	if _gs.get("infeccion") == null or not (_gs.has_method("sumar_infeccion") and _gs.has_method("reducir_infeccion")):
+		return # ya reportado como falta por las comprobaciones estáticas
+	# (a) Reset por etapa y subida con el tiempo de etapa.
+	_gs.call("nueva_partida", 1)
+	_exige(is_equal_approx(float(_gs.get("infeccion")), 0.0), "la infección no arrancó en 0")
+	var antes := float(_gs.get("infeccion"))
+	_gs.call("_process", 10.0) # 10 s de etapa sin frames intermedios
+	var despues := float(_gs.get("infeccion"))
+	_exige(despues > antes, "la infección no sube con el tiempo de etapa (%.3f -> %.3f)" % [antes, despues])
+	# (b) Sumar/reducir con tope 0..100.
+	_gs.call("nueva_partida", 1)
+	_gs.call("sumar_infeccion", 200.0)
+	_exige(is_equal_approx(float(_gs.get("infeccion")), 100.0), "sumar_infeccion no topa en 100")
+	_gs.call("reducir_infeccion", 500.0)
+	_exige(is_equal_approx(float(_gs.get("infeccion")), 0.0), "reducir_infeccion no toca suelo en 0")
+	# (c) La penalización proporcional elegida es de ritmo de spawn (hasta
+	# +50 % a infección 100; ver game_state.gd): se comprueba con la misma
+	# semilla en (d). No hay penalización de XP (la regla elegida está
+	# documentada en FASES.md/README).
+	# (d) Penalización de spawn: misma semilla, infección 100 spawnéa más.
+	await _comprobar_penalizacion_spawn_infeccion()
+	# (e) La muerte de un élite sube la infección.
+	await _comprobar_infeccion_elite()
+	# (f) HUD: barra con icono que refleja el medidor y aviso de evento.
+	await _comprobar_hud_infeccion()
+
+## (S5/d) Misma semilla y etapa: con infección 100 el spawner produce más
+## bajas spawns en 30 s que con infección 0 (intervalo reducido hasta -33 %).
+func _comprobar_penalizacion_spawn_infeccion() -> void:
+	if _gs.get("infeccion") == null:
+		return # ya reportado como falta
+	var ruta_spawner := "res://scripts/systems/spawner.gd"
+	var ruta_pools := "res://scripts/systems/pools_enemigos.gd"
+	var ruta_stage := "res://scripts/systems/stage_data.gd"
+	if not (ResourceLoader.exists(ruta_spawner) and ResourceLoader.exists(ruta_pools) \
+			and ResourceLoader.exists(ruta_stage)):
+		return
+	var sd_script = load(ruta_stage)
+	var stage = sd_script.new()
+	stage.set("nombre_clave", "ETAPA_PLACA_BASE")
+	stage.set("ruta_tileset", "res://assets/tilesets/placa_base.png")
+	stage.set("duracion_segundos", 540.0)
+	stage.set("tramos", [{
+		"minuto_desde": 0,
+		"roster": [{"tipo": "gusano", "peso": 10.0, "cantidad_lote": 1, "elite": false}],
+		"densidad_min": 0.0,
+		"intervalo_spawn": 1.0,
+		"eventos": [],
+	}])
+	var pools = load(ruta_pools).new()
+	root.add_child(pools)
+	var grid = load("res://scripts/systems/spatial_grid.gd").new()
+	root.add_child(grid)
+	var jugador := Node2D.new()
+	jugador.global_position = Vector2(90.0, 160.0)
+	root.add_child(jugador)
+	var spawner = load(ruta_spawner).new()
+	root.add_child(spawner)
+	await process_frame
+	spawner.call("configurar", pools, grid, jugador)
+	var delta := 1.0 / 30.0
+	# Ventana A: infección 0.
+	_gs.call("nueva_partida", 555)
+	spawner.call("establecer_etapa", stage)
+	spawner.call("sembrar", 31337)
+	_gs.set("infeccion", 0.0)
+	var base_a := int(spawner.call("tipos_spawnidos").get("gusano", 0))
+	for i in range(int(30.0 / delta)):
+		_gs.set("tiempo", float(i) * delta)
+		spawner.call("_process", delta)
+	var spawns_a := int(spawner.call("tipos_spawnidos").get("gusano", 0)) - base_a
+	# Ventana B: infección 100, misma semilla.
+	_gs.call("nueva_partida", 555)
+	spawner.call("establecer_etapa", stage)
+	spawner.call("sembrar", 31337)
+	_gs.set("infeccion", 100.0)
+	var base_b := int(spawner.call("tipos_spawnidos").get("gusano", 0))
+	for i in range(int(30.0 / delta)):
+		_gs.set("tiempo", float(i) * delta)
+		spawner.call("_process", delta)
+	_gs.set("infeccion", 0.0)
+	var spawns_b := int(spawner.call("tipos_spawnidos").get("gusano", 0)) - base_b
+	_exige(spawns_a > 0, "sin infección el spawner no spawnéó nada en 30 s (%d)" % spawns_a)
+	_exige(spawns_b > spawns_a, "la infección no aumentó el spawn (inf 0: %d, inf 100: %d)" % [spawns_a, spawns_b])
+	for n in [spawner, pools, grid, jugador]:
+		n.queue_free()
+	await process_frame
+
+## (S5/e) Morir un élite sube la infección (la corrupción se libera al morir).
+func _comprobar_infeccion_elite() -> void:
+	if _gs.get("infeccion") == null:
+		return # ya reportado como falta
+	var ruta_spawner := "res://scripts/systems/spawner.gd"
+	var ruta_pools := "res://scripts/systems/pools_enemigos.gd"
+	var ruta_stage := "res://scripts/systems/stage_data.gd"
+	if not (ResourceLoader.exists(ruta_spawner) and ResourceLoader.exists(ruta_pools) \
+			and ResourceLoader.exists(ruta_stage)):
+		return
+	var sd_script = load(ruta_stage)
+	var stage = sd_script.new()
+	stage.set("nombre_clave", "ETAPA_PLACA_BASE")
+	stage.set("ruta_tileset", "res://assets/tilesets/placa_base.png")
+	stage.set("duracion_segundos", 540.0)
+	stage.set("tramos", [{
+		"minuto_desde": 0,
+		"roster": [{"tipo": "gusano", "peso": 10.0, "cantidad_lote": 1, "elite": false}],
+		"densidad_min": 0.0,
+		"intervalo_spawn": 1.0,
+		"eventos": [],
+	}])
+	var pools = load(ruta_pools).new()
+	root.add_child(pools)
+	var grid = load("res://scripts/systems/spatial_grid.gd").new()
+	root.add_child(grid)
+	var jugador := Node2D.new()
+	jugador.global_position = Vector2(90.0, 160.0)
+	root.add_child(jugador)
+	var spawner = load(ruta_spawner).new()
+	root.add_child(spawner)
+	await process_frame
+	spawner.call("configurar", pools, grid, jugador)
+	spawner.call("establecer_etapa", stage)
+	_gs.call("nueva_partida", 42)
+	var capturado: Array = []
+	spawner.connect("miniboss_spawn", func(n: Node) -> void: capturado.append(n))
+	spawner.call("spawn_miniboss", "ransomware", 1)
+	_exige(not capturado.is_empty(), "no se spawnéó el élite de prueba")
+	if not capturado.is_empty():
+		_gs.set("infeccion", 0.0)
+		capturado[0].call("recibir_dano", 999999.0) # muerte sincrónica
+		_exige(is_equal_approx(float(_gs.get("infeccion")), 5.0), \
+				"morir un élite no subió la infección a 5 (%.2f)" % float(_gs.get("infeccion")))
+	_gs.set("infeccion", 0.0)
+	for n in [spawner, pools, grid, jugador]:
+		n.queue_free()
+	await process_frame
+
+## (S5/f) El HUD muestra la infección (barra propia con icono) y el aviso de
+## evento como subtítulo accesible; el medidor se resetea por etapa.
+func _comprobar_hud_infeccion() -> void:
+	if not ResourceLoader.exists("res://scenes/hud.tscn"):
+		return # ya reportado como falta
+	if _gs.get("infeccion") == null:
+		return # ya reportado como falta
+	_gs.call("nueva_partida", 9)
+	_gs.set("infeccion", 42.0)
+	var hud = load("res://scenes/hud.tscn").instantiate()
+	root.add_child(hud)
+	await process_frame
+	await process_frame
+	var barra: ProgressBar = hud.get_node_or_null("%BarraInfeccion")
+	_exige(barra != null, "el HUD no tiene %BarraInfeccion")
+	if barra == null:
+		hud.queue_free()
+		await process_frame
+		return
+	_exige(absf(barra.value - 42.0) < 0.5, \
+			"la barra de infección no refleja GameState.infeccion (%.1f)" % barra.value)
+	var icono: TextureRect = hud.get_node_or_null("%IconoInfeccion")
+	_exige(icono != null and icono.texture != null, "la barra de infección no tiene icono")
+	# Aviso de evento (subtítulo accesible reusa la etiqueta Aviso del HUD).
+	if hud.has_method("mostrar_aviso_evento"):
+		hud.call("mostrar_aviso_evento", "pantallazo_azul")
+		await process_frame
+		var aviso: Label = hud.get_node_or_null("%Aviso")
+		_exige(aviso != null and aviso.visible and str(aviso.text) == tr("EVENTO_PANTALLAZO_AZUL"), \
+				"el aviso de evento no se mostró (%s)" % (str(aviso.text) if aviso != null else "sin nodo"))
+	# Reset por etapa.
+	_gs.call("nueva_partida", 9)
+	_exige(is_equal_approx(float(_gs.get("infeccion")), 0.0), "la infección no se resetea al empezar etapa")
+	await process_frame
+	_exige(absf(barra.value) < 0.5, "la barra de infección no se reseteó (%.1f)" % barra.value)
+	hud.queue_free()
+	await process_frame
+
+## (S10) Rendimiento headless: con los 6 tipos + jefe la población llega a
+## 300+ activas, los sub-pools por tipo no crecen y se mide el FPS observado.
+## La densidad se fuerza con una StageData de prueba (densidad_min 300).
+func _comprobar_densidad_t8() -> void:
+	print("-- T8: rendimiento con densidad 300+ (S10) --")
+	var ruta_spawner := "res://scripts/systems/spawner.gd"
+	var ruta_pools := "res://scripts/systems/pools_enemigos.gd"
+	var ruta_stage := "res://scripts/systems/stage_data.gd"
+	if not (ResourceLoader.exists(ruta_spawner) and ResourceLoader.exists(ruta_pools) \
+			and ResourceLoader.exists(ruta_stage)):
+		return
+	var sd_script = load(ruta_stage)
+	var stage = sd_script.new()
+	stage.set("nombre_clave", "ETAPA_PLACA_BASE")
+	stage.set("ruta_tileset", "res://assets/tilesets/placa_base.png")
+	stage.set("duracion_segundos", 540.0)
+	stage.set("tramos", [{
+		"minuto_desde": 0,
+		"roster": [
+			{"tipo": "gusano", "peso": 8.0, "cantidad_lote": 2, "elite": false},
+			{"tipo": "troyano", "peso": 2.0, "cantidad_lote": 1, "elite": false},
+			{"tipo": "popup", "peso": 3.0, "cantidad_lote": 1, "elite": false},
+			{"tipo": "spam", "peso": 5.0, "cantidad_lote": 3, "elite": false},
+			{"tipo": "bug", "peso": 3.0, "cantidad_lote": 1, "elite": false},
+			{"tipo": "ransomware", "peso": 1.0, "cantidad_lote": 1, "elite": true},
+		],
+		"densidad_min": 300.0,
+		"intervalo_spawn": 0.5,
+		"eventos": [],
+	}])
+	stage.set("jefe", {"escena": "res://scenes/enemies/kernel_corrupto.tscn", "minuto": 2.0})
+	_gs.call("set_state", 0)
+	var pools = load(ruta_pools).new()
+	root.add_child(pools)
+	await process_frame
+	# Totales de cada sub-pool al inicio: no deben crecer durante la prueba.
+	var totales_antes := {}
+	for tipo in pools.call("tipos"):
+		var sub: Node = pools.get_node_or_null("Pool_" + str(tipo))
+		totales_antes[str(tipo)] = int(sub.get("total")) if sub != null else -1
+	var grid = load("res://scripts/systems/spatial_grid.gd").new()
+	root.add_child(grid)
+	var jugador := Node2D.new()
+	jugador.global_position = Vector2(90.0, 160.0)
+	jugador.add_to_group("jugador")
+	root.add_child(jugador)
+	var spawner = load(ruta_spawner).new()
+	root.add_child(spawner)
+	await process_frame
+	spawner.call("configurar", pools, grid, jugador)
+	spawner.call("establecer_etapa", stage)
+	_gs.call("nueva_partida", 2024)
+	spawner.call("sembrar", 99)
+	var jefes: Array = []
+	if spawner.has_signal("jefe_spawn"):
+		spawner.connect("jefe_spawn", func(n: Node) -> void: jefes.append(n))
+	Engine.time_scale = 30.0
+	var t0 := Time.get_ticks_msec()
+	var max_activos := 0
+	var fps_frames := 0
+	var fps_t0 := -1
+	var pools_crecieron := false
+	while (Time.get_ticks_msec() - t0) / 1000.0 < 25.0:
+		var activos: int = int(pools.get("activos"))
+		max_activos = maxi(max_activos, activos)
+		if activos >= 300:
+			if fps_t0 < 0:
+				fps_t0 = Time.get_ticks_msec()
+			fps_frames += 1
+		if not pools_crecieron:
+			for tipo in totales_antes:
+				var sub: Node = pools.get_node_or_null("Pool_" + str(tipo))
+				if sub != null and int(sub.get("total")) != int(totales_antes[tipo]):
+					pools_crecieron = true
+		if max_activos >= 300 and not jefes.is_empty() and fps_frames > 90:
+			break # objetivo cumplido: salir antes
+		await process_frame
+	Engine.time_scale = 1.0
+	var fps := 0.0
+	if fps_frames > 1 and fps_t0 > 0:
+		fps = fps_frames * 1000.0 / float(Time.get_ticks_msec() - fps_t0)
+	print("   FPS headless con >= 300 enemigos: %.1f (población máx %d, jefe spawnido: %s)" \
+			% [fps, max_activos, not jefes.is_empty()])
+	_exige(max_activos >= 300, "la población no llegó a 300 activas (máx %d)" % max_activos)
+	_exige(not jefes.is_empty(), "el jefe no apareció durante la densidad 300")
+	var tipos: Dictionary = spawner.call("tipos_spawnidos")
+	for e in TODOS_ENEMIGOS_FASE3:
+		_exige(int(tipos.get(e, 0)) > 0, "el tipo %s no apareció en la densidad 300" % e)
+	_exige(not pools_crecieron, "algún sub-pool creció con densidad 300")
+	_exige(int(pools.get("total")) == 320, "el total de pools cambió (%d != 320)" % int(pools.get("total")))
+	for j in jefes:
+		if is_instance_valid(j):
+			j.queue_free()
+	for n in [spawner, pools, grid, jugador]:
+		n.queue_free()
+	await process_frame
+
+## (S10) Simulación de etapa completa con jefe: núcleo (Kernel Corrupto al
+## minuto 7) hasta el fin (victoria por jefe muerto o escaneo 100 %).
+func _simular_nucleo() -> void:
+	print("-- T8: simulación de etapa completa con jefe (núcleo) --")
+	if not ResourceLoader.exists("res://scenes/main.tscn"):
+		return
+	_gs.call("set_state", 0)
+	var main = load("res://scenes/main.tscn").instantiate()
+	main.set("semilla_partida", SEMILLA_FIJA)
+	main.set("omitir_menu", true)
+	_gs.set("etapa_solicitada", 4) # núcleo: main lo lee al arrancar
+	root.add_child(main)
+	await process_frame
+	await process_frame
+	var jugador: Node = main.get_node_or_null("Jugador")
+	var pool: Node = main.get_node_or_null("Enemigos/Pool")
+	if jugador == null or pool == null:
+		fallos.append("núcleo: main.tscn sin Jugador o sin Enemigos/Pool")
+		main.queue_free()
+		_gs.set("etapa_solicitada", -1)
+		await process_frame
+		return
+	jugador.set("invulnerable", true)
+	var spawner: Node = main.get_node_or_null("Spawner")
+	var jefes: Array = []
+	if spawner != null and spawner.has_signal("jefe_spawn"):
+		spawner.connect("jefe_spawn", func(n: Node) -> void: jefes.append(n))
+	var panel = main.get_node_or_null("PanelNivel")
+	Engine.time_scale = TIME_SCALE_PRUEBA
+	var t0 := Time.get_ticks_msec()
+	var max_activos := 0
+	while float(_gs.call("progreso_escaneo")) < 1.0 and not bool(_gs.call("ha_terminado")):
+		if (Time.get_ticks_msec() - t0) / 1000.0 > LIMITE_PARED_S:
+			fallos.append("la simulación de núcleo no terminó en %.0f s reales (escaneo %.1f %%)" \
+					% [LIMITE_PARED_S, float(_gs.call("progreso_escaneo")) * 100.0])
+			break
+		max_activos = maxi(max_activos, int(pool.get("activos")))
+		if panel != null and bool(panel.call("esta_abierto")):
+			panel.call("aceptar_primera_para_prueba")
+		await process_frame
+	Engine.time_scale = 1.0
+	_exige(not jefes.is_empty(), "núcleo: el jefe Kernel Corrupto no apareció en la partida")
+	_exige(bool(_gs.call("ha_terminado")), "núcleo: la partida no terminó en FIN")
+	_exige(int(_gs.get("bajas")) > 0, "núcleo: el contador de bajas no subió")
+	_exige(max_activos <= int(pool.get("total")), \
+			"núcleo: más enemigos activos (%d) que el pool (%d)" % [max_activos, int(pool.get("total"))])
+	print("   tiempo de juego: %.0f s | bajas: %d | nivel: %d | población máx: %d / pool %d | jefe spawnido: %s" \
+			% [float(_gs.get("tiempo")), int(_gs.get("bajas")), int(_gs.get("nivel")), \
+				max_activos, int(pool.get("total")), not jefes.is_empty()])
+	main.queue_free()
+	_gs.set("etapa_solicitada", -1) # no interferir con otras simulaciones
+	await process_frame

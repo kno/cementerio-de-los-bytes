@@ -1,0 +1,96 @@
+[gd_resource type="Resource" script_class="WeaponData" load_steps=8 format=3]
+
+[ext_resource type="Script" path="res://scripts/weapons/weapon_data.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/weapons/weapon_stats.gd" id="2"]
+
+[sub_resource type="Resource" id="s1"]
+script = ExtResource("2")
+dano = 10
+cadencia = 2.0
+proyectiles = 1
+penetracion = 0
+velocidad = 190
+radio = 0
+prob_critico = 0.15
+mult_critico = 2.0
+rango = 160
+aturdir = 0
+color = Color(0.000000, 0.898039, 1.000000, 1)
+
+[sub_resource type="Resource" id="s2"]
+script = ExtResource("2")
+dano = 16
+cadencia = 2.3
+proyectiles = 1
+penetracion = 0
+velocidad = 200
+radio = 0
+prob_critico = 0.15
+mult_critico = 2.0
+rango = 170
+aturdir = 0
+color = Color(0.000000, 0.898039, 1.000000, 1)
+
+[sub_resource type="Resource" id="s3"]
+script = ExtResource("2")
+dano = 22
+cadencia = 2.6
+proyectiles = 2
+penetracion = 0
+velocidad = 210
+radio = 0
+prob_critico = 0.18
+mult_critico = 2.0
+rango = 180
+aturdir = 0
+color = Color(0.000000, 0.898039, 1.000000, 1)
+
+[sub_resource type="Resource" id="s4"]
+script = ExtResource("2")
+dano = 30
+cadencia = 3.0
+proyectiles = 2
+penetracion = 1
+velocidad = 225
+radio = 0
+prob_critico = 0.18
+mult_critico = 2.0
+rango = 190
+aturdir = 0
+color = Color(0.000000, 0.898039, 1.000000, 1)
+
+[sub_resource type="Resource" id="s5"]
+script = ExtResource("2")
+dano = 40
+cadencia = 3.4
+proyectiles = 2
+penetracion = 1
+velocidad = 240
+radio = 0
+prob_critico = 0.2
+mult_critico = 2.0
+rango = 200
+aturdir = 0
+color = Color(0.000000, 0.898039, 1.000000, 1)
+
+[resource]
+script = ExtResource("1")
+nombre = "Ping.exe"
+descripcion_clave = "DESC_PING_EXE"
+modo = 0
+niveles = [SubResource("s1"), SubResource("s2"), SubResource("s3"), SubResource("s4"), SubResource("s5")]
+icono = "res://assets/ui/icono_arma_ping.png"
+textura_proyectil = ""
+sfx = "disparo_ping"
+evoluciona_a = "res://resources/weapons/ping_of_death.tres"
+pasivo_requerido = "fuente_poder"
+base = ""
+dano = 10
+cadencia = 2.0
+proyectiles = 1
+penetracion = 0
+velocidad = 190
+prob_critico = 0.15
+mult_critico = 2.0
+rango = 160
+color_estela = Color(0.000000, 0.898039, 1.000000, 1)

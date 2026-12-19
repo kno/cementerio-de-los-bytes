@@ -1,0 +1,69 @@
+[gd_scene load_steps=16 format=3]
+
+[ext_resource type="Script" path="res://scripts/main.gd" id="1"]
+[ext_resource type="PackedScene" path="res://scenes/player.tscn" id="2"]
+[ext_resource type="PackedScene" path="res://scenes/hud.tscn" id="3"]
+[ext_resource type="Script" path="res://scripts/systems/spatial_grid.gd" id="4"]
+[ext_resource type="Script" path="res://scripts/systems/pools_enemigos.gd" id="5"]
+[ext_resource type="Script" path="res://scripts/systems/spawner.gd" id="6"]
+[ext_resource type="Script" path="res://scripts/systems/bytes.gd" id="7"]
+[ext_resource type="Script" path="res://scripts/ui/damage_numbers.gd" id="8"]
+[ext_resource type="Script" path="res://scripts/systems/touch_joystick.gd" id="9"]
+[ext_resource type="Script" path="res://scripts/systems/pool_nodos.gd" id="10"]
+[ext_resource type="PackedScene" path="res://scenes/ping_proyectil.tscn" id="11"]
+[ext_resource type="PackedScene" path="res://scenes/onda_efecto.tscn" id="12"]
+[ext_resource type="PackedScene" path="res://scenes/chispa.tscn" id="13"]
+[ext_resource type="PackedScene" path="res://scenes/level_up_panel.tscn" id="14"]
+[ext_resource type="Script" path="res://scripts/systems/objetos.gd" id="15"]
+
+[node name="Main" type="Node2D"]
+script = ExtResource("1")
+
+[node name="Fondo" type="TileMap" parent="."]
+
+[node name="Jugador" parent="." instance=ExtResource("2")]
+position = Vector2(90, 160)
+
+[node name="Enemigos" type="Node2D" parent="."]
+
+[node name="Pool" type="Node2D" parent="Enemigos"]
+script = ExtResource("5")
+
+[node name="Grid" type="Node" parent="."]
+script = ExtResource("4")
+
+[node name="Spawner" type="Node" parent="."]
+script = ExtResource("6")
+
+[node name="Gemas" type="Node2D" parent="."]
+script = ExtResource("7")
+
+[node name="Objetos" type="Node2D" parent="."]
+script = ExtResource("15")
+
+[node name="Proyectiles" type="Node2D" parent="."]
+script = ExtResource("10")
+escena = ExtResource("11")
+tamano = 128
+
+[node name="Ondas" type="Node2D" parent="."]
+script = ExtResource("10")
+escena = ExtResource("12")
+tamano = 16
+
+[node name="Chispas" type="Node2D" parent="."]
+script = ExtResource("10")
+escena = ExtResource("13")
+tamano = 32
+
+[node name="HUD" parent="." instance=ExtResource("3")]
+
+[node name="Flujo" type="CanvasLayer" parent="."]
+
+[node name="PanelNivel" parent="." instance=ExtResource("14")]
+
+[node name="Numeros" type="CanvasLayer" parent="."]
+script = ExtResource("8")
+
+[node name="Joystick" type="Control" parent="."]
+script = ExtResource("9")
