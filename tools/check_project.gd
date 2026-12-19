@@ -49,8 +49,9 @@ func _initialize() -> void:
 		await _comprobar_panel_nivel()
 		await _simular_partida()
 	await _comprobar_fase3_t8()
+	await _comprobar_tactil_web()
 	if fallos.is_empty():
-		print("CHECK OK: Fases 1-3 completas (estático + partida simulada + T6 + T7 + T8)")
+		print("CHECK OK: Fases 1-3 completas (estático + partida simulada + T6 + T7 + T8 + táctil web)")
 		quit(0)
 	else:
 		for f in fallos:
@@ -2035,4 +2036,93 @@ func _simular_nucleo() -> void:
 				max_activos, int(pool.get("total")), not jefes.is_empty()])
 	main.queue_free()
 	_gs.set("etapa_solicitada", -1) # no interferir con otras simulaciones
+	await process_frame
+
+# --- Bugfix táctil web (T9, S1-S3): grupo del joystick + entrada en navegador --
+
+## (S1/S2) El nodo Joystick de main.tscn pertenece al grupo "joystick_tactil"
+## (player.gd lo busca por ese grupo) y, con Platform.has_touch() activo y
+## GameState.jugando(), un InputEventScreenTouch/ScreenDrag produce dirección
+## analógica en el joystick y movimiento del jugador en la dirección esperada.
+## (S3) El gate jugando() mantiene el joystick inerte en PAUSA (panel de
+## nivel) y Platform.has_touch() no revienta en headless.
+func _comprobar_tactil_web() -> void:
+	print("-- Bugfix táctil web (T9, S1-S3): grupo + entrada del joystick --")
+	# (0) Platform.has_touch() no revienta en headless y devuelve bool.
+	var plat: Node = root.get_node_or_null("Platform")
+	_exige(plat != null, "autoload Platform no accesible")
+	if plat != null:
+		var ht = plat.call("has_touch")
+		_exige(typeof(ht) == TYPE_BOOL, "Platform.has_touch() no devuelve bool")
+		# Simular un navegador con pantalla táctil: forzar la detección
+		# cacheada (en headless no hay JavaScriptBridge ni touchscreen).
+		if "_touch_cache" in plat:
+			plat.set("_touch_cache", true)
+			plat.set("_cache_listo", true)
+	# Partida real con el nodo Joystick de main.tscn.
+	var main = load("res://scenes/main.tscn").instantiate()
+	main.set("semilla_partida", SEMILLA_FIJA)
+	main.set("omitir_menu", true)
+	root.add_child(main)
+	await process_frame
+	await process_frame
+	var joystick: Node = main.get_node_or_null("Joystick")
+	var jugador: Node = main.get_node_or_null("Jugador")
+	_exige(joystick != null, "main.tscn sin nodo Joystick")
+	_exige(jugador != null, "main.tscn sin nodo Jugador")
+	if joystick == null or jugador == null:
+		main.queue_free()
+		_gs.call("set_state", 0)
+		await process_frame
+		return
+	# (a) El nodo pertenece al grupo que player.gd:92 busca.
+	_exige(joystick.is_in_group("joystick_tactil"), \
+			"el nodo Joystick no pertenece al grupo joystick_tactil (player.gd no recibe la dirección)")
+	jugador.set("invulnerable", true)
+	# (b) Toque + arrastre hacia arriba con la partida en curso.
+	_gs.call("nueva_partida", SEMILLA_FIJA)
+	await process_frame
+	var pos_antes: Vector2 = jugador.global_position
+	var toque := InputEventScreenTouch.new()
+	toque.index = 0
+	toque.pressed = true
+	toque.position = Vector2(90.0, 160.0)
+	Input.parse_input_event(toque)
+	var arrastre := InputEventScreenDrag.new()
+	arrastre.index = 0
+	# 150 px hacia arriba: el delta se satura al radio del stick cualquiera
+	# sea la escala de eventos (ventana 540x960 -> viewport 180x320).
+	arrastre.position = Vector2(90.0, 10.0)
+	Input.parse_input_event(arrastre)
+	await process_frame
+	var dir_js: Vector2 = joystick.get("direccion")
+	_exige(dir_js.length() > 0.5, "el joystick no registró la dirección del arrastre (%s)" % dir_js)
+	_exige(dir_js.y < -0.5, "la dirección del joystick no es hacia arriba (%s)" % dir_js)
+	# El jugador termina moviéndose en la dirección esperada (hacia arriba).
+	for i in 30:
+		await process_frame
+	_exige(jugador.global_position.y < pos_antes.y - 10.0, \
+			"el jugador no se movió hacia arriba con el joystick (y %.1f -> %.1f)" % [pos_antes.y, jugador.global_position.y])
+	# Soltar el toque resetea la dirección.
+	var suelta := InputEventScreenTouch.new()
+	suelta.index = 0
+	suelta.pressed = false
+	suelta.position = Vector2(90.0, 130.0)
+	Input.parse_input_event(suelta)
+	await process_frame
+	_exige(joystick.get("direccion") == Vector2.ZERO, \
+			"soltar el toque no reseteó la dirección del joystick (%s)" % joystick.get("direccion"))
+	# (c) Gate jugando(): en PAUSA (panel de nivel abierto) el joystick es
+	# inerte aunque reciba el toque directamente.
+	_gs.call("set_state", 2) # PAUSA
+	var toque_pausa := InputEventScreenTouch.new()
+	toque_pausa.index = 0
+	toque_pausa.pressed = true
+	toque_pausa.position = Vector2(90.0, 160.0)
+	joystick.call("_input", toque_pausa)
+	_exige(joystick.get("direccion") == Vector2.ZERO, \
+			"el joystick procesó un toque con la partida en PAUSA (gate jugando() roto)")
+	# Limpieza.
+	_gs.call("set_state", 0)
+	main.queue_free()
 	await process_frame

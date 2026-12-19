@@ -10,11 +10,17 @@ var _indice := -1
 var _origen := Vector2.ZERO
 var _palo := Vector2.ZERO
 var _radio := 24.0
+## Arrastre de ratón como joystick de prueba en web de escritorio: índice
+## interno separado del táctil real (sólo en export Web, Platform.is_web()).
+var _activo_ratón := false
 
 func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_radio = _calcular_radio()
+	# player.gd busca el stick por este grupo: sin él la dirección no llega
+	# al jugador (bugfix táctil web T9/S1).
+	add_to_group("joystick_tactil")
 
 ## >= 48 px en escala de pantalla: radio lógico = 48 / escala de pantalla
 ## (con la escala real el nodo nunca queda por debajo de 48 px físicos).
@@ -26,9 +32,19 @@ func _calcular_radio() -> float:
 	return clampf(48.0 / escala, 12.0, 48.0)
 
 func _input(event: InputEvent) -> void:
-	# Sólo táctil y sólo durante la partida.
-	if not Platform.has_touch() or not GameState.jugando():
+	# Sólo durante la partida (el gate jugando() deja fuera el panel de nivel
+	# pausado) y sólo con entrada válida para esta plataforma.
+	if not GameState.jugando():
 		return
+	if event is InputEventScreenTouch or event is InputEventScreenDrag:
+		if not Platform.has_touch():
+			return
+		_input_tactil(event)
+	elif Platform.is_web() and (event is InputEventMouseButton or event is InputEventMouseMotion):
+		# Web de escritorio: el ratón hace de joystick de prueba (bugfix T9/S2).
+		_input_ratón(event)
+
+func _input_tactil(event: InputEvent) -> void:
 	if event is InputEventScreenTouch:
 		var toque := event as InputEventScreenTouch
 		if toque.pressed:
@@ -56,8 +72,35 @@ func _input(event: InputEvent) -> void:
 		direccion = delta / _radio # analógica, longitud <= 1
 		queue_redraw()
 
+## Ratón (sólo web): botón izquierdo = toque, movimiento = arrastre.
+func _input_ratón(event: InputEvent) -> void:
+	if event is InputEventMouseButton:
+		var boton := event as InputEventMouseButton
+		if boton.button_index != MOUSE_BUTTON_LEFT:
+			return
+		if boton.pressed:
+			if _activo or _activo_ratón:
+				return # un único stick: se ignoran pulsaciones extra
+			_activo_ratón = true
+			_origen = boton.position
+			_palo = Vector2.ZERO
+			direccion = Vector2.ZERO
+			queue_redraw()
+		elif _activo_ratón:
+			_activo_ratón = false
+			direccion = Vector2.ZERO
+			queue_redraw()
+	elif event is InputEventMouseMotion and _activo_ratón:
+		var m := event as InputEventMouseMotion
+		var delta: Vector2 = m.position - _origen
+		if delta.length() > _radio:
+			delta = delta.normalized() * _radio
+		_palo = delta
+		direccion = delta / _radio # analógica, longitud <= 1
+		queue_redraw()
+
 func _draw() -> void:
-	if not _activo or not Platform.has_touch():
+	if not (_activo or _activo_ratón):
 		return
 	var palette: Palette = GameState.PALETTE
 	# Base: halo + aro; palo: círculo verde de la paleta.
