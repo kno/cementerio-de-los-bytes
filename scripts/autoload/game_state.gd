@@ -134,6 +134,13 @@ func progreso_escaneo() -> float:
 func jugando() -> bool:
 	return state == State.JUGANDO
 
+## El HUD solo debe verse durante la partida: JUGANDO y PAUSA (con el panel de
+## nivel abierto el juego está pausado, pero el HUD sigue visible debajo del
+## panel). En MENÚ y FIN se oculta para que sus barras no se dibujen encima de
+## los textos de los menús (bugfix pantalla de inicio web).
+func hud_debe_verse() -> bool:
+	return state == State.JUGANDO or state == State.PAUSA
+
 func ha_terminado() -> bool:
 	return state == State.FIN
 

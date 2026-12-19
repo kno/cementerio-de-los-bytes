@@ -52,8 +52,9 @@ func _initialize() -> void:
 	await _comprobar_tactil_web()
 	await _comprobar_cementerio()
 	await _comprobar_cementerio2()
+	await _comprobar_hud_visibilidad()
 	if fallos.is_empty():
-		print("CHECK OK: Fases 1-3 completas (estático + partida simulada + T6 + T7 + T8 + táctil web + cementerio T10 + playtest2 T11)")
+		print("CHECK OK: Fases 1-3 completas (estático + partida simulada + T6 + T7 + T8 + táctil web + cementerio T10 + playtest2 T11 + HUD por estado)")
 		quit(0)
 	else:
 		for f in fallos:
@@ -2393,6 +2394,62 @@ func _comprobar_cementerio_s4_placa() -> void:
 		_exige(barra != null and barra.is_visible_in_tree() and barra.value > 0.0, \
 				"S4: la barra de miniboss del HUD no refleja vida (%.1f)" \
 				% (barra.value if barra != null else -1.0))
+	main.queue_free()
+	_gs.set("etapa_solicitada", -1)
+	_gs.call("set_state", 0)
+	await process_frame
+
+## (Bugfix pantalla de inicio web) El nodo HUD (CanvasLayer de main.tscn) nunca
+## se ocultaba: en MENÚ, selección de etapa y resultados sus barras (vida, XP,
+## escaneo, infección, bajas, fila de jefe) se dibujaban encima de los textos
+## del menú (reporte del usuario: "los textos se superponen"). El HUD solo debe
+## ser visible durante la partida (JUGANDO y PAUSA: con el panel de nivel
+## abierto el juego está pausado, pero el HUD sigue visible debajo del panel).
+## Tras instanciar main.tscn en MENÚ: el HUD y su fila de vida/escaneo NO son
+## visibles; al iniciar la partida (JUGANDO) son visibles; al volver al menú
+## (volver_al_menu) o al terminar (finalizar -> FIN) se ocultan de nuevo.
+func _comprobar_hud_visibilidad() -> void:
+	print("-- Bugfix pantalla de inicio: visibilidad del HUD por estado --")
+	_gs.call("set_state", 0) # MENU
+	_gs.set("etapa_solicitada", -1) # main arranca con el menú, no con etapa fija
+	var main = load("res://scenes/main.tscn").instantiate()
+	root.add_child(main)
+	await process_frame
+	await process_frame
+	var hud: CanvasLayer = main.get_node_or_null("HUD")
+	_exige(hud != null, "main.tscn sin nodo HUD")
+	if hud == null:
+		main.queue_free()
+		_gs.call("set_state", 0)
+		await process_frame
+		return
+	var barra_vida: ProgressBar = hud.get_node_or_null("%BarraVida")
+	var barra_escaneo: ProgressBar = hud.get_node_or_null("%BarraEscaneo")
+	_exige(barra_vida != null and barra_escaneo != null, "HUD sin %BarraVida/%BarraEscaneo")
+	# (a) MENÚ: el HUD y su fila de vida/escaneo no deben ser visibles (sus
+	# barras se dibujaban encima de los textos del menú: el bug reportado).
+	_exige(not hud.visible, "en MENÚ el HUD sigue visible (sus barras se dibujan sobre el menú)")
+	_exige(not barra_vida.is_visible_in_tree(), "en MENÚ la fila de vida del HUD es visible")
+	_exige(not barra_escaneo.is_visible_in_tree(), "en MENÚ la fila de escaneo del HUD es visible")
+	# (b) JUGANDO: el HUD y sus barras deben ser visibles.
+	main.call("elegir_etapa", 0)
+	await process_frame
+	_exige(bool(_gs.call("jugando")), "elegir_etapa(0) no inició la partida")
+	_exige(hud.visible, "en JUGANDO el HUD no es visible")
+	_exige(barra_vida.is_visible_in_tree() and barra_escaneo.is_visible_in_tree(), \
+			"en JUGANDO las barras de vida/escaneo no son visibles")
+	# (c) Volver al menú desde la partida: el HUD debe ocularse de nuevo.
+	_gs.call("volver_al_menu")
+	await process_frame
+	_exige(not hud.visible, "volver_al_menu no ocultó el HUD")
+	# (d) Fin de partida (estado FIN): el HUD también debe ocultarse.
+	main.call("elegir_etapa", 0)
+	await process_frame
+	_exige(hud.visible, "el HUD no volvió a verse al reiniciar la partida")
+	_gs.call("finalizar")
+	await process_frame
+	_exige(not hud.visible, "finalizar (estado FIN) no ocultó el HUD")
+	# Limpieza.
 	main.queue_free()
 	_gs.set("etapa_solicitada", -1)
 	_gs.call("set_state", 0)

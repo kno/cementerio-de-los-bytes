@@ -52,7 +52,21 @@ func _ready() -> void:
 	UIManager.apply_safe_area($Margen)
 	_jugador = get_tree().get_first_node_in_group("jugador")
 	GameState.level_up.connect(_on_level_up)
+	# El HUD solo existe durante la partida (JUGANDO/PAUSA); se oculta en
+	# MENÚ/FIN para que sus barras no se dibujen encima de los menús.
+	GameState.state_changed.connect(_on_state_changed)
+	_aplicar_visibilidad_por_estado()
 	_conectar_arsenal()
+
+## Visibilidad por estado: el HUD solo se ve durante la partida. En MENÚ,
+## selección de etapa y resultados queda oculto (bugfix pantalla de inicio
+## web: sus barras se superponían a los textos del menú). Con el panel de
+## nivel abierto (PAUSA) el HUD sigue visible debajo del panel.
+func _on_state_changed(_nuevo: int) -> void:
+	_aplicar_visibilidad_por_estado()
+
+func _aplicar_visibilidad_por_estado() -> void:
+	visible = GameState.hud_debe_verse()
 
 func _conectar_arsenal() -> void:
 	_arsenal = get_tree().get_first_node_in_group("arsenal")
