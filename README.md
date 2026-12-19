@@ -25,6 +25,13 @@ Pixel art, viewport base vertical portrait 180x320 (orientación única, decisi�
 - Enemigos (T6/T7): 6 tipos con API común (`scripts/enemies/enemy_base.gd`) y pools por
   tipo (`scripts/systems/pools_enemigos.gd`, 320 nodos fijos, sin instantiate en
   caliente); élites como minibosses; jefe Kernel Corrupto con fases y barra propia.
+  El **Popup** aparece y desaparece cíclicamente (1.4 s visible / 0.9 s oculto, por
+  diseño): la fase oculta es un **fantasma semitransparente** (parpadea antes de
+  ocultarse como aviso) y mientras tanto queda fuera de la rejilla — no se le puede
+  dar hasta que reaparece. La "desaparición" de enemigos en la etapa Nube (etapa 3,
+  roster dominado por Popup) es este ciclo, no un bug: verificado con simulación
+  headless en `tools/check_project.gd` (ninguna devolución al pool sin señal `muerta`,
+  bugfix cementerio-bugfix-playtest2 S2).
 - Eventos, objetos e infección (T8): eventos guionizados por tabla en `scripts/events/`
   (API común `iniciar(duracion)`/`activo`/señal `finalizado`: **Pantallazo azul** congela
   2 s y reduce spawns; **Lluvia de popups** cae desde arriba; **Sobrecarga** lanza oleadas
@@ -43,7 +50,7 @@ Pixel art, viewport base vertical portrait 180x320 (orientación única, decisi�
 - Meta de campaña (T7): cripto-bits acumulados por partida y guardados en SaveManager
   (`cripto_bits`); la tienda (Panel de Control) es fase 4.
 - `resources/palette.tres` (clase `Palette`, 16 colores) y `resources/theme/main_theme.tres` (Theme global).
-- Traducciones es/en en `translations/translations.csv` (se importan a `.translation`; ES por defecto).
+- Traducciones es/en en `translations/translations.csv` (se importan a `.translation`; ES por defecto). Godot no auto-traduce el `text` de las escenas: los textos con clave de las escenas UI se resuelven con `tr()` en runtime (menú, selección, resultados, boot; bugfix cementerio-bugfix-playtest2 S1).
 
 ## Comandos
 

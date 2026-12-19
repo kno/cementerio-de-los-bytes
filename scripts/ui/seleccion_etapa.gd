@@ -15,6 +15,10 @@ func _ready() -> void:
 	_tarjetas = %Tarjetas
 	_aviso = %Aviso
 	_aviso.visible = false
+	# Godot no auto-traduce el text de las escenas: las claves se resuelven
+	# aquí en runtime (bugfix cementerio-bugfix-playtest2 S1).
+	%Titulo.text = tr("SELECCION_TITULO")
+	%BotonVolver.text = tr("BTN_VOLVER")
 	UIManager.apply_safe_area($Margen)
 	%BotonVolver.pressed.connect(func() -> void:
 		AudioManager.play_sfx("click", 3)

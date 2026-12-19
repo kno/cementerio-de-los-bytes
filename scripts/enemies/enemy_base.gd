@@ -170,7 +170,9 @@ func aturdir(duracion: float) -> void:
 	if estado != Estado.ACTIVO:
 		return
 	_aturdir = maxf(_aturdir, duracion)
-	_sprite.modulate = Color(0.6, 0.9, 1.0) # tinte "congelado" mientras dura
+	# Tinte "congelado" preservando el alfa: el fantasma del Popup (oculto,
+	# bugfix playtest2 S2) sigue semitransparente mientras dura el aturdimiento.
+	_sprite.modulate = Color(0.6, 0.9, 1.0, _sprite.modulate.a)
 
 func _process(delta: float) -> void:
 	match estado:
@@ -180,7 +182,8 @@ func _process(delta: float) -> void:
 			if _aturdir > 0.0:
 				_aturdir -= delta
 				if _aturdir <= 0.0:
-					_sprite.modulate = Color.WHITE
+					# Restaurar el tinte conservando el alfa (fantasma del Popup).
+					_sprite.modulate = Color(1.0, 1.0, 1.0, _sprite.modulate.a)
 				return # aturdido: no se mueve
 			_actuar(delta)
 			_mover(delta)

@@ -51,8 +51,9 @@ func _initialize() -> void:
 	await _comprobar_fase3_t8()
 	await _comprobar_tactil_web()
 	await _comprobar_cementerio()
+	await _comprobar_cementerio2()
 	if fallos.is_empty():
-		print("CHECK OK: Fases 1-3 completas (estático + partida simulada + T6 + T7 + T8 + táctil web + cementerio T10)")
+		print("CHECK OK: Fases 1-3 completas (estático + partida simulada + T6 + T7 + T8 + táctil web + cementerio T10 + playtest2 T11)")
 		quit(0)
 	else:
 		for f in fallos:
@@ -831,7 +832,9 @@ func _comprobar_enemigo(tipo: String, base, mult_elite: float, grid: Node, objet
 	pool.queue_free()
 	await process_frame
 
-## Popup: aparece/desaparece cíclicamente (visible + en rejilla / oculto + fuera).
+## Popup: aparece/desaparece cíclicamente (visible + en rejilla / fantasma +
+## fuera de rejilla). Legibilidad (bugfix playtest2 S2): la fase oculta nunca
+## es invisible — es un fantasma semitransparente (alfa <= 0.5).
 func _comprobar_ciclo_popup(n: Node2D) -> void:
 	var sprite: AnimatedSprite2D = n.get("_sprite")
 	if sprite == null:
@@ -845,7 +848,7 @@ func _comprobar_ciclo_popup(n: Node2D) -> void:
 		var en_grid: bool = grid != null and grid.consultar_circulo(n.global_position, 6.0).has(n)
 		if sprite.visible and en_grid:
 			visto = true
-		if not sprite.visible and not en_grid:
+		if sprite.visible and not en_grid and sprite.modulate.a <= 0.5:
 			oculto = true
 	Engine.time_scale = 1.0
 	_exige(visto and oculto, \
@@ -2394,6 +2397,249 @@ func _comprobar_cementerio_s4_placa() -> void:
 	_gs.set("etapa_solicitada", -1)
 	_gs.call("set_state", 0)
 	await process_frame
+
+# --- Bugfix cementerio-bugfix-playtest2 (T11, S1-S3): claves crudas en las
+# --- pantallas de menú y enemigos que "desaparecen" en la etapa Nube.
+
+const SEMILLA_NUBE := 31415 # semilla fija de la simulación diagnóstica de Nube
+## Muertes emitidas por la señal muerta durante la simulación S2 (las acumula
+## _cementerio2_on_muerta; al terminar se compara con GameState.bajas).
+var _s2_muertes_total := 0
+## instance_id de los enemigos que emitieron muerta durante la simulación S2
+## (se consume al volver el nodo al pool, para exigir una muerte por salida).
+var _s2_muertos := {}
+
+func _comprobar_cementerio2() -> void:
+	print("-- Bugfix playtest2 (T11): S1 texto crudo en menús, S2 desapariciones en Nube --")
+	await _comprobar_cementerio2_s1()
+	await _comprobar_cementerio2_s2()
+
+## (S1) El usuario reportó "arregla la pantalla de inicio": el menú y el boot
+## mostraban las CLAVES CRUDAS (GAME_TITLE, MENU_PLAY, ...) porque Godot no
+## auto-traduce el text de las escenas. Ningún Label/Button de las escenas UI
+## debe quedar con un texto igual a una clave de translations.csv, y el menú
+## debe mostrar el título traducido.
+func _comprobar_cementerio2_s1() -> void:
+	var claves := _cementerio2_claves_traduccion()
+	_exige(not claves.is_empty(), "S1: no se pudieron leer las claves de translations/translations.csv")
+	if claves.is_empty():
+		return
+	var escenas: Array[String] = [
+			"res://scenes/boot.tscn",
+			"res://scenes/ui/menu.tscn",
+			"res://scenes/ui/seleccion_etapa.tscn",
+			"res://scenes/ui/resultados.tscn",
+			"res://scenes/hud.tscn",
+			"res://scenes/level_up_panel.tscn",
+	]
+	for ruta in escenas:
+		if not ResourceLoader.exists(ruta):
+			fallos.append("S1: falta " + ruta)
+			continue
+		var nodo: Node = load(ruta).instantiate()
+		root.add_child(nodo)
+		await process_frame
+		_cementerio2_texto_crudo(nodo, ruta, claves)
+		if ruta == "res://scenes/ui/menu.tscn":
+			# Spot-check del reporte literal del usuario: el título del menú
+			# debe ser el texto traducido, no la clave.
+			var titulo: Label = nodo.get_node_or_null("%Titulo")
+			_exige(titulo != null and titulo.text != "" and titulo.text != "GAME_TITLE" \
+					and titulo.text == tr("GAME_TITLE"), \
+					"S1: el menú no muestra el título traducido (%s)" \
+					% (str(titulo.text) if titulo != null else "sin nodo %Titulo"))
+		nodo.queue_free()
+		await process_frame
+
+## Claves de translations.csv (primera columna; las claves son tokens simples,
+## los campos entrecomillados con comas no afectan al corte por coma).
+func _cementerio2_claves_traduccion() -> Dictionary:
+	var claves := {}
+	var ruta := "res://translations/translations.csv"
+	if not FileAccess.file_exists(ruta):
+		return claves
+	var f := FileAccess.open(ruta, FileAccess.READ)
+	if f == null:
+		return claves
+	var primera := true
+	while not f.eof_reached():
+		var linea: String = f.get_line()
+		if linea.is_empty():
+			continue
+		if primera:
+			primera = false # encabezado "keys,es,en"
+			continue
+		var clave: String = linea.get_slice(",", 0).strip_edges()
+		if clave != "":
+			claves[clave] = true
+	return claves
+
+## Recursivo: ningún Label/Button/RichTextLabel con texto igual a una clave.
+func _cementerio2_texto_crudo(nodo: Node, ruta: String, claves: Dictionary) -> void:
+	var texto := ""
+	if nodo is Label:
+		texto = (nodo as Label).text
+	elif nodo is Button:
+		texto = (nodo as Button).text
+	elif nodo is RichTextLabel:
+		texto = (nodo as RichTextLabel).text
+	if texto != "" and claves.has(texto):
+		fallos.append("S1: %s nodo '%s' muestra la clave cruda '%s'" % [ruta, nodo.name, texto])
+	for h in nodo.get_children():
+		_cementerio2_texto_crudo(h, ruta, claves)
+
+## (S2) El usuario reportó "estoy en el nivel 3 y los enemigos desaparecen sin
+## haberlos matado". La etapa 3 (Nube) tiene un roster dominado por Popup, cuyo
+## ciclo visible/oculto (1.4 s / 0.9 s) es por diseño. Diagnóstico con evidencia:
+## simulación de Nube con semilla fija rastreando la población por tipo y todo
+## nodo que desaparezca SIN emitir muerta (devuelto al pool, liberado, oculto o
+## fuera de rejilla). Se exige:
+##   (a) ningún enemigo vuelva al pool sin haber emitido muerta (descarta
+##       devoluciones erróneas por densidad/distancia/eventos y reciclado);
+##   (b) ningún enemigo no-popup quede fuera de rejilla ni invisible;
+##   (c) el ciclo del Popup se observe alternando (es la desaparición reportada);
+##   (d) legibilidad: un Popup oculto es un FANTASMA semitransparente (nunca
+##       invisible) y cada muerte emite su señal (muertes == GameState.bajas).
+func _comprobar_cementerio2_s2() -> void:
+	_gs.call("set_state", 0)
+	_gs.set("etapa_solicitada", 2) # etapa 3 de la campaña: Nube
+	var main = load("res://scenes/main.tscn").instantiate()
+	main.set("semilla_partida", SEMILLA_NUBE)
+	main.set("omitir_menu", true)
+	root.add_child(main)
+	await process_frame
+	await process_frame
+	var jugador: Node = main.get_node_or_null("Jugador")
+	var pools: Node = main.get_node_or_null("Enemigos/Pool")
+	var spawner: Node = main.get_node_or_null("Spawner")
+	var panel: Node = main.get_node_or_null("PanelNivel")
+	if jugador == null or pools == null or spawner == null:
+		fallos.append("S2: main.tscn sin Jugador/Enemigos/Pool/Spawner")
+		main.queue_free()
+		_gs.set("etapa_solicitada", -1)
+		_gs.call("set_state", 0)
+		await process_frame
+		return
+	jugador.set("invulnerable", true)
+	var grid = main.get("grid")
+	var totales_antes := {}
+	for tipo in pools.call("tipos"):
+		var sub_antes: Node = pools.get_node_or_null("Pool_" + str(tipo))
+		totales_antes[str(tipo)] = int(sub_antes.get("total")) if sub_antes != null else -1
+	# --- Arnés de rastreo ---------------------------------------------------
+	var en_uso_antes := {} # instance_id -> {"tipo": String, "nodo": Node}
+	var conectados := {} # instance_id -> true (señal muerta ya cableada)
+	var devueltos_sin_muerte: Array = []
+	var invisibles: Array = []
+	var fuera_rejilla: Array = []
+	var fantasma_invalido: Array = []
+	var pop_max := {}
+	var muestras_oculto := 0
+	var muestras_visible := 0
+	_s2_muertos.clear()
+	_s2_muertes_total = 0
+	Engine.time_scale = 30.0
+	var t0 := Time.get_ticks_msec()
+	var ultimo_seg := -1
+	while float(_gs.get("tiempo")) < 360.0:
+		if (Time.get_ticks_msec() - t0) / 1000.0 > 45.0:
+			fallos.append("S2: la simulación de Nube no llegó a 360 s de juego en 45 s reales")
+			break
+		if panel != null and bool(panel.call("esta_abierto")):
+			panel.call("aceptar_primera_para_prueba")
+		var en_uso := {}
+		var pop := {}
+		for tipo in pools.call("tipos"):
+			var sub: Node = pools.get_node_or_null("Pool_" + str(tipo))
+			if sub == null:
+				continue
+			for e in sub.call("nodos_en_uso"):
+				var id: int = e.get_instance_id()
+				var tipo_e: String = str(e.get("tipo"))
+				en_uso[id] = {"tipo": tipo_e, "nodo": e}
+				pop[tipo_e] = int(pop.get(tipo_e, 0)) + 1
+				if not conectados.has(id) and e.has_signal("muerta"):
+					conectados[id] = true
+					e.connect("muerta", _cementerio2_on_muerta.bind(e))
+				if bool(e.call("esta_muerto")):
+					continue # MRIENDO: su muerte ya quedó señalizada
+				var sprite: AnimatedSprite2D = e.get("_sprite")
+				if sprite != null and not sprite.visible:
+					invisibles.append({"tipo": tipo_e, "t": roundf(float(_gs.get("tiempo")))})
+				var en_grid: bool = grid != null and grid.consultar_circulo(e.global_position, 1.0).has(e)
+				if tipo_e == "popup":
+					if en_grid:
+						muestras_visible += 1
+					else:
+						muestras_oculto += 1
+						var alfa: float = sprite.modulate.a if sprite != null else -1.0
+						if sprite == null or not sprite.visible or alfa > 0.5:
+							fantasma_invalido.append({"t": roundf(float(_gs.get("tiempo"))), "alfa": alfa})
+				elif not en_grid:
+					fuera_rejilla.append({"tipo": tipo_e, "t": roundf(float(_gs.get("tiempo")))})
+		# Población por tipo (máximo observado).
+		var t_juego: float = float(_gs.get("tiempo"))
+		if int(t_juego) != ultimo_seg:
+			ultimo_seg = int(t_juego)
+			for tipo_p in pop:
+				pop_max[tipo_p] = maxi(int(pop_max.get(tipo_p, 0)), int(pop[tipo_p]))
+		# Salidas del uso: ¿hubo una muerte que las explique?
+		for id_salida in en_uso_antes:
+			if en_uso.has(id_salida):
+				continue
+			if _s2_muertos.has(id_salida):
+				_s2_muertos.erase(id_salida) # muerte consumida (nodo reutilizable)
+			else:
+				devueltos_sin_muerte.append({"tipo": en_uso_antes[id_salida]["tipo"], "t": roundf(t_juego)})
+		en_uso_antes = en_uso
+		await process_frame
+	Engine.time_scale = 1.0
+	# El pool no cambia de tamaño y ningún nodo en uso fue liberado.
+	var totales_ok := true
+	for tipo in pools.call("tipos"):
+		var sub: Node = pools.get_node_or_null("Pool_" + str(tipo))
+		if sub != null and int(sub.get("total")) != int(totales_antes.get(str(tipo), -1)):
+			totales_ok = false
+	var invalidos := 0
+	for id_fin in en_uso_antes:
+		if not is_instance_valid(en_uso_antes[id_fin]["nodo"]):
+			invalidos += 1
+	# --- Reporte de evidencia -----------------------------------------------
+	var tipos_spawnidos: Dictionary = spawner.call("tipos_spawnidos")
+	print("   S2 nube (semilla %d, %.0f s de juego): población máx por tipo %s"
+			% [SEMILLA_NUBE, float(_gs.get("tiempo")), JSON.stringify(pop_max)])
+	print("   S2 nube: spawns por tipo %s | muertes con señal %d (bajas registradas %d)"
+			% [JSON.stringify(tipos_spawnidos), _s2_muertes_total, int(_gs.get("bajas"))])
+	print("   S2 nube: ciclo popup %d muestras oculto / %d visible | sprites invisibles %d | popups ocultos sin fantasma %d | no-popup fuera de rejilla %d | devueltos al pool sin muerta %d"
+			% [muestras_oculto, muestras_visible, invisibles.size(), fantasma_invalido.size(), fuera_rejilla.size(), devueltos_sin_muerte.size()])
+	# --- Exigencia -------------------------------------------------------------
+	_exige(devueltos_sin_muerte.is_empty(), \
+			"S2: %d enemigos volvieron al pool SIN emitir muerta (desaparición sin muerte): %s" \
+			% [devueltos_sin_muerte.size(), JSON.stringify(devueltos_sin_muerte.slice(0, 6))])
+	_exige(fuera_rejilla.is_empty(), \
+			"S2: enemigos no-popup aparecieron fuera de la rejilla: %s" % JSON.stringify(fuera_rejilla.slice(0, 6)))
+	_exige(invisibles.is_empty(), \
+			"S2: %d muestras de enemigo con el sprite invisible (lo que el usuario percibe como 'desaparece'): %s" \
+			% [invisibles.size(), JSON.stringify(invisibles.slice(0, 6))])
+	_exige(muestras_oculto > 0 and muestras_visible > 0, \
+			"S2: el ciclo del Popup no se observó alternando (oculto %d, visible %d)" % [muestras_oculto, muestras_visible])
+	_exige(fantasma_invalido.is_empty(), \
+			"S2: popups ocultos que no son fantasma semitransparente: %s" % JSON.stringify(fantasma_invalido.slice(0, 6)))
+	_exige(_s2_muertes_total == int(_gs.get("bajas")), \
+			"S2: muertes con señal %d != bajas registradas %d (muerte silenciosa)" % [_s2_muertes_total, int(_gs.get("bajas"))])
+	_exige(totales_ok and invalidos == 0, \
+			"S2: el pool cambió de tamaño o liberó nodos durante la simulación")
+	# Limpieza.
+	main.queue_free()
+	_gs.set("etapa_solicitada", -1)
+	_gs.call("set_state", 0)
+	await process_frame
+
+## Cable de la señal muerta de la simulación S2: acumula el total de muertes y
+## marca el nodo (toda devolución al pool debe tener una muerte que la explique).
+func _cementerio2_on_muerta(_tipo: String, _pos: Vector2, _es_elite: bool, nodo: Node) -> void:
+	_s2_muertes_total += 1
+	_s2_muertos[nodo.get_instance_id()] = true
 
 ## (S4) Reproducción en la escena real: etapa núcleo con semilla fija — el jefe
 ## Kernel Corrupto del minuto 7 debe spawnar y ACTIVARSE de verdad (nodo dentro

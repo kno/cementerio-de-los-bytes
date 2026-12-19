@@ -15,6 +15,12 @@ func _ready() -> void:
 	layer = 10
 	_aviso = %Aviso
 	_aviso.visible = false
+	# Godot no auto-traduce el text de las escenas: las claves se resuelven
+	# aquí en runtime (bugfix cementerio-bugfix-playtest2 S1).
+	%Titulo.text = tr("GAME_TITLE")
+	%BotonJugar.text = tr("MENU_PLAY")
+	%BotonOpciones.text = tr("MENU_OPTIONS")
+	%BotonSalir.text = tr("MENU_QUIT")
 	UIManager.apply_safe_area($Margen)
 	%BotonJugar.pressed.connect(func() -> void:
 		AudioManager.play_sfx("click", 3)

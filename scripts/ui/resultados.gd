@@ -25,6 +25,11 @@ func _ready() -> void:
 	_etiqueta_nivel = %EtiquetaNivel
 	_etiqueta_cripto = %EtiquetaCripto
 	_boton_siguiente = %BotonSiguiente
+	# Godot no auto-traduce el text de las escenas: las claves se resuelven
+	# aquí en runtime (bugfix cementerio-bugfix-playtest2 S1).
+	%BotonSiguiente.text = tr("BTN_SIGUIENTE")
+	%BotonReintentar.text = tr("BTN_REINTENTAR")
+	%BotonMenu.text = tr("BTN_MENU")
 	UIManager.apply_safe_area($Margen)
 	_boton_siguiente.pressed.connect(func() -> void:
 		AudioManager.play_sfx("click", 3)
