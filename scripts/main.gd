@@ -72,6 +72,7 @@ func _ready() -> void:
 ## Condición de victoria: el escaneo llega a 100 % (o el jefe muere, vía
 ## señal jefe_muerto del spawner).
 func _process(_delta: float) -> void:
+	_seguir_fondo()
 	if GameState.jugando() and GameState.progreso_escaneo() >= 1.0:
 		_finalizar(true)
 
@@ -209,7 +210,9 @@ func _ir_a_etapa(indice: int) -> void:
 # --- Fondo por etapa: TileMap + parallax sutil (S9) -----------------------------
 
 ## Parallax de dos capas (colores de la paleta fija, movimiento reducido).
-## Sutil: sólo se ve cuando la cámara se aleja del área del TileMap.
+## Los rectángulos son lo bastante amplios para que sus bordes nunca queden
+## a la vista (el ParallaxBackground sigue a la cámara, pero un rect
+## finito delataría el borde al avanzar — bugfix cementerio S3).
 func _construir_parallax() -> void:
 	var pb := ParallaxBackground.new()
 	pb.name = "FondoParallax"
@@ -224,15 +227,20 @@ func _capa_parallax(pb: ParallaxBackground, escala: Vector2, color: Color) -> vo
 	capa.motion_scale = escala
 	var rect := ColorRect.new()
 	rect.color = color
-	rect.size = Vector2(4000, 4000)
-	rect.position = Vector2(-2000, -2000)
+	# 100000 px: cubre el desplazamiento máximo de una etapa (600 s x 92 px/s
+	# ≈ 55200 px) con margen para ambas capas (motion_scale < 1).
+	rect.size = Vector2(100000, 100000)
+	rect.position = Vector2(-50000, -50000)
 	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	capa.add_child(rect)
 	pb.add_child(capa)
 
 ## Fondo de la etapa: TileMap relleno con el tileset de la StageData (los
-## tilesets nuevos se generan con tools/gen_tilesets.py). Cubre un área amplia
-## alrededor del origen (la cámara infinita queda para fases posteriores).
+## tilesets nuevos se generan con tools/gen_tilesets.py). Las celdas se
+## pintan centradas en el origen y el nodo Fondo se re-centra sobre el
+## jugador cada frame (_seguir_fondo), de modo que el mundo pintado es
+## efectivamente infinito (bugfix cementerio S3: antes el área era finita y
+## al salir de ella se jugaba sin fondo).
 func _construir_fondo(stage: StageData) -> void:
 	var mapa := $Fondo as TileMap
 	var ruta := stage.ruta_tileset if stage.ruta_tileset != "" else "res://assets/tilesets/placa_base.png"
@@ -244,6 +252,26 @@ func _construir_fondo(stage: StageData) -> void:
 	fuente.create_tile(Vector2i.ZERO)
 	ts.add_source(fuente, 0)
 	mapa.tile_set = ts
-	for y in range(-25, 50):
-		for x in range(-35, 65):
+	# Misma área pintada que antes (100x75 celdas), centrada en el origen.
+	for y in range(-38, 37):
+		for x in range(-50, 50):
 			mapa.set_cell(0, Vector2i(x, y), 0, Vector2i.ZERO)
+	_seguir_fondo() # sin frame sin fondo al (re)iniciar la etapa
+
+## El fondo sigue al jugador: re-centra el TileMap en su posición cuantizada
+## a la rejilla de tiles (múltiplos de tile_size) para que el área pintada
+## rodee siempre al jugador (mundo efectivamente infinito). Se llama cada
+## frame desde _process y al construir el fondo.
+func _seguir_fondo() -> void:
+	var mapa := get_node_or_null("Fondo") as TileMap
+	if mapa == null or mapa.tile_set == null or _jugador == null:
+		return
+	var tsz := mapa.tile_set.tile_size
+	if tsz.x <= 0 or tsz.y <= 0:
+		return
+	var pos := _jugador.global_position
+	var cuantizada := Vector2(
+			roundf(pos.x / float(tsz.x)) * float(tsz.x),
+			roundf(pos.y / float(tsz.y)) * float(tsz.y))
+	if mapa.position != cuantizada:
+		mapa.position = cuantizada

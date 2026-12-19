@@ -39,6 +39,11 @@ var _chispas: PoolNodos
 var _dron: Sprite2D
 var _rayo: Line2D
 var _rayo_t := 0.0
+## Dirección y alcance del rayo activo: mientras _rayo_t > 0 el origen del
+## beam se re-escribe cada tick desde la posición actual del jugador
+## (bugfix cementerio S2: antes el origen se fijaba al disparar).
+var _rayo_dir := Vector2.ZERO
+var _rayo_rango := 0.0
 var _drone_ang := 0.0
 var _acertados_tmp: Array[Node2D] = []
 var _rng := RandomNumberGenerator.new()
@@ -216,6 +221,11 @@ func _physics_process(delta: float) -> void:
 		_rayo_t -= delta
 		if _rayo_t <= 0.0:
 			_rayo.visible = false
+		else:
+			# Bugfix cementerio S2: el origen del rayo sigue al jugador
+			# mientras el rayo está activo (antes quedaba fijo al disparo).
+			_rayo.points = PackedVector2Array([global_position, \
+					global_position + _rayo_dir * _rayo_rango])
 	for i in armas.size():
 		var entry: Dictionary = armas[i]
 		var data: WeaponData = entry.data
@@ -314,7 +324,10 @@ func _disparo_rayo(entry: Dictionary, st: WeaponStats) -> bool:
 				break
 		if hits >= max_hits:
 			break
-	# Visual: beam corto hacia la direction.
+	# Visual: beam corto hacia la dirección; el origen seguirá al jugador
+	# cada tick mientras el beam esté activo (bloque _physics_process).
+	_rayo_dir = dir
+	_rayo_rango = st.rango
 	_rayo.points = PackedVector2Array([global_position, global_position + dir * st.rango])
 	_rayo.default_color = st.color
 	_rayo.visible = true

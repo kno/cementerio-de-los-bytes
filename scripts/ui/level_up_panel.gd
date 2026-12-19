@@ -141,6 +141,14 @@ func _ajustar_ventana() -> void:
 # --- Flujo del panel ---------------------------------------------------------------
 
 func _abrir() -> void:
+	# Bugfix cementerio S1: el soltado del toque/ratón que ocurre mientras el
+	# juego está pausado no llega al joystick (nodo pausable), así que la
+	# última dirección quedaba pegada y el jugador seguía avanzando al
+	# reanudar. Se resetea aquí (idempotente): hacer un toque nuevo exige
+	# volver a tocar tras cerrar el panel.
+	var joystick := get_tree().get_first_node_in_group("joystick_tactil")
+	if joystick != null and joystick.has_method("reiniciar"):
+		joystick.call("reiniciar")
 	# Garantía (T5, S2): nunca hay más de una ventana visible; si ya hay una
 	# abierta, la subida se encadena y se atenderá al cerrar la actual.
 	if _abierto:

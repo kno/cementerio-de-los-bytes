@@ -50,8 +50,9 @@ func _initialize() -> void:
 		await _simular_partida()
 	await _comprobar_fase3_t8()
 	await _comprobar_tactil_web()
+	await _comprobar_cementerio()
 	if fallos.is_empty():
-		print("CHECK OK: Fases 1-3 completas (estático + partida simulada + T6 + T7 + T8 + táctil web)")
+		print("CHECK OK: Fases 1-3 completas (estático + partida simulada + T6 + T7 + T8 + táctil web + cementerio T10)")
 		quit(0)
 	else:
 		for f in fallos:
@@ -2125,4 +2126,331 @@ func _comprobar_tactil_web() -> void:
 	# Limpieza.
 	_gs.call("set_state", 0)
 	main.queue_free()
+	await process_frame
+
+# --- Bugfix cementerio de los bytes (T10, S1-S4): dirección fantasma tras el
+# --- panel de nivel, origen del rayo Scan_Beam, fondo infinito y jefes reales.
+
+func _comprobar_cementerio() -> void:
+	print("-- Bugfix cementerio (T10): S1 dirección, S2 rayo, S3 fondo, S4 jefes --")
+	await _comprobar_cementerio_s1()
+	await _comprobar_cementerio_s2()
+	await _comprobar_cementerio_s3()
+	await _comprobar_cementerio_s4_placa()
+	await _comprobar_cementerio_s4_nucleo()
+
+## (S1) Al cerrar el panel de nivel la dirección del joystick debe quedar
+## reseteada: el soltado del toque/ratón ocurrido durante la pausa no llega al
+## joystick (nodo pausable), así que la última dirección quedaba pegada y el
+## jugador seguía avanzando al reanudar. Se abre el panel con el toque aún
+## mantenido (sin enviar soltado, como en el bug real) y se exige: dirección
+## cero y jugador quieto sin toque nuevo.
+func _comprobar_cementerio_s1() -> void:
+	var plat: Node = root.get_node_or_null("Platform")
+	if plat != null and "_touch_cache" in plat:
+		plat.set("_touch_cache", true)
+		plat.set("_cache_listo", true)
+	var main = load("res://scenes/main.tscn").instantiate()
+	main.set("semilla_partida", SEMILLA_FIJA)
+	main.set("omitir_menu", true)
+	root.add_child(main)
+	await process_frame
+	await process_frame
+	var joystick: Node = main.get_node_or_null("Joystick")
+	var jugador: Node = main.get_node_or_null("Jugador")
+	var panel: Node = main.get_node_or_null("PanelNivel")
+	if joystick == null or jugador == null or panel == null:
+		fallos.append("cementerio S1: main.tscn sin Joystick/Jugador/PanelNivel")
+		main.queue_free()
+		_gs.call("set_state", 0)
+		await process_frame
+		return
+	jugador.set("invulnerable", true)
+	_gs.call("nueva_partida", SEMILLA_FIJA)
+	await process_frame
+	# Toque + arrastre hacia arriba: el joystick registra dirección y el
+	# jugador empieza a moverse (el toque queda MANTENIDO a propósito).
+	var toque := InputEventScreenTouch.new()
+	toque.index = 0
+	toque.pressed = true
+	toque.position = Vector2(90.0, 160.0)
+	Input.parse_input_event(toque)
+	var arrastre := InputEventScreenDrag.new()
+	arrastre.index = 0
+	arrastre.position = Vector2(90.0, 40.0)
+	Input.parse_input_event(arrastre)
+	await process_frame
+	_exige(joystick.get("direccion").length() > 0.5, \
+			"S1: el joystick no registró el arrastre de prueba")
+	# El panel de nivel se abre con el toque aún mantenido; el soltado durante
+	# la pausa no se envía (es justo el evento que se perdía en el bug).
+	_gs.call("ganar_xp", int(_gs.call("xp_necesaria")))
+	await process_frame
+	_exige(bool(panel.call("esta_abierto")), "S1: el panel no se abrió al subir de nivel")
+	panel.call("aceptar_primera_para_prueba")
+	await process_frame
+	_exige(bool(_gs.call("jugando")), "S1: el juego no se reanudó tras aceptar la mejora")
+	# (a) La dirección del joystick debe quedar a cero (antes del fix pegaba).
+	_exige(joystick.get("direccion") == Vector2.ZERO, \
+			"S1: la dirección del joystick persiste tras cerrar el panel (%s)" % str(joystick.get("direccion")))
+	# (b) Sin toque nuevo, el jugador no debe moverse.
+	var pos_cierre: Vector2 = jugador.global_position
+	await _cementerio_frames(panel, 30)
+	var deriva: float = pos_cierre.distance_to(jugador.global_position)
+	_exige(deriva < 0.5, \
+			"S1: el jugador sigue avanzando tras cerrar el panel (deriva %.1f px)" % deriva)
+	_gs.call("set_state", 0)
+	main.queue_free()
+	await process_frame
+
+## (S2) El origen del rayo Scan_Beam debe seguir al jugador mientras el rayo
+## está activo (antes se fijaba a la posición del disparo). Fuego determinista
+## sin ticks del árbol entre pasos: enemigo a 40 px, disparo manual, mover al
+## jugador 120 px y comprobar que el origen se actualizó.
+func _comprobar_cementerio_s2() -> void:
+	var main = load("res://scenes/main.tscn").instantiate()
+	main.set("semilla_partida", SEMILLA_FIJA)
+	main.set("omitir_menu", true)
+	root.add_child(main)
+	await process_frame
+	await process_frame
+	var jugador: Node = main.get_node_or_null("Jugador")
+	var spawner: Node = main.get_node_or_null("Spawner")
+	var arsenal: Node = null
+	if jugador != null:
+		arsenal = jugador.get_node_or_null("Arsenal")
+	if jugador == null or arsenal == null or spawner == null:
+		fallos.append("cementerio S2: main.tscn sin Jugador/Arsenal/Spawner")
+		main.queue_free()
+		_gs.call("set_state", 0)
+		await process_frame
+		return
+	jugador.set("invulnerable", true)
+	_exige(arsenal.call("agregar_arma", load("res://resources/weapons/scan_beam.tres")), \
+			"S2: no se pudo agregar Scan_Beam al arsenal")
+	# Enemigo dentro del rango del rayo (rango 140): gusano a 40 px.
+	var enemigo: Node2D = spawner.call("_spawnear", "gusano", false, \
+			jugador.global_position + Vector2(40.0, 0.0))
+	_exige(enemigo != null, "S2: no se pudo spawnear el enemigo de prueba")
+	# Fuego determinista: cooldown a 0 y un tick manual (sin ticks del árbol).
+	for a in arsenal.get("armas"):
+		a["cooldown"] = 0.0
+	arsenal.call("_physics_process", 1.0 / 60.0)
+	var rayo: Line2D = arsenal.get("_rayo")
+	_exige(rayo != null and rayo.visible, "S2: el rayo no quedó visible tras disparar")
+	if rayo == null or not rayo.visible or rayo.points.size() != 2:
+		main.queue_free()
+		_gs.call("set_state", 0)
+		await process_frame
+		return
+	var pos_antigua: Vector2 = jugador.global_position
+	_exige((rayo.points[0] as Vector2).distance_to(pos_antigua) < 0.5, \
+			"S2: el origen del rayo no arrancó en el jugador")
+	# Mover al jugador 120 px y avanzar otro tick con el rayo aún activo.
+	jugador.global_position = pos_antigua + Vector2(120.0, 0.0)
+	arsenal.call("_physics_process", 0.01)
+	_exige(float(arsenal.get("_rayo_t")) > 0.0, \
+			"S2: el rayo expiró antes de la comprobación")
+	var nueva_pos: Vector2 = jugador.global_position
+	_exige((rayo.points[0] as Vector2).distance_to(nueva_pos) < 0.5, \
+			"S2: el origen del rayo no sigue al jugador (origen %s, jugador %s)" \
+			% [str(rayo.points[0]), str(nueva_pos)])
+	main.queue_free()
+	_gs.call("set_state", 0)
+	await process_frame
+
+## (S3) El TileMap de fondo debe seguir al jugador: tras moverlo 2000 px (y un
+## segundo movimiento), el área pintada debe seguir cubriéndolo y el nodo debe
+## quedar cuantizado a la rejilla de tiles. Antes del fix el TileMap era
+## finito y fuera del área pintada se jugaba sin fondo.
+func _comprobar_cementerio_s3() -> void:
+	var main = load("res://scenes/main.tscn").instantiate()
+	main.set("semilla_partida", SEMILLA_FIJA)
+	main.set("omitir_menu", true)
+	root.add_child(main)
+	await process_frame
+	await process_frame
+	var mapa: TileMap = main.get_node_or_null("Fondo")
+	var jugador: Node = main.get_node_or_null("Jugador")
+	var panel: Node = main.get_node_or_null("PanelNivel")
+	if mapa == null or jugador == null:
+		fallos.append("cementerio S3: main.tscn sin Fondo/Jugador")
+		main.queue_free()
+		_gs.call("set_state", 0)
+		await process_frame
+		return
+	jugador.set("invulnerable", true)
+	_exige(mapa.tile_set != null, "S3: el Fondo no tiene tile_set")
+	if mapa.tile_set == null:
+		main.queue_free()
+		_gs.call("set_state", 0)
+		await process_frame
+		return
+	var tsz: Vector2i = mapa.tile_set.tile_size
+	# (a) Mover al jugador 2000 px a la derecha: el fondo debe seguirlo.
+	jugador.global_position += Vector2(2000.0, 0.0)
+	await _cementerio_frames(panel, 12)
+	_exige(_cementerio_cubre_jugador(mapa, jugador, tsz), \
+			"S3: el fondo no cubre al jugador tras moverlo 2000 px (jugador en %s, mapa en %s)" \
+			% [str(jugador.global_position), str(mapa.position)])
+	_exige(is_equal_approx(fmod(mapa.position.x, float(tsz.x)), 0.0) \
+				and is_equal_approx(fmod(mapa.position.y, float(tsz.y)), 0.0), \
+			"S3: el TileMap de fondo no queda cuantizado a la rejilla de tiles (%s)" % str(mapa.position))
+	# (b) Segundo movimiento (hacia arriba): debe seguir cubriendo.
+	jugador.global_position += Vector2(0.0, -1500.0)
+	await _cementerio_frames(panel, 12)
+	_exige(_cementerio_cubre_jugador(mapa, jugador, tsz), \
+			"S3: el fondo no cubre al jugador tras el segundo movimiento")
+	_gs.call("set_state", 0)
+	main.queue_free()
+	await process_frame
+
+## Espera n frames aceptando mejoras si el panel de nivel se abre (la prueba
+## no debe depender del ritmo de subidas de la partida).
+func _cementerio_frames(panel: Node, n: int) -> void:
+	for i in n:
+		if panel != null and bool(panel.call("esta_abierto")):
+			panel.call("aceptar_primera_para_prueba")
+		await process_frame
+
+## true si la celda del jugador cae dentro del rango de celdas pintadas.
+func _cementerio_cubre_jugador(mapa: TileMap, jugador: Node, tsz: Vector2i) -> bool:
+	if tsz.x <= 0 or tsz.y <= 0:
+		return false
+	var usadas: Array = mapa.get_used_cells(0)
+	if usadas.is_empty():
+		return false
+	var min_x := 2147483647
+	var max_x := -2147483648
+	var min_y := 2147483647
+	var max_y := -2147483648
+	for c in usadas:
+		min_x = mini(min_x, int((c as Vector2i).x))
+		max_x = maxi(max_x, int((c as Vector2i).x))
+		min_y = mini(min_y, int((c as Vector2i).y))
+		max_y = maxi(max_y, int((c as Vector2i).y))
+	var local: Vector2 = jugador.global_position - mapa.global_position
+	var cx := int(floorf(local.x / float(tsz.x)))
+	var cy := int(floorf(local.y / float(tsz.y)))
+	return cx >= min_x and cx <= max_x and cy >= min_y and cy <= max_y
+
+## (S4) Reproducción en la escena real: etapa placa_base con semilla fija — el
+## miniboss ransomware del minuto 4 debe spawnar y ACTIVARSE de verdad (nodo
+## dentro del árbol, activo y visible, vida > 0, élite) y la barra de jefe del
+## HUD debe mostrarse (no solo la lógica del spawner aislado).
+func _comprobar_cementerio_s4_placa() -> void:
+	_gs.call("set_state", 0)
+	var main = load("res://scenes/main.tscn").instantiate()
+	main.set("semilla_partida", SEMILLA_FIJA)
+	main.set("omitir_menu", true)
+	root.add_child(main)
+	await process_frame
+	await process_frame
+	var jugador: Node = main.get_node_or_null("Jugador")
+	var spawner: Node = main.get_node_or_null("Spawner")
+	var panel: Node = main.get_node_or_null("PanelNivel")
+	if jugador == null or spawner == null:
+		fallos.append("cementerio S4 placa: main.tscn sin Jugador/Spawner")
+		main.queue_free()
+		_gs.call("set_state", 0)
+		await process_frame
+		return
+	jugador.set("invulnerable", true)
+	var mini: Array = []
+	if spawner.has_signal("miniboss_spawn"):
+		spawner.connect("miniboss_spawn", func(n: Node) -> void: mini.append(n))
+	Engine.time_scale = TIME_SCALE_PRUEBA
+	var t0 := Time.get_ticks_msec()
+	while float(_gs.get("tiempo")) < 4.5 * 60.0 and mini.is_empty():
+		if (Time.get_ticks_msec() - t0) / 1000.0 > LIMITE_PARED_S:
+			fallos.append("cementerio S4 placa: no se llegó al minuto 4.5 en %.0f s reales" % LIMITE_PARED_S)
+			break
+		if panel != null and bool(panel.call("esta_abierto")):
+			panel.call("aceptar_primera_para_prueba")
+		await process_frame
+	Engine.time_scale = 1.0
+	_exige(not mini.is_empty(), \
+			"S4: el miniboss de placa_base no spawnó (minuto 4, semilla fija)")
+	if not mini.is_empty():
+		var mb: Node = mini[0]
+		_exige(mb.is_inside_tree(), "S4: el miniboss no está dentro del árbol de la escena")
+		_exige(mb.is_visible_in_tree() and mb.is_processing(), \
+				"S4: el miniboss no está activo/visible (visible=%s, procesando=%s)" \
+				% [str(mb.is_visible_in_tree()), str(mb.is_processing())])
+		_exige(float(mb.get("vida")) > 0.0, "S4: el miniboss tiene vida <= 0")
+		_exige(str(mb.get("tipo")) == "ransomware", \
+				"S4: el miniboss inesperado es %s" % str(mb.get("tipo")))
+		_exige(bool(mb.get("es_elite")), "S4: el miniboss no es élite")
+		# Barra de miniboss del HUD (main.gd cablea miniboss_spawn al HUD).
+		var hud: Node = main.get_node_or_null("HUD")
+		var fila: Node = hud.get_node_or_null("%FilaBoss") if hud != null else null
+		_exige(fila != null and fila.is_visible_in_tree(), \
+				"S4: la barra de miniboss del HUD no se mostró")
+		var barra: ProgressBar = hud.get_node_or_null("%BarraBoss") if hud != null else null
+		_exige(barra != null and barra.is_visible_in_tree() and barra.value > 0.0, \
+				"S4: la barra de miniboss del HUD no refleja vida (%.1f)" \
+				% (barra.value if barra != null else -1.0))
+	main.queue_free()
+	_gs.set("etapa_solicitada", -1)
+	_gs.call("set_state", 0)
+	await process_frame
+
+## (S4) Reproducción en la escena real: etapa núcleo con semilla fija — el jefe
+## Kernel Corrupto del minuto 7 debe spawnar y ACTIVARSE de verdad (nodo dentro
+## del árbol, activo y visible, vida > 0) y la barra de jefe del HUD mostrarse.
+func _comprobar_cementerio_s4_nucleo() -> void:
+	_gs.call("set_state", 0)
+	_gs.set("etapa_solicitada", 4) # núcleo: main lo lee al arrancar
+	var main = load("res://scenes/main.tscn").instantiate()
+	main.set("semilla_partida", SEMILLA_FIJA)
+	main.set("omitir_menu", true)
+	root.add_child(main)
+	await process_frame
+	await process_frame
+	var jugador: Node = main.get_node_or_null("Jugador")
+	var spawner: Node = main.get_node_or_null("Spawner")
+	var panel: Node = main.get_node_or_null("PanelNivel")
+	if jugador == null or spawner == null:
+		fallos.append("cementerio S4 núcleo: main.tscn sin Jugador/Spawner")
+		main.queue_free()
+		_gs.set("etapa_solicitada", -1)
+		_gs.call("set_state", 0)
+		await process_frame
+		return
+	jugador.set("invulnerable", true)
+	var jefes: Array = []
+	if spawner.has_signal("jefe_spawn"):
+		spawner.connect("jefe_spawn", func(n: Node) -> void: jefes.append(n))
+	Engine.time_scale = TIME_SCALE_PRUEBA
+	var t0 := Time.get_ticks_msec()
+	while float(_gs.get("tiempo")) < 7.5 * 60.0 and jefes.is_empty():
+		if (Time.get_ticks_msec() - t0) / 1000.0 > LIMITE_PARED_S:
+			fallos.append("cementerio S4 núcleo: no se llegó al minuto 7.5 en %.0f s reales" % LIMITE_PARED_S)
+			break
+		if panel != null and bool(panel.call("esta_abierto")):
+			panel.call("aceptar_primera_para_prueba")
+		await process_frame
+	Engine.time_scale = 1.0
+	_exige(not jefes.is_empty(), \
+			"S4: el jefe Kernel Corrupto no spawnó (minuto 7 de núcleo, semilla fija)")
+	if not jefes.is_empty():
+		var jefe: Node = jefes[0]
+		_exige(jefe.is_inside_tree(), "S4: el jefe no está dentro del árbol de la escena")
+		_exige(jefe.is_visible_in_tree() and jefe.is_processing(), \
+				"S4: el jefe no está activo/visible (visible=%s, procesando=%s)" \
+				% [str(jefe.is_visible_in_tree()), str(jefe.is_processing())])
+		_exige(float(jefe.get("vida")) > 0.0, "S4: el jefe tiene vida <= 0")
+		_exige(float(jefe.get("vida_max")) > 0.0, "S4: el jefe tiene vida_max <= 0")
+		# Barra de jefe del HUD (main.gd cablea jefe_spawn al HUD).
+		var hud: Node = main.get_node_or_null("HUD")
+		var fila: Node = hud.get_node_or_null("%FilaBoss") if hud != null else null
+		_exige(fila != null and fila.is_visible_in_tree(), \
+				"S4: la barra de jefe del HUD no se mostró")
+		var barra: ProgressBar = hud.get_node_or_null("%BarraBoss") if hud != null else null
+		_exige(barra != null and barra.is_visible_in_tree() and barra.value > 0.0, \
+				"S4: la barra de jefe del HUD no refleja vida (%.1f)" \
+				% (barra.value if barra != null else -1.0))
+	main.queue_free()
+	_gs.set("etapa_solicitada", -1)
+	_gs.call("set_state", 0)
 	await process_frame

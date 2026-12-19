@@ -107,3 +107,17 @@ func _draw() -> void:
 	draw_circle(_origen, _radio * 1.35, Color(palette.cian.r, palette.cian.g, palette.cian.b, 0.15))
 	draw_circle(_origen, _radio, Color(palette.cian_oscuro.r, palette.cian_oscuro.g, palette.cian_oscuro.b, 0.5))
 	draw_circle(_origen + _palo, _radio * 0.45, Color(palette.verde.r, palette.verde.g, palette.verde.b, 0.85))
+
+## Resetea el stick a "sin tocar" (táctil y ratón-web): dirección a cero y
+## ningún arrastre activo. Lo llama el panel de nivel al abrirse (bugfix
+## cementerio S1): el soltado ocurrido durante la pausa no llega a este nodo
+## (pausable), así que sin este reseteo la última dirección quedaba pegada y
+## el jugador seguía avanzando al reanudar. Exige un toque nuevo para moverse.
+func reiniciar() -> void:
+	_activo = false
+	_activo_ratón = false
+	_indice = -1
+	_origen = Vector2.ZERO
+	_palo = Vector2.ZERO
+	direccion = Vector2.ZERO
+	queue_redraw()
