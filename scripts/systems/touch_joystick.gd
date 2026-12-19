@@ -31,6 +31,26 @@ func _calcular_radio() -> float:
 		escala = vp.content_scale_factor
 	return clampf(48.0 / escala, 12.0, 48.0)
 
+## Convierte una posición de evento (espacio de ventana: el espacio de
+## InputEvent.position) al espacio del canvas donde dibuja _draw():
+## get_canvas_transform() mapea canvas -> ventana, así que su inversa afín
+## lleva ventana -> canvas. Hace falta con stretch canvas_items + escala
+## entera + centrado (web móvil): ventana ≠ viewport y, sin esta conversión,
+## la base del joystick aparece desplazada del dedo, con un error que crece
+## con la distancia al origen. Estática y con firma testeable para el
+## unitario con transformaciones sintéticas (tools/check_project.gd T12a).
+static func ventana_a_canvas(pos_ventana: Vector2, canvas_transform: Transform2D) -> Vector2:
+	return canvas_transform.affine_inverse() * pos_ventana
+
+## Helper único de las tres rutas de entrada (táctil abajo, arrastre y ratón
+## web): posición del evento -> espacio de dibujo de _draw(). Sin viewport
+## (nodo fuera del árbol) la posición se devuelve tal cual.
+func _pos_en_canvas(pos_ventana: Vector2) -> Vector2:
+	var vp := get_viewport()
+	if vp == null:
+		return pos_ventana
+	return ventana_a_canvas(pos_ventana, vp.get_canvas_transform())
+
 func _input(event: InputEvent) -> void:
 	# Sólo durante la partida (el gate jugando() deja fuera el panel de nivel
 	# pausado) y sólo con entrada válida para esta plataforma.
@@ -52,7 +72,7 @@ func _input_tactil(event: InputEvent) -> void:
 				return # un único stick: se ignoran toques extra
 			_activo = true
 			_indice = toque.index
-			_origen = toque.position
+			_origen = _pos_en_canvas(toque.position)
 			_palo = Vector2.ZERO
 			direccion = Vector2.ZERO
 			queue_redraw()
@@ -65,7 +85,7 @@ func _input_tactil(event: InputEvent) -> void:
 		var arrastre := event as InputEventScreenDrag
 		if not _activo or arrastre.index != _indice:
 			return
-		var delta: Vector2 = arrastre.position - _origen
+		var delta: Vector2 = _pos_en_canvas(arrastre.position) - _origen
 		if delta.length() > _radio:
 			delta = delta.normalized() * _radio
 		_palo = delta
@@ -82,7 +102,7 @@ func _input_ratón(event: InputEvent) -> void:
 			if _activo or _activo_ratón:
 				return # un único stick: se ignoran pulsaciones extra
 			_activo_ratón = true
-			_origen = boton.position
+			_origen = _pos_en_canvas(boton.position)
 			_palo = Vector2.ZERO
 			direccion = Vector2.ZERO
 			queue_redraw()
@@ -92,7 +112,7 @@ func _input_ratón(event: InputEvent) -> void:
 			queue_redraw()
 	elif event is InputEventMouseMotion and _activo_ratón:
 		var m := event as InputEventMouseMotion
-		var delta: Vector2 = m.position - _origen
+		var delta: Vector2 = _pos_en_canvas(m.position) - _origen
 		if delta.length() > _radio:
 			delta = delta.normalized() * _radio
 		_palo = delta

@@ -50,11 +50,12 @@ func _initialize() -> void:
 		await _simular_partida()
 	await _comprobar_fase3_t8()
 	await _comprobar_tactil_web()
+	await _comprobar_joystick_canvas()
 	await _comprobar_cementerio()
 	await _comprobar_cementerio2()
 	await _comprobar_hud_visibilidad()
 	if fallos.is_empty():
-		print("CHECK OK: Fases 1-3 completas (estático + partida simulada + T6 + T7 + T8 + táctil web + cementerio T10 + playtest2 T11 + HUD por estado)")
+		print("CHECK OK: Fases 1-3 completas (estático + partida simulada + T6 + T7 + T8 + táctil web + joystick canvas T12 + cementerio T10 + playtest2 T11 + HUD por estado)")
 		quit(0)
 	else:
 		for f in fallos:
@@ -2131,6 +2132,197 @@ func _comprobar_tactil_web() -> void:
 	_gs.call("set_state", 0)
 	main.queue_free()
 	await process_frame
+
+# --- Bugfix joystick desplazado en web móvil (T12): las posiciones de evento
+# --- (espacio de ventana) deben convertirse al espacio del canvas donde dibuja
+# --- _draw(). Con stretch canvas_items + escala entera + centrado, ventana ≠
+# --- viewport y sin la conversión la base del joystick flotante aparece
+# --- desplazada del dedo tocado (el error crece con la distancia al origen).
+
+## (a) Unitario de la matemática con transformaciones sintéticas: la escala
+## headless es 1 (identidad), así que el desplazamiento no es reproducible
+## headless directamente; la transformación sintética (escala 3, con y sin
+## offset) ejerce la conversión ventana -> canvas que aplica el fix.
+## (b) Integración (ruta táctil, vía _input real con parse_input_event): el
+## origen y el palo del stick deben ser la posición ENTREGADA por el pipeline
+## pasada por la transformación viva del viewport (ct_inv). Arnés: en headless
+## la cola de Input pre-convierte las posiciones inyectadas por la escala
+## entera ventana/viewport (540x960 -> /3) antes de entregarlas a _input, y la
+## ct del canvas puede cambiar entre frames (artefacto headless observado:
+## offset y ~0.32 px, no determinista); por eso un oyente captura, por
+## evento, la posición entregada JUNTO con la ct de ese instante, y la
+## expectativa se calcula con ellas (el _input del oyente y el del joystick
+## corren de forma sincrónica en el mismo frame, con la misma ct). Con la escala viva del
+## canvas = 1 esta parte es guarda de regresión del cableado; la
+## discriminación de la conversión la llevan el unitario (a) y la inspección
+## de código (d).
+## (c) Integración (ruta ratón-web): igual con _input_ratón directo (la
+## llamada directa no pasa por el pipeline: la posición entregada es la
+## enviada), con la ct releída al inicio de la región síncrona;
+## Platform.is_web() no es falseable en headless.
+## (d) Inspección de código: las tres rutas (táctil abajo, arrastre y ratón
+## web) deben pasar por el helper _pos_en_canvas.
+func _comprobar_joystick_canvas() -> void:
+	print("-- Joystick en espacio canvas: conversión ventana -> dibujo (T12) --")
+	var ruta_script := "res://scripts/systems/touch_joystick.gd"
+	_exige(FileAccess.file_exists(ruta_script), "falta " + ruta_script)
+	if not FileAccess.file_exists(ruta_script):
+		return
+	var s = load(ruta_script)
+	_exige(s != null, "no se pudo cargar touch_joystick.gd")
+	if s == null:
+		return
+	# (a) Matemática sintética del helper estático (ver unidad abajo). El guard
+	# evita un error de llamada seca (mata la coroutine y da un falso CHECK
+	# OK); has_method cubre métodos estáticos (comprobado en 4.8).
+	if s.has_method("ventana_a_canvas"):
+		_comprobar_ventana_a_canvas_unitario(s)
+	else:
+		_exige(false, \
+				"T12a: touch_joystick.gd sin ventana_a_canvas(pos, transform) (helper estático testeable)")
+	# (d) Inspección de código: cada ruta debe convertir su posición con el
+	# helper (en headless la escala del canvas es 1 y no hay otra forma de
+	# exigir el cableado de las tres rutas).
+	var fuente := FileAccess.get_file_as_string(ruta_script)
+	for trecho in ["_pos_en_canvas(toque.position)", "_pos_en_canvas(arrastre.position)", \
+			"_pos_en_canvas(boton.position)", "_pos_en_canvas(m.position)"]:
+		_exige(fuente.contains(str(trecho)), \
+				"T12d: touch_joystick.gd sin %s (las tres rutas deben pasar por el helper _pos_en_canvas)" % str(trecho))
+	# (b) Integración táctil por la ruta real (_input vía parse_input_event).
+	var plat: Node = root.get_node_or_null("Platform")
+	if plat != null and "_touch_cache" in plat:
+		plat.set("_touch_cache", true)
+		plat.set("_cache_listo", true)
+	var main = load("res://scenes/main.tscn").instantiate()
+	main.set("semilla_partida", SEMILLA_FIJA)
+	main.set("omitir_menu", true)
+	root.add_child(main)
+	await process_frame
+	await process_frame
+	var joystick: Node = main.get_node_or_null("Joystick")
+	if joystick == null:
+		fallos.append("T12: main.tscn sin nodo Joystick")
+		main.queue_free()
+		_gs.call("set_state", 0)
+		await process_frame
+		return
+	_gs.call("nueva_partida", SEMILLA_FIJA)
+	await process_frame
+	var vp: Viewport = joystick.get_viewport()
+	var ct: Transform2D = vp.get_canvas_transform()
+	var radio: float = float(joystick.get("_radio"))
+	print("   transform canvas vivo: %s (escala %.2f)" % [ct, ct.get_scale().x])
+	# Oyente de posiciones entregadas: el pipeline headless pre-convierte las
+	# posiciones inyectadas (escala entera ventana/viewport) antes de _input,
+	# y la ct del canvas puede cambiar entre frames (artefacto headless no
+	# determinista): se captura posición + ct por evento.
+	var oyente := Node.new()
+	var oyente_script := GDScript.new()
+	oyente_script.source_code = "extends Node\nvar capturas: Array = []\nfunc _input(event: InputEvent) -> void:\n\tif event is InputEventScreenTouch:\n\t\tcapturas.append([(event as InputEventScreenTouch).position, get_viewport().get_canvas_transform()])\n\telif event is InputEventScreenDrag:\n\t\tcapturas.append([(event as InputEventScreenDrag).position, get_viewport().get_canvas_transform()])\n"
+	oyente_script.reload()
+	oyente.set_script(oyente_script)
+	root.add_child(oyente)
+	# Toque abajo + arrastre: origen y palo deben ser la posición entregada
+	# pasada por el helper (ct_inv), con el delta saturado al radio.
+	var pos_toque := Vector2(270, 480)
+	var toque := InputEventScreenTouch.new()
+	toque.index = 0
+	toque.pressed = true
+	toque.position = pos_toque
+	Input.parse_input_event(toque)
+	await process_frame
+	var arrastre := InputEventScreenDrag.new()
+	arrastre.index = 0
+	arrastre.position = Vector2(270, 450)
+	Input.parse_input_event(arrastre)
+	await process_frame
+	var capt: Array = oyente.get("capturas")
+	_exige(capt.size() == 2, "T12b: el oyente no capturó los 2 eventos táctiles (%d)" % capt.size())
+	if capt.size() == 2:
+		var cap_toque: Array = capt[0]
+		var cap_arrastre: Array = capt[1]
+		var d_toque: Vector2 = cap_toque[0]
+		var d_arrastre: Vector2 = cap_arrastre[0]
+		var origen_esperado: Vector2 = (cap_toque[1] as Transform2D).affine_inverse() * d_toque
+		var origen_real: Vector2 = joystick.get("_origen")
+		_exige(origen_real.is_equal_approx(origen_esperado), \
+				"T12b: el origen del joystick no es ct_inv * posición entregada (real %s, esperado %s)" \
+				% [origen_real, origen_esperado])
+		var palo_esperado: Vector2 = (cap_arrastre[1] as Transform2D).affine_inverse() * d_arrastre - origen_esperado
+		if palo_esperado.length() > radio:
+			palo_esperado = palo_esperado.normalized() * radio
+		var palo_real: Vector2 = joystick.get("_palo")
+		_exige(palo_real.is_equal_approx(palo_esperado), \
+				"T12b: el palo del joystick no es el delta entregado en espacio canvas (real %s, esperado %s)" \
+				% [palo_real, palo_esperado])
+		var dir_esperada: Vector2 = palo_esperado / radio
+		var dir_real: Vector2 = joystick.get("direccion")
+		_exige(dir_real.is_equal_approx(dir_esperada), \
+				"T12b: la dirección no es palo/radio en espacio canvas (real %s, esperada %s)" \
+				% [dir_real, dir_esperada])
+	# (c) Ruta ratón-web: _input_ratón directo (is_web no es falseable aquí y
+	# la llamada directa no pasa por el pipeline de entrada). Región síncrona:
+	# la ct releída aquí es la que verá el script en cada llamada.
+	joystick.call("reiniciar")
+	var ct_c: Transform2D = joystick.get_viewport().get_canvas_transform()
+	var ct_c_inv := ct_c.affine_inverse()
+	var pos_arrastre := Vector2(270, 450)
+	var m_boton := InputEventMouseButton.new()
+	m_boton.button_index = MOUSE_BUTTON_LEFT
+	m_boton.pressed = true
+	m_boton.position = pos_toque
+	joystick.call("_input_ratón", m_boton)
+	var origen_ratón: Vector2 = joystick.get("_origen")
+	_exige(origen_ratón.is_equal_approx(ct_c_inv * pos_toque), \
+			"T12c: el origen del ratón-web no es ct_inv * posición (real %s, esperado %s)" \
+			% [origen_ratón, ct_c_inv * pos_toque])
+	var m_mueve := InputEventMouseMotion.new()
+	m_mueve.position = pos_arrastre
+	joystick.call("_input_ratón", m_mueve)
+	var palo_ratón_esperado: Vector2 = ct_c_inv * pos_arrastre - origen_ratón
+	if palo_ratón_esperado.length() > radio:
+		palo_ratón_esperado = palo_ratón_esperado.normalized() * radio
+	var palo_ratón: Vector2 = joystick.get("_palo")
+	_exige(palo_ratón.is_equal_approx(palo_ratón_esperado), \
+			"T12c: el palo del ratón-web no es el delta en espacio canvas (real %s, esperado %s)" \
+			% [palo_ratón, palo_ratón_esperado])
+	var m_suelta := InputEventMouseButton.new()
+	m_suelta.button_index = MOUSE_BUTTON_LEFT
+	m_suelta.pressed = false
+	m_suelta.position = pos_arrastre
+	joystick.call("_input_ratón", m_suelta)
+	_exige(joystick.get("direccion") == Vector2.ZERO, \
+			"T12c: soltar el botón no reseteó la dirección (%s)" % str(joystick.get("direccion")))
+	# Limpieza.
+	oyente.queue_free()
+	_gs.call("set_state", 0)
+	main.queue_free()
+	await process_frame
+
+## (a) Unitario de la conversión con transformaciones sintéticas: la escala
+## headless es 1 (identidad) y el desplazamiento no es reproducible headless
+## directamente; escala 3 sin offset y con offset ejercitan la matemática
+## ventana -> canvas que aplica el fix (ventana 540x960 -> viewport 180x320:
+## ventana (270,480) debe dar viewport (90,160)).
+func _comprobar_ventana_a_canvas_unitario(s: Object) -> void:
+	var t_x3 := Transform2D(Vector2(3, 0), Vector2(0, 3), Vector2.ZERO)
+	var r_x3 = s.call("ventana_a_canvas", Vector2(270, 480), t_x3)
+	_exige(r_x3 is Vector2 and (r_x3 as Vector2).is_equal_approx(Vector2(90, 160)), \
+			"T12a: ventana_a_canvas escala 3 sin offset dio %s (esperado (90,160))" % str(r_x3))
+	# Escala 3 + offset x=90 (ventana más ancha, centrada): (270,480) -> (60,160).
+	var t_x3_off := Transform2D(Vector2(3, 0), Vector2(0, 3), Vector2(90, 0))
+	var r_off = s.call("ventana_a_canvas", Vector2(270, 480), t_x3_off)
+	_exige(r_off is Vector2 and (r_off as Vector2).is_equal_approx(Vector2(60, 160)), \
+			"T12a: ventana_a_canvas escala 3+offset dio %s (esperado (60,160))" % str(r_off))
+	# Identidad (headless/escritorio sin stretch): la posición pasa intacta.
+	var r_id = s.call("ventana_a_canvas", Vector2(123, 456), Transform2D())
+	_exige(r_id is Vector2 and (r_id as Vector2) == Vector2(123, 456), \
+			"T12a: ventana_a_canvas con identidad alteró la posición (%s)" % str(r_id))
+	# Ida y vuelta: transformación * ventana_a_canvas(p) == p (sin deriva).
+	var r_rt = s.call("ventana_a_canvas", Vector2(333, 777), t_x3_off)
+	var rt: Vector2 = t_x3_off * (r_rt as Vector2) if r_rt is Vector2 else Vector2.ZERO
+	_exige(r_rt is Vector2 and rt.is_equal_approx(Vector2(333, 777)), \
+			"T12a: ida y vuelta ventana->canvas->ventana no cierra (%s)" % str(rt))
 
 # --- Bugfix cementerio de los bytes (T10, S1-S4): dirección fantasma tras el
 # --- panel de nivel, origen del rayo Scan_Beam, fondo infinito y jefes reales.
