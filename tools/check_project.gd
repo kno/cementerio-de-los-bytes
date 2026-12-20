@@ -2665,11 +2665,11 @@ func _check_tactil_web() -> void:
 	main.queue_free()
 	await process_frame
 
-# --- Bugfix joystick desplazado en web móvil (T12): las posiciones de event
-# --- (espacio de ventana) deben convertirse al espacio del canvas donde dibuja
+# --- Offset joystick bugfix on mobile web (T12): event positions
+# --- (window space) must be converted to the canvas space where the
 # --- _draw(). Con stretch canvas_items + escala entera + centrado, ventana ≠
-# --- viewport y sin la conversión la base del joystick flotante aparece
-# --- desplazada del dedo tocado (el error crece con la distancia al origin).
+# --- viewport draws and without the conversion the floating joystick base
+# --- appears offset from the touched finger (error grows with distance to origin).
 
 ## (a) Unit test of the math with synthetic transforms: the headless scale
 ## is 1 (identity), so the offset is not reproducible
@@ -3706,8 +3706,8 @@ func _check_doble_dano(pools: Node, grid: Node, player: Node,
 	_exige((gems.get("soltadas") as Array).size() == gems_c + 1, "T12 doble daño: spawn+death en el mismo frame no soltó gem")
 	for i in 60:
 		_sim_paso()
-	# (d) Dos weapons de ring en el mismo tick de física: la primera mata y la
-	# segunda encuentra al enemy fuera de la rejilla (no hay doble death).
+	# (d) Two ring weapons in the same physics tick: the first kills and the
+	# second finds the enemy out of the grid (no double death).
 	var e3: Node2D = sub.call("request")
 	if e3 == null:
 		fallos.append("T12: el sub-pool de worm está agotado (doble daño d)")
@@ -3727,9 +3727,9 @@ func _check_doble_dano(pools: Node, grid: Node, player: Node,
 	for i in 60:
 		_sim_paso()
 
-## (S4) Reproducción en la escena real: stage núcleo con seed fija — el boss
-## Kernel Corrupto del minuto 7 debe spawnar y ACTIVARSE de verdad (node dentro
-## del árbol, active y visible, health > 0) y la bar de boss del HUD showse.
+## (S4) Reproduction in the real scene: core stage with fixed seed — the
+## minute-7 Corrupt Kernel boss must spawn and ACTIVATE for real (node inside
+## the tree, active and visible, health > 0) and the HUD boss bar must show.
 func _check_cementerio_s4_nucleo() -> void:
 	_gs.call("set_state", 0)
 	_gs.set("stage_solicitada", 4) # núcleo: main lo lee al arrancar
@@ -3773,7 +3773,7 @@ func _check_cementerio_s4_nucleo() -> void:
 				% [str(boss.is_visible_in_tree()), str(boss.is_processing())])
 		_exige(float(boss.get("health")) > 0.0, "S4: el boss has health <= 0")
 		_exige(float(boss.get("max_health")) > 0.0, "S4: el boss has max_health <= 0")
-		# Barra de boss del HUD (main.gd cablea boss_spawn al HUD).
+		# HUD boss bar (main.gd wires boss_spawn to the HUD).
 		var hud: Node = main.get_node_or_null("HUD")
 		var row: Node = hud.get_node_or_null("%BossRow") if hud != null else null
 		_exige(row != null and row.is_visible_in_tree(), \
