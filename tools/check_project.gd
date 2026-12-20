@@ -796,7 +796,7 @@ func _check_panel_level() -> void:
 		return
 	var vp: Vector2 = root.get_visible_rect().size
 	_exige(vp == Vector2(180, 320), "visible rect != 180x320 (es %s)" % vp)
-	# (a) Abrir el panel con 3 options y medir su rectángulo.
+	# (a) Open the panel with 3 options and measure its rectangle.
 	_gs.call("gain_xp", int(_gs.call("xp_necesaria")))
 	await process_frame
 	_exige(bool(panel.call("is_open")), "el panel no se abrió al raise de level")
@@ -811,8 +811,8 @@ func _check_panel_level() -> void:
 				"el panel desborda el viewport %s: rect %s" % [vp, rect])
 		_exige(absf(rect.get_center().x - vp.x * 0.5) <= 1.0, \
 				"el panel no está centrado horizontalmente (centro %.1f, viewport %.1f)" % [rect.get_center().x, vp.x * 0.5])
-	# (c) T5/S2: regenerate cards (Reintentar) deja el container solo con
-	# las options actuales: las viejas se retiran YA (no quedan huérfanas).
+	# (c) T5/S2: regenerating cards (Retry) leaves the container with only
+	# the current options: the old ones are removed NOW (no orphans).
 	panel.call("_retry")
 	var container: Node = panel.get("_container")
 	_exige(container != null, "el panel no expone _container")
@@ -827,7 +827,7 @@ func _check_panel_level() -> void:
 				% [container.get_child_count(), options_n.size()])
 		_exige(visibles == options_n.size(), \
 				"tras Reintentar hay %d cards visibles y %d options" % [visibles, options_n.size()])
-	# (b) Encadenado: 5 subidas de level seguidas aceptando la primera opción.
+	# (b) Chaining: 5 level-ups in a row accepting the first option.
 	for i in 5:
 		if not bool(panel.call("is_open")):
 			_gs.call("gain_xp", int(_gs.call("xp_necesaria")))
@@ -842,14 +842,14 @@ func _check_panel_level() -> void:
 	main.queue_free()
 	await process_frame
 
-# --- Simulación determinista de paso fijo (T12, S2/S3) ---------------------------
+# --- Deterministic fixed-step simulation (T12, S2/S3) ---------------------------
 
-## El motor va congelado durante la simulación determinista: time_scale 0
-## (delta 0 en all partes) + pausa (el motor no llama a
-## _process/_physics_process en los nodes pausables; GameState, que es ALWAYS,
-## recibe delta 0 y no avanza el time). El arnés conduce los sistemas a mano
-## en orden de árbol (física y luego proceso), sólo en los nodes que el motor
-## procesaría (bandera de proceso: los nodes libres del pool quedan fuera).
+## The engine runs frozen during the deterministic simulation: time_scale 0
+## (delta 0 everywhere) + pause (the engine does not call
+## _process/_physics_process on pausable nodes; GameState, which is ALWAYS,
+## receives delta 0 and time does not advance). The harness drives the systems
+## by hand in tree order (physics then process), only on nodes the engine
+## would process (process flag: free pool nodes stay out).
 var _sim_meall := {} # Script -> {"_process": bool, "_physics_process": bool}
 var _sim_cand_fisica: Array[Node] = []
 var _sim_cand_proceso: Array[Node] = []
@@ -862,9 +862,9 @@ func _sim_descongelar() -> void:
 	Engine.time_scale = 1.0
 	paused = false
 
-## Recalcula la lista de nodes cuyo script define _process/_physics_process
-## (una vez por frame; la bandera de proceso se filtra por paso, así los nodes
-## del pool pedidos/devueltos a mitad de frame también son correctos).
+## Recomputes the list of nodes whose script defines _process/_physics_process
+## (once per frame; the process flag is filtered per step, so pool nodes
+## requested/returned mid-frame are also correct).
 func _sim_recompute_nodes() -> void:
 	_sim_cand_fisica.clear()
 	_sim_cand_proceso.clear()
@@ -890,9 +890,9 @@ func _sim_walk(n: Node) -> void:
 	for h in n.get_children():
 		_sim_walk(h)
 
-## Un paso fijo: física (Jugador antes que su hijo Arsenal, orden de árbol)
-## y proceso, con delta constante PASO_FIJO. Equivale a un frame del juego
-## real a 60 Hz (un tick de física + un pase de proceso por paso).
+## One fixed step: physics (Player before its child Arsenal, tree order)
+## and process, with constant delta PASO_FIJO. Equivalent to one frame of the
+## real game at 60 Hz (one physics tick + one process pass per step).
 func _sim_paso() -> void:
 	for n in _sim_cand_fisica:
 		if n.is_physics_processing():
@@ -901,25 +901,25 @@ func _sim_paso() -> void:
 		if n.is_processing():
 			n.call("_process", PASO_FIJO)
 
-# --- Fase 1, T2: simulación acelerada de una run --------------------------
+# --- Phase 1, T2: accelerated simulation of a run -----------------------------
 
-## Simulación determinista de paso fijo (T12/S2-S3): el motor va congelado y
-## el arnés conduce cada sistema a mano con PASO_FIJO (orden de árbol). El
-## desarrollo de la run (level, arsenal, kills) ya no depende del pacing
-## real (FPS headless) y es reproducible con SEMILLA_FIJA. Las aserciones son
-## las mismas que antes; sólo se retira la medición de FPS (dependía del
-## pacing real y no es una aserción).
+## Deterministic fixed-step simulation (T12/S2-S3): the engine runs frozen and
+## the harness drives each system by hand with PASO_FIJO (tree order). The
+## run development (level, arsenal, kills) no longer depends on the real
+## pacing (headless FPS) and is reproducible with SEMILLA_FIJA. The assertions
+## are the same as before; only the FPS measurement is removed (it depended
+## on real pacing and is not an assertion).
 func _simular_run() -> void:
 	print("-- Simulación de run (paso fijo determinista %.0f Hz, seed %d) --" % [1.0 / PASO_FIJO, SEMILLA_FIJA])
 	var main = load("res://scenes/main.tscn").instantiate()
-	# Partida determinista: seed fija (el world se siembra desde ella) y
-	# arranque directo (skip_menu: el flujo de menús se comprueba aparte).
+	# Deterministic match: fixed seed (the world is seeded from it) and
+	# direct start (skip_menu: the menu flow is checked separately).
 	main.set("run_seed", SEMILLA_FIJA)
 	main.set("skip_menu", true)
-	# El motor se congela INMEDIATAMENTE (choose_stage reanuda el árbol en
-	# set_state, por eso se vuelve a congelar tras el add_child): cualquier
-	# frame del motor antes del paso fijo movería a los enemies y avanzaría
-	# el time con el delta real (pacing) y rompería la reproducibilidad.
+	# The engine freezes IMMEDIATELY (choose_stage resumes the tree in
+	# set_state, that is why it is frozen again after add_child): any
+	# engine frame before the fixed step would move the enemies and advance
+	# time with the real delta (pacing) and break reproducibility.
 	root.add_child(main)
 	_sim_congelar()
 	await process_frame
@@ -934,7 +934,7 @@ func _simular_run() -> void:
 		_gs.call("set_state", 0)
 		await process_frame
 		return
-	# Gancho de prueba: el player sobrevive para poder medir scan y kills.
+	# Test hook: the player survives so scan and kills can be measured.
 	player.set("invulnerable", true)
 	var panel = main.get_node_or_null("PanelNivel")
 	var proj_pool: Node = main.get_node_or_null("Proyectiles")
@@ -943,14 +943,14 @@ func _simular_run() -> void:
 	if proj_pool != null:
 		total_proy = int(proj_pool.get("total"))
 	var aceptadas := 0
-	# El primer frame del motor tras congelar entrega a los nodes ALWAYS
-	# (GameState) un delta residual del pacing real (el frame pesado del
-	# add_child): time/infección quedan contaminados con un valor no
-	# determinista. new_run los dejó a 0 y sólo ese frame los tocó:
-	# se re-zero para que el paso fijo arranque desde un estado reproducible.
+	# The first engine frame after freezing gives ALWAYS nodes
+	# (GameState) a residual delta of real pacing (the heavy add_child
+	# frame): time/infection get contaminated with a non-deterministic
+	# value. new_run left them at 0 and only that frame touched them:
+	# they are re-zeroed so the fixed step starts from a reproducible state.
 	_gs.set("time", 0.0)
 	_gs.set("infection", 0.0)
-	# Paso fijo manual (el motor ya va congelado desde el add_child).
+	# Manual fixed step (the engine already runs frozen since add_child).
 	_sim_recompute_nodes()
 	var t0 := Time.get_ticks_msec()
 	var max_active := 0
@@ -962,7 +962,7 @@ func _simular_run() -> void:
 			desbordo = true
 			break
 		if panel != null and bool(panel.call("is_open")):
-			# Prueba: aceptar siempre la primera opción de mejora.
+			# Test: always accept the first upgrade option.
 			panel.call("aceptar_primera_para_prueba")
 			aceptadas += 1
 			paused = true # close_panel_level reanuda el árbol; se vuelve a congelar
@@ -973,7 +973,7 @@ func _simular_run() -> void:
 			pasos += 1
 			if pasos >= limite_pasos or not bool(_gs.call("jugando")):
 				break
-		# El pool está pre-instanciado: nunca debe crecer más allá de su máximo.
+		# The pool is pre-instanced: it must never grow beyond its maximum.
 		max_active = maxi(max_active, int(pool.get("active")))
 		if max_active > int(pool.get("total")):
 			fallos.append("el pool de enemies superó su máximo (%d > %d)" % [max_active, int(pool.get("total"))])
@@ -995,7 +995,7 @@ func _simular_run() -> void:
 	_exige(int(_gs.get("kills")) > 0, "el contador de kills no subió durante la run")
 	_exige(max_active <= total_pool, "hubo más enemies active (%d) que el pool (%d)" % [max_active, total_pool])
 	_exige(bool(_gs.call("ha_terminado")), "la run no terminó en FIN al llegar el scan a 100 %")
-	# Fase 2: la subida de level automática debe dejar weapons y passives equipados.
+	# Phase 2: automatic level-up must leave weapons and passives equipped.
 	_exige(aceptadas >= 3, "el panel de level no ofreció/mejoras aceptadas (aceptadas: %d, level: %d)" % [aceptadas, int(_gs.get("level"))])
 	_exige(int(_gs.get("level")) >= 5, "la run no subió de level 5 (level final: %d)" % int(_gs.get("level")))
 	var arsenal: Node = player.get_node_or_null("Arsenal")
@@ -1017,13 +1017,13 @@ func _simular_run() -> void:
 const ENEMIGOS_FASE3: Array[String] = ["trojan", "popup", "spam", "bug", "ransomware"]
 const TODOS_ENEMIGOS_FASE3: Array[String] = ["worm", "trojan", "popup", "spam", "bug", "ransomware"]
 
-## El Gusano es anterior a T6: su escena sigue en scenes/ (la usa main.tscn).
+## The Worm predates T6: its scene stays in scenes/ (main.tscn uses it).
 func _path_escena_enemy(type: String) -> String:
 	if type == "worm":
 		return "res://scenes/worm.tscn"
 	return "res://scenes/enemies/%s.tscn" % type
 
-## Estáticos: scripts, escenas, sprites, sfx y texts de T6.
+## Statics: scripts, scenes, sprites, sfx and texts of T6.
 func _check_fase3_archivos() -> void:
 	for e in TODOS_ENEMIGOS_FASE3:
 		_exige(FileAccess.file_exists("res://scripts/enemies/%s.gd" % e), "falta scripts/enemies/%s.gd" % e)
@@ -1034,10 +1034,10 @@ func _check_fase3_archivos() -> void:
 	_exige(FileAccess.file_exists("res://scripts/enemies/enemy_base.gd"), "falta scripts/enemies/enemy_base.gd")
 	_exige(FileAccess.file_exists("res://scripts/enemies/test_arena.gd"), "falta scripts/enemies/test_arena.gd")
 	_exige(ResourceLoader.exists("res://scenes/enemies/test_arena.tscn"), "falta scenes/enemies/test_arena.tscn")
-	# La arena de pruebas es sólo de desarrollo: main.tscn no debe referenciarla.
+	# The test arena is development-only: main.tscn must not reference it.
 	var main_txt := FileAccess.get_file_as_string("res://scenes/main.tscn")
 	_exige(not main_txt.contains("test_arena"), "main.tscn referencia test_arena (sólo desarrollo)")
-	# Sprites: walk y death con >= 4 frames por enemy, y frames propios del boss (S9).
+	# Sprites: walk and death with >= 4 frames per enemy, and own boss frames (S9).
 	for e in TODOS_ENEMIGOS_FASE3 + ["kernel_corrupt"]:
 		for anim in ["walk", "death"]:
 			for i in 4:
@@ -1047,7 +1047,7 @@ func _check_fase3_archivos() -> void:
 	# Sfx placeholder nuevos (S9).
 	for n in ["aparicion_popup", "explota_popup", "explosion_trojan", "roar_boss", "boss_shot", "crypto_bonus"]:
 		_exige(_hay_audio("sfx", n + "_1"), "falta sfx " + n + "_1")
-	# Nombres con clave tr() es/en (S9).
+# Names with es/en tr() key (S9).
 	var claves := ["ENEMY_WORM", "ENEMY_TROJAN", "ENEMY_POPUP", "ENEMY_SPAM", \
 			"ENEMY_BUG", "ENEMY_RANSOMWARE", "BOSS_KERNEL_CORRUPT"]
 	TranslationServer.set_locale("es")
@@ -1057,7 +1057,7 @@ func _check_fase3_archivos() -> void:
 	for c in claves:
 		_exige(tr(c) != c and tr(c) != "", "falta traducción en de " + c)
 	TranslationServer.set_locale("es")
-	# Estadísticas base por enemy (constante ESTADISTICAS): perfiles distintos.
+	# Base stats per enemy (ESTADISTICAS constant): distinct profiles.
 	var est := {}
 	for e in ENEMIGOS_FASE3:
 		var s = null
@@ -1088,7 +1088,7 @@ func _check_fase3_archivos() -> void:
 		_exige(float(est["trojan"]["speed"]) < float(est["popup"]["speed"]), \
 				"trojan no es más lento que popup")
 
-## API común de EnemyBase y comportamiento de los 6 enemies (worm incluido).
+## Common API of EnemyBase and behavior of the 6 enemies (worm included).
 func _check_fase3_api() -> void:
 	var base = null
 	if FileAccess.file_exists("res://scripts/enemies/enemy_base.gd"):
@@ -1097,14 +1097,14 @@ func _check_fase3_api() -> void:
 	var mult_elite := 8.0
 	if base != null:
 		mult_elite = float(base.get_script_constant_map().get("ELITE_HEALTH_MULT", 8.0))
-	# Todos los enemies heredan directamente de EnemyBase.
+	# All enemies inherit directly from EnemyBase.
 	for e in TODOS_ENEMIGOS_FASE3:
 		var s = null
 		if FileAccess.file_exists("res://scripts/enemies/%s.gd" % e):
 			s = load("res://scripts/enemies/%s.gd" % e)
 		_exige(s != null and s.get_base_script() == base, "%s.gd no hereda directamente de EnemyBase" % e)
-	# La API común se comprueba sobre una instancia (has_method/has_signal no
-	# resuelven los métodos del script desde el recurso Script).
+	# The common API is checked on an instance (has_method/has_signal do not
+	# resolve script methods from the Script resource).
 	var muestra: Node2D = null
 	if ResourceLoader.exists(_path_escena_enemy("worm")):
 		muestra = load(_path_escena_enemy("worm")).instantiate()
@@ -1116,14 +1116,14 @@ func _check_fase3_api() -> void:
 		_exige(muestra.has_signal("death"), "EnemyBase sin señal death(type, posicion, es_elite)")
 		muestra.queue_free()
 		await process_frame
-	# La run debe estar en curso para que los enemies se procesen.
+	# The run must be in course for the enemies to be processed.
 	_gs.call("new_run", -1)
 	var grid = load("res://scripts/systems/spatial_grid.gd").new()
 	root.add_child(grid)
 	var objetivo := Node2D.new()
 	objetivo.global_position = Vector2(90.0, 160.0)
 	root.add_child(objetivo)
-	# Stub de player (grupo "player") para la explosión del Popup.
+	# Player stub (group "player") for the Popup explosion.
 	var stub_script := GDScript.new()
 	stub_script.source_code = "extends Node2D\nvar dano_recibido := 0.0\nfunc receive_dano(cantidad: float) -> void:\n\tdano_recibido += cantidad\n"
 	stub_script.reload()
@@ -1134,7 +1134,7 @@ func _check_fase3_api() -> void:
 	root.add_child(stub)
 	for e in TODOS_ENEMIGOS_FASE3:
 		await _check_enemy(e, base, mult_elite, grid, objetivo, stub)
-	# Limfooterza: ningún node de prueba sobrevive a la comprobación.
+	# Cleanup: no test node survives the check.
 	grid.queue_free()
 	objetivo.queue_free()
 	stub.queue_free()
@@ -1155,13 +1155,13 @@ func _check_enemy(type: String, base, mult_elite: float, grid: Node, objetivo: N
 		pool.queue_free()
 		await process_frame
 		return
-	# Animaciones con >= 4 frames (walk y death).
+	# Animations with >= 4 frames (walk and death).
 	var sprite: AnimatedSprite2D = n.get("_sprite")
 	_exige(sprite != null and sprite.sprite_frames != null, "%s sin Sprite/SpriteFrames" % type)
 	if sprite != null and sprite.sprite_frames != null:
 		_exige(sprite.sprite_frames.get_frame_count("walk") >= 4, "%s: walk con < 4 frames" % type)
 		_exige(sprite.sprite_frames.get_frame_count("death") >= 4, "%s: death con < 4 frames" % type)
-	# Reset (API común de pool) y register en la rejilla espacial.
+	# Reset (common pool API) and register in the spatial grid.
 	var stats := {
 		"health": 100.0, "speed": 40.0, "dano_contacto": 10.0,
 		"grid": grid, "player": objetivo, "pool": pool,
@@ -1171,7 +1171,7 @@ func _check_enemy(type: String, base, mult_elite: float, grid: Node, objetivo: N
 	_exige(float(n.get("health")) > 0.0, "%s: health <= 0 tras reset" % type)
 	var cerca: Array = grid.consultar_circulo(n.global_position, 6.0)
 	_exige(cerca.has(n), "%s: no registrado en la rejilla tras reset" % type)
-	# Comportamientos específicos (con el node aún vivo).
+	# Specific behaviors (with the node still alive).
 	if type == "popup":
 		await _check_cycle_popup(n)
 	if type == "bug":
@@ -1183,7 +1183,7 @@ func _check_enemy(type: String, base, mult_elite: float, grid: Node, objetivo: N
 	var antes_dano := float(stub.get("dano_recibido"))
 	if type == "popup":
 		n.global_position = stub.global_position + Vector2(10.0, 0.0)
-	# Daño letal generoso: el ransomware de élite parte con health x8.
+	# Generous lethal damage: the elite ransomware starts with health x8.
 	var dano_letal := float(n.get("health")) * 10.0 + 100.0
 	var murio := bool(n.call("receive_dano", dano_letal))
 	_exige(murio, "%s: receive_dano(%d) no devolvió true al matar" % [type, int(dano_letal)])
@@ -1194,18 +1194,18 @@ func _check_enemy(type: String, base, mult_elite: float, grid: Node, objetivo: N
 		_exige((senal[0][1] as Vector2).distance_to(n.global_position) < 1.0,
 				"%s: death no emitió la posición" % type)
 		_exige(bool(senal[0][2]) == bool(n.get("es_elite")), "%s: death emitió es_elite incoherente" % type)
-	# Popup: al morir explota en daño pequeño en área (player cercano).
+	# Popup: on death it explodes in small area damage (nearby player).
 	if type == "popup":
 		_exige(float(stub.get("dano_recibido")) - antes_dano >= 8.0, \
 				"popup: la explosión no dañó al player cercano (daño %.1f)" % (float(stub.get("dano_recibido")) - antes_dano))
-	# Flags de élite (minibosses de T7): health x8, escala 1.5, restaurables.
-	# Ransomware es élite por defecto: en él, apply_elite es idempotente.
+	# Elite flags (T7 minibosses): health x8, scale 1.5, restorable.
+	# Ransomware is elite by default: for it, apply_elite is idempotent.
 	var n2: Node2D = pool.request()
 	if n2 != null:
 		n2.call("reset", Vector2(60.0, 40.0), stats.duplicate())
 		var health_before := float(n2.get("health"))
 		if type == "ransomware":
-			# Élite por defecto: health x8 ya en el reset; apply_elite es idempotente.
+			# Elite by default: health x8 already at reset; apply_elite is idempotent.
 			_exige(bool(n2.get("es_elite")), "ransomware: no es élite por defecto")
 			_exige(is_equal_approx(health_before, 100.0 * mult_elite), \
 				"ransomware: la health de élite no es x%.0f (%.1f)" % [mult_elite, health_before])
@@ -1222,13 +1222,13 @@ func _check_enemy(type: String, base, mult_elite: float, grid: Node, objetivo: N
 				% [type, health_before, float(n2.get("health")), mult_elite])
 		_exige(n2.scale == Vector2(1.5, 1.5), "%s: élite sin escala 1.5 (%s)" % [type, n2.scale])
 		if type != "ransomware":
-			# Reset sin élite restaura el estado normal (flags y escala).
+			# Reset without elite restores the normal state (flags and scale).
 			n2.call("reset", Vector2(60.0, 40.0), stats.duplicate())
 			_exige(not bool(n2.get("es_elite")) and n2.scale == Vector2.ONE \
 					and is_equal_approx(float(n2.get("health")), 100.0), \
 					"%s: reset no restauró el estado no élite" % type)
 		grid.call("remove", n2) # sin referencias colgantes en la rejilla
-	# Ransomware: señal de bonus (crypto-bits/cofre para T7) al morir.
+	# Ransomware: bonus signal (crypto-bits/chest for T7) on death.
 	if type == "ransomware":
 		var n3: Node2D = pool.request()
 		if n3 != null:
@@ -1245,8 +1245,8 @@ func _check_enemy(type: String, base, mult_elite: float, grid: Node, objetivo: N
 	pool.queue_free()
 	await process_frame
 
-## Popup: aparece/desaparece cíclicamente (visible + en rejilla / fantasma +
-## fuera de rejilla). Legibilidad (bugfix playtest2 S2): la fase oculta nunca
+## Popup: appears/disappears cyclically (visible + in grid / ghost +
+## out of grid). Legibility (bugfix playtest2 S2): the hidden phase never
 ## es invisible — es un fantasma semitransparente (alfa <= 0.5).
 func _check_cycle_popup(n: Node2D) -> void:
 	var sprite: AnimatedSprite2D = n.get("_sprite")
