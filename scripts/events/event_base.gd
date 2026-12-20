@@ -1,7 +1,7 @@
-class_name EventoBase
+class_name EventBase
 extends Node
 ## API común de los events guionizados (T8, S3). Cada event de la campaña
-## es un script propio (Pantallazo azul, Lluvia de popups, Sobrecarga) que
+## es un script propio (Pantallazo azul, Lluvia de popups, Overload) que
 ## hereda de esta clase y expone el mismo contrato:
 ##   iniciar(duracion)   -> activa el event durante `duracion` segundos
 ##   active (getter)     -> true mientras el event está en curso

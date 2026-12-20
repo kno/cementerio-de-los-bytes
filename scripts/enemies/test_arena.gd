@@ -13,7 +13,7 @@ const INICIALES_POR_TIPO := 6
 
 var _grid: SpatialGrid
 var _player: CharacterBody2D
-var _pools := {} # type -> PoolNodos
+var _pools := {} # type -> NodePool
 var _boss: Node2D
 var _temporizador := 0.0
 var _lote := 0
@@ -30,7 +30,7 @@ func _ready() -> void:
 	add_child(_player)
 	_player.set("invulnerable", true) # gancho de prueba: solo observación
 	for type in ["worm", "trojan", "popup", "spam", "bug", "ransomware"]:
-		var pool := PoolNodos.new()
+		var pool := NodePool.new()
 		pool.name = "Pool_" + type
 		# El Gusano es anterior a T6: su escena sigue en scenes/ (la usa main.tscn).
 		var path := "res://scenes/worm.tscn" if type == "worm" else "res://scenes/enemies/%s.tscn" % type
@@ -62,7 +62,7 @@ func _process(delta: float) -> void:
 
 ## Saca un node del pool y lo configura con las ESTADISTICAS del type.
 func _spaunear(type: String, elite := false) -> void:
-	var pool: PoolNodos = _pools.get(type)
+	var pool: NodePool = _pools.get(type)
 	if pool == null or pool.active >= pool.total:
 		return
 	var e: Node2D = pool.request()

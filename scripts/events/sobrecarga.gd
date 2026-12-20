@@ -1,6 +1,6 @@
-class_name Sobrecarga
-extends EventoBase
-## Sobrecarga (T8, S3): oleada rápida de Bug/Spam con notice. Dos tandas
+class_name Overload
+extends EventBase
+## Overload (T8, S3): oleada rápida de Bug/Spam con notice. Dos tandas
 ## caen en poco time alrededor del player (las spawnea el spawner en el
 ## ring normal de cámara). El notice (banner + sfx) lo gestiona main.gd/HUD.
 

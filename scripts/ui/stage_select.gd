@@ -30,8 +30,8 @@ func refrescar() -> void:
 	for h in _cards.get_children():
 		_cards.remove_child(h)
 		h.queue_free()
-	for i in Etapas.cantidad():
-		var stage := Etapas.fetch(i)
+	for i in Stages.cantidad():
+		var stage := Stages.fetch(i)
 		var button := Button.new()
 		button.custom_minimum_size = Vector2(0, 40)
 		button.text = _text_card(i, stage)

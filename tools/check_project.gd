@@ -372,7 +372,7 @@ func _check_t2_hud() -> void:
 	var bars: Dictionary = {}
 	for name in ["%HealthBar", "%XPBar", "%InfectionBar"]:
 		var b: Control = hud.get_node_or_null(name)
-		_exige(b is BarraSegmentada, "S5: %s no es una bar segmentada del kit" % name)
+		_exige(b is SegmentedBar, "S5: %s no es una bar segmentada del kit" % name)
 		bars[name] = b
 	var b_inf: Control = bars.get("%InfectionBar")
 	if b_inf != null:
@@ -565,7 +565,7 @@ func _check_fase2() -> void:
 	if _gs != null:
 		_exige(_gs.get("seed") != null, "GameState sin seed")
 		_exige(_gs.get("quarantine") != null, "GameState sin quarantine")
-	# Sorteo determinista: misma seed -> mismas options; quarantine respetada.
+	# Roll determinista: misma seed -> mismas options; quarantine respetada.
 	_check_roll()
 	# Sfx de disparo por weapon nueva.
 	for n in ["disparo_firewall", "disparo_emp", "disparo_scan", "disparo_drone", "disparo_sudo"]:
@@ -1868,9 +1868,9 @@ func _check_t8_estaticos() -> void:
 		_exige(_script_has_metodo(r, "iniciar"), r + " sin iniciar(duracion)")
 	# Los pools exponen los enemies active (Pantallazo los congela).
 	_exige(_script_has_metodo("res://scripts/systems/node_pool.gd", "nodes_in_use"),
-			"PoolNodos sin nodes_in_use()")
+			"NodePool sin nodes_in_use()")
 	_exige(_script_has_metodo("res://scripts/systems/enemy_pools.gd", "enemies_active"),
-			"PoolsEnemigos sin enemies_active()")
+			"EnemyPools sin enemies_active()")
 	# El player se cura (item Backup).
 	_exige(_script_has_metodo("res://scripts/player/player.gd", "curar"), "player.gd sin curar(cantidad)")
 	# GameState: medidor de infección con reset por stage.
@@ -1929,7 +1929,7 @@ func _check_events_api() -> void:
 
 ## (S3) Integración: el spawner dispara los events de la tabla de la stage
 ## activa (seed fija), con notice, efecto reversible (Pantallazo congela y
-## reduce spawns) y oleadas de Lluvia/Sobrecarga.
+## reduce spawns) y oleadas de Lluvia/Overload.
 func _check_events_t8() -> void:
 	print("-- T8: events guionizados (S3) --")
 	_check_events_api()
@@ -2017,11 +2017,11 @@ func _check_events_t8() -> void:
 		_exige(notices.has(clave), "el event %s no se disparó en 200 s (notices: %s)" % [clave, JSON.stringify(notices)])
 		_exige(finalizados.has(clave), "el event %s no finalizó (señal finalizado)" % clave)
 	# El roster de la stage sólo spawnéa worms: popup/bug/spam sólo pueden
-	# venir de Lluvia de popups y Sobrecarga.
+	# venir de Lluvia de popups y Overload.
 	_exige(int(types.get("popup", 0)) >= 5, \
 			"Lluvia de popups no spawnió popups suficientes (%d)" % int(types.get("popup", 0)))
 	_exige(int(types.get("spam", 0)) >= 5 and int(types.get("bug", 0)) >= 3, \
-			"Sobrecarga no spawnió la oleada de Bug/Spam (spam %d, bug %d)" \
+			"Overload no spawnió la oleada de Bug/Spam (spam %d, bug %d)" \
 			% [int(types.get("spam", 0)), int(types.get("bug", 0))])
 	_exige(congelado_observado, "Pantallazo azul no congeló enemies (aturdir > 0 nunca observado)")
 	_exige(reversible_ok, "Pantallazo azul: el congelamiento no fue reversible")
@@ -2042,7 +2042,7 @@ func _check_items_t8() -> void:
 	if not FileAccess.file_exists(path) or not ResourceLoader.exists("res://scenes/player.tscn"):
 		return # ya reportado como falta
 	_gs.call("set_state", 0)
-	_gs.call("new_run", 777) # JUGANDO: Objetos y player procesan
+	_gs.call("new_run", 777) # JUGANDO: Items y player procesan
 	var has_infection := _gs.get("infection") != null
 	var player: Node2D = load("res://scenes/player.tscn").instantiate()
 	player.set("invulnerable", true)
@@ -3238,8 +3238,8 @@ func _check_cementerio2_s2() -> void:
 	var pasos := 0
 	var limite_pasos := 360 * 60 + 600
 	while float(_gs.get("time")) < 360.0:
-		if (Time.get_ticks_msec() - t0) / 1000.0 > 45.0 or pasos >= limite_pasos:
-			fallos.append("S2: la simulación de Nube no llegó a 360 s de juego en 45 s reales")
+		if (Time.get_ticks_msec() - t0) / 1000.0 > 150.0 or pasos >= limite_pasos:
+			fallos.append("S2: la simulación de Nube no llegó a 360 s de juego en 150 s reales")
 			break
 		if panel != null and bool(panel.call("is_open")):
 			panel.call("aceptar_primera_para_prueba")

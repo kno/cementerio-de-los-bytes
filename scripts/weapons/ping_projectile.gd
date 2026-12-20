@@ -2,7 +2,7 @@ extends Node2D
 ## Proyectil de las weapons modo PROYECTIL (Ping.exe, Sudo_Strike y disparos del
 ## Antivirus_Drone): vuelo recto con subpasos (sin tunneling a delta alto),
 ## estela y brillo del color del weapon. Impacta vía rejilla espacial y aplica
-## daño con crítico. Lo gestiona un PoolNodos.
+## daño con crítico. Lo gestiona un NodePool.
 ## Fase 2: recibe WeaponStats del level del weapon más los multiplicadores
 ## agregados de los passives (daño, speed, penetración).
 
@@ -17,7 +17,7 @@ var _vel_mult := 1.0
 var _pen_bonus := 0
 var _dir := Vector2.RIGHT
 var _grid: SpatialGrid
-var _pool: PoolNodos
+var _pool: NodePool
 var _recorrido := 0.0
 var _penetraciones := 0
 var _acertados: Array[Node2D] = []
@@ -45,7 +45,7 @@ func reseed(seed: int) -> void:
 ## Lo llama el Arsenal al disparar. `texture` optional: la del weapon
 ## (texture_projectile); null conserva la de Ping.exe.
 func iniciar(pos: Vector2, dir: Vector2, stats: WeaponStats, dano_mult: float, \
-		vel_mult: float, pen_bonus: int, grid: SpatialGrid, pool: PoolNodos, \
+		vel_mult: float, pen_bonus: int, grid: SpatialGrid, pool: NodePool, \
 		texture: Texture2D = null) -> void:
 	global_position = pos
 	_dir = dir.normalized() if dir.length_squared() > 0.0 else Vector2.RIGHT

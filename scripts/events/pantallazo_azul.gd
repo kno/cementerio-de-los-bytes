@@ -1,5 +1,5 @@
-class_name PantallazoAzul
-extends EventoBase
+class_name BlueScreen
+extends EventBase
 ## Pantallazo azul (T8, S3): pantalla azul breve con glitch y efecto
 ## mecánico — all los enemies active se congelan 2 s y el spawn se
 ## reduce a la mitad mientras el event está active. Ambos efectos son
@@ -12,7 +12,7 @@ const DURACION_GLITCH := 0.6 # parpadeo/jitter de la pantalla azul
 const MULT_SPAWN := 2.0 # intervalo de spawn x2 mientras esté active
 const ALFA_AZUL := 0.55
 
-var _pool: PoolsEnemigos
+var _pool: EnemyPools
 var _overlay: CanvasLayer
 var _rect: ColorRect
 var _glitch_t := 0.0
@@ -24,7 +24,7 @@ func _init() -> void:
 
 ## Recibe el pool de enemies (para congelarlos); null tolerado (el API
 ## check lo instancia sin dependencias).
-func configurar(pool: PoolsEnemigos) -> void:
+func configurar(pool: EnemyPools) -> void:
 	_pool = pool
 
 func _al_iniciar() -> void:

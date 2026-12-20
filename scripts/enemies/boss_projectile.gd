@@ -2,7 +2,7 @@ extends Node2D
 ## Proyectil del boss Kernel Corrupto (T6, S2): vuelo teledirigido (giro
 ## limitado to el objetivo) u oleada radial (giro_max = 0). Impacta al
 ## player con daño directo (el player no está en la rejilla espacial).
-## Lo gestiona el pool interno del boss (PoolNodos): sin instantiate en
+## Lo gestiona el pool interno del boss (NodePool): sin instantiate en
 ## caliente.
 
 const RADIO_IMPACTO := 8.0
@@ -13,7 +13,7 @@ var _objetivo: Node2D
 var _dano := 10.0
 var _speed := 80.0
 var _giro_max := 0.0 # rad/s; 0 = vuelo recto (oleada)
-var _pool: PoolNodos
+var _pool: NodePool
 var _health_restante := 0.0
 var _sprite: Sprite2D
 
@@ -24,7 +24,7 @@ func _ready() -> void:
 
 ## Lo llama el boss al disparar.
 func iniciar(pos: Vector2, dir: Vector2, objetivo: Node2D, dano: float,
-		speed: float, giro_max: float, pool: PoolNodos) -> void:
+		speed: float, giro_max: float, pool: NodePool) -> void:
 	global_position = pos
 	_dir = dir.normalized() if dir.length_squared() > 0.0 else Vector2.RIGHT
 	_objetivo = objetivo

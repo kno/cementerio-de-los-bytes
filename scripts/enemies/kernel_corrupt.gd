@@ -40,7 +40,7 @@ const INTERVALO_EXPLOSION := 0.35
 
 var fase := 1
 ## Pool interno de projectiles ( node PoolProyectiles de la escena).
-var _pool_projectiles: PoolNodos
+var _pool_projectiles: NodePool
 var _temporizador_rafaga := 0.0
 var _temporizador_oleada := 0.0
 var _temporizador_embestida := 0.0

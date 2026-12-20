@@ -1,6 +1,6 @@
-class_name Sorteo
+class_name Roll
 extends RefCounted
-## Sorteo determinista de las options del panel de subida de level (Fase 2,
+## Roll determinista de las options del panel de subida de level (Fase 2,
 ## S7): la misma seed + los mismos equipos + la misma quarantine producen
 ## exactamente las mismas 3 options (Reintentar y pruebas lo apoyan).
 ##

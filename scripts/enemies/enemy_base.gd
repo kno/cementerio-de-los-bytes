@@ -5,7 +5,7 @@ extends Node2D
 ## death con desintegración, register en el grupo "world" y soporte de flags
 ## de élite (minibosses de T7).
 ##
-## Lo gestiona un pool (PoolNodos): nunca se instancia ni libera en caliente.
+## Lo gestiona un pool (NodePool): nunca se instancia ni libera en caliente.
 ## Interfaz de pool / API común para el spawner (T7):
 ##   reset(pos, stats)  -> configura la instancia y la activa (ACTIVO)
 ##   morir()            -> fuerza la death (secuencia de desintegración)
@@ -17,7 +17,7 @@ extends Node2D
 ##
 ## Claves de `stats` (Dictionary de reset):
 ##   "health" (float), "speed" (float), "dano_contacto" (float),
-##   "grid" (SpatialGrid), "player" (Node2D), "pool" (PoolNodos, optional),
+##   "grid" (SpatialGrid), "player" (Node2D), "pool" (NodePool, optional),
 ##   "elite" (bool, optional: health xELITE_HEALTH_MULT, daño xELITE_DANO_MULT,
 ##            escala ELITE_ESCALA y brillo).
 ##
@@ -62,7 +62,7 @@ var _sprite: AnimatedSprite2D
 var _particulas: CPUParticles2D
 var _grid: SpatialGrid
 var _player: Node2D
-var _pool: PoolNodos
+var _pool: NodePool
 var _temporizador_death := 0.0
 var _aturdir := 0.0 # segundos restantes de aturdimiento (Pulso EMP)
 var _rng := RandomNumberGenerator.new()
@@ -142,7 +142,7 @@ func reset(pos: Vector2, stats: Dictionary) -> void:
 
 ## Forma legacy de reset (la llama el spawner de la Fase 1/2 con positional).
 func iniciar(pos: Vector2, health_inicial: float, speed_inicial: float, dano: float,
-		grid: SpatialGrid, player: Node2D, pool: PoolNodos) -> void:
+		grid: SpatialGrid, player: Node2D, pool: NodePool) -> void:
 	reset(pos, {
 		"health": health_inicial, "speed": speed_inicial, "dano_contacto": dano,
 		"grid": grid, "player": player, "pool": pool,

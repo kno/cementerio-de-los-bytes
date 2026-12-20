@@ -47,7 +47,7 @@ func _ready() -> void:
 	health_changed.emit(health, max_health)
 
 ## Lo llama main.gd al configurar la run.
-func configurar(grid: SpatialGrid, projectiles: PoolNodos, waves: PoolNodos, sparks: PoolNodos) -> void:
+func configurar(grid: SpatialGrid, projectiles: NodePool, waves: NodePool, sparks: NodePool) -> void:
 	_grid = grid
 	_arsenal.configurar(grid, projectiles, waves, sparks)
 

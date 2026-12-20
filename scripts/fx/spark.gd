@@ -1,6 +1,6 @@
 extends Node2D
 ## Chispa de impacto: ráfaga puntual de CPUParticles2D (one_shot). La gestiona
-## un PoolNodos: se reutiliza con restart() en cada impacto, sin instantiate en
+## un NodePool: se reutiliza con restart() en cada impacto, sin instantiate en
 ## caliente. El color lo fija el weapon que impactó.
 
 var _particulas: CPUParticles2D

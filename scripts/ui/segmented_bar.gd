@@ -1,4 +1,4 @@
-class_name BarraSegmentada
+class_name SegmentedBar
 extends Control
 ## Barra segmentada reutilizable (UI Kit v2 "SENTINEL.EXE", S3): segmento
 ## de 12 px y hueco de 3 px, bordes duros de píxel sin antialiasing.

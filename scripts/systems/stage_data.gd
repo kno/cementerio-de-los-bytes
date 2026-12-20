@@ -24,7 +24,7 @@ extends Resource
 ## Los .tres se generan/actualizan con `godot --headless --path . -s tools/gen_stages.gd`.
 
 ## Claves de event válidas (T8, S3): el spawner sólo programa estas; cada
-## una es un script en scripts/events/ con la API común de EventoBase.
+## una es un script en scripts/events/ con la API común de EventBase.
 const EVENTOS_VALIDOS: Array[String] = ["pantallazo_azul", "lluvia_popups", "sobrecarga"]
 
 ## Clave tr() del name de la stage (es/en).

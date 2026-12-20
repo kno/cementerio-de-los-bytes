@@ -2,10 +2,10 @@ extends Node2D
 ## Onda expansiva (Pulso EMP y su evolución Blackout; también el ring visual
 ## de Firewall.dll con daño 0). Crece de radius y va dañando/aturdiendo a cada
 ## enemy una sola vez a medida que la alcanza, usando la rejilla espacial.
-## La gestiona un PoolNodos: nada de instantiate/free en caliente.
+## La gestiona un NodePool: nada de instantiate/free en caliente.
 
 var _grid: SpatialGrid
-var _pool: PoolNodos
+var _pool: NodePool
 var _radius := 0.0
 var _radius_max := 40.0
 var _vel := 140.0
@@ -31,7 +31,7 @@ func reseed(seed: int) -> void:
 	_rng.seed = seed + 606
 
 ## Lo llama el Arsenal al disparar la wave.
-func iniciar(pos: Vector2, grid: SpatialGrid, pool: PoolNodos, radius_max: float, \
+func iniciar(pos: Vector2, grid: SpatialGrid, pool: NodePool, radius_max: float, \
 		vel: float, dano: float, aturdir: float, color: Color, \
 		prob_crit: float, mult_crit: float) -> void:
 	global_position = pos

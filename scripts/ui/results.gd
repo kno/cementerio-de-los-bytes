@@ -48,7 +48,7 @@ func configurar(data: Dictionary) -> void:
 	var palette: Palette = GameState.PALETTE
 	_titulo.text = tr("RESULT_WIN") if gano else tr("GAME_OVER")
 	_titulo.add_theme_color_override("font_color", palette.verde if gano else palette.rojo)
-	var stage := Etapas.fetch(int(data.get("stage", 0)))
+	var stage := Stages.fetch(int(data.get("stage", 0)))
 	_label_stage.text = "%s: %s" % [tr("RESULT_ETAPA"), tr(str(stage.name_clave)) if stage != null else "-"]
 	var segundos := int(float(data.get("time", 0.0)))
 	_label_time.text = "%s: %d:%02d" % [tr("RESULT_TIME"), int(segundos / 60.0), segundos % 60]

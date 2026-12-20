@@ -1,7 +1,7 @@
 extends CanvasLayer
 ## Panel "Actualización disponible" (Fase 2, S1): estética de ventana de
 ## sistema retro. Ofrece exactamente 3 options de mejora sorteadas de forma
-## determinista (Sorteo), con cards que entran escalonadas (Tween).
+## determinista (Roll), con cards que entran escalonadas (Tween).
 ## Botones: Reintentar (nuevas 3 options), Poner en quarantine (excluye esa
 ## opción de los rolls futuros de ESTA run) y Omitir (sube level sin
 ## mejora). El juego está pausado mientras el panel está abierto.
@@ -231,7 +231,7 @@ func _generate_options() -> void:
 	var all_passives: Array = []
 	for path in ArsenalRutas.TODOS:
 		all_passives.append(path)
-	_options = Sorteo.generate({
+	_options = Roll.generate({
 		"seed": GameState.seed,
 		"reintentos": GameState.reintentos,
 		"weapons": arsenal.weapons_resumen(),

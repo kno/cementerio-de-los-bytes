@@ -1,5 +1,5 @@
-class_name LluviaPopups
-extends EventoBase
+class_name PopupRain
+extends EventBase
 ## Lluvia de popups (T8, S3): durante X segundos caen Popups desde arriba de
 ## la cámara (el spawner los aparece sobre la cabeza del player, con
 ## dispersión horizontal; después persiguen como cualquier enemy). El notice

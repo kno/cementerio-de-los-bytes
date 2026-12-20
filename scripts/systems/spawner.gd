@@ -6,7 +6,7 @@ extends Node
 ## director adaptativo); la dificultad entre stages viene del multiplicador de
 ## stats de la StageData + el roster de cada tramo.
 ##
-## Usa los pools por type (PoolsEnemigos): sin instantiate en caliente para
+## Usa los pools por type (EnemyPools): sin instantiate en caliente para
 ## enemies; cuando un sub-pool se agota, ese type no aparece hasta que alguno
 ## sea devuelto. El boss (una sola instancia por run) se instancia en su
 ## minuto programado.
@@ -47,7 +47,7 @@ var stage: StageData = null
 ## Dificultad 0..1 a lo largo de la stage (la expone para depuración).
 var dificultad := 0.0
 
-var _pool: PoolsEnemigos
+var _pool: EnemyPools
 var _grid: SpatialGrid
 var _player: Node2D
 var _acumulador := 0.0
@@ -61,17 +61,17 @@ var _boss_spawnado := false
 var _estadisticas := {}
 ## Eventos guionizados (T8, S3): instancia por clave, pendiente por
 ## disparar y programación por tramo (una vez por tramo active).
-var _events := {} # clave -> EventoBase
+var _events := {} # clave -> EventBase
 var _events_pending: Array = [] # [{"clave": String, "time": float}]
 var _events_programados := {} # minuto_desde -> true
 var _ultimo_event := -999.0 # time de juego del último disparo (enfriamiento)
 
-func configurar(pool: PoolsEnemigos, grid: SpatialGrid, player: Node2D) -> void:
+func configurar(pool: EnemyPools, grid: SpatialGrid, player: Node2D) -> void:
 	_pool = pool
 	_grid = grid
 	_player = player
 	# Dependencias de los events (T8): el Pantallazo congela desde el pool;
-	# Lluvia y Sobrecarga spawnean a través del propio spawner.
+	# Lluvia y Overload spawnean a través del propio spawner.
 	if _events.has("pantallazo_azul"):
 		_events["pantallazo_azul"].call("configurar", pool)
 	if _events.has("lluvia_popups"):
@@ -96,7 +96,7 @@ func _build_events() -> void:
 		"sobrecarga": load("res://scripts/events/sobrecarga.gd").new(),
 	}
 	for clave in _events:
-		var event: EventoBase = _events[clave]
+		var event: EventBase = _events[clave]
 		event.clave = str(clave)
 		event.name = str(clave)
 		container.add_child(event)
@@ -117,7 +117,7 @@ func set_stage(new_stage: StageData) -> void:
 	_events_programados.clear()
 	_ultimo_event = -999.0
 	for clave in _events:
-		(_events[clave] as EventoBase).cancelar()
+		(_events[clave] as EventBase).cancelar()
 
 ## Recuento de spawn por type (debug y tools/check_project.gd).
 func types_spawnidos() -> Dictionary:
@@ -226,7 +226,7 @@ func _procesar_events() -> void:
 		var p: Dictionary = _events_pending[i]
 		if ahora < float(p["time"]):
 			continue
-		var event: EventoBase = _events[str(p["clave"])]
+		var event: EventBase = _events[str(p["clave"])]
 		if event.active or ahora - _ultimo_event < EVENTO_ENFRIAMIENTO:
 			p["time"] = ahora + 5.0 # reintento más tarde (enfriamiento/solape)
 			continue
@@ -240,7 +240,7 @@ func _procesar_events() -> void:
 ## reduce a la mitad); 1.0 si no hay ningún event active.
 func _modificador_spawn() -> float:
 	for clave in _events:
-		var event: EventoBase = _events[clave]
+		var event: EventBase = _events[clave]
 		if event.active:
 			return event.modificador_spawn
 	return 1.0
@@ -345,10 +345,10 @@ func _spawnear(type: String, elite: bool, posicion := Vector2.INF) -> Node2D:
 	return n
 
 ## Sub-pool concreto del type (el enemy se devuelve a él al morir).
-func _pool_of(type: String) -> PoolNodos:
+func _pool_of(type: String) -> NodePool:
 	for type_pool in _pool.types():
 		if str(type_pool) == type:
-			return _pool.get_node_or_null("Pool_" + str(type)) as PoolNodos
+			return _pool.get_node_or_null("Pool_" + str(type)) as NodePool
 	return null
 
 ## Recompensas de crypto-bits: el Ransomware suelta bonus al morir (señal

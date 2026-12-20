@@ -1,4 +1,4 @@
-class_name Etapas
+class_name Stages
 extends RefCounted
 ## Catálogo de stages de la campaña (T7, S6): orden fijo de la campaña.
 ## El desbloqueo progresivo y los mejores results viven en SaveManager.

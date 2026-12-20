@@ -1,4 +1,4 @@
-class_name PoolNodos
+class_name NodePool
 extends Node2D
 ## Pool de nodes pre-instanciados: nada de instantiate/free en caliente.
 ## Antes de entrar al árbol asignar `escena` y `tamano` (exportados en .tscn);
@@ -17,7 +17,7 @@ var _en_uso := {} # Node2D -> true
 
 func _ready() -> void:
 	if escena == null:
-		push_error("PoolNodos: falta asignar la escena a pool_")
+		push_error("NodePool: falta asignar la escena a pool_")
 		return
 	for i in tamano:
 		var n: Node2D = escena.instantiate()

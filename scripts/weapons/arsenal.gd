@@ -33,9 +33,9 @@ var magnet_mult := 1.0
 var max_health_bonus := 0.0
 
 var _grid: SpatialGrid
-var _projectiles: PoolNodos
-var _waves: PoolNodos
-var _sparks: PoolNodos
+var _projectiles: NodePool
+var _waves: NodePool
+var _sparks: NodePool
 var _drone: Sprite2D
 var _rayo: Line2D
 var _rayo_t := 0.0
@@ -71,7 +71,7 @@ func reseed(seed: int) -> void:
 	_rng.seed = seed + 505
 
 ## Lo llama player.gd al configurar la run.
-func configurar(grid: SpatialGrid, projectiles: PoolNodos, waves: PoolNodos, sparks: PoolNodos) -> void:
+func configurar(grid: SpatialGrid, projectiles: NodePool, waves: NodePool, sparks: NodePool) -> void:
 	_grid = grid
 	_projectiles = projectiles
 	_waves = waves

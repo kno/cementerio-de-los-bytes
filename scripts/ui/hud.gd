@@ -56,9 +56,9 @@ func _ready() -> void:
 	# Colores de las bars segmentadas según el significado del kit (S1: un
 	# color por significado; los fija la paleta, no la escena).
 	var palette: Palette = GameState.PALETTE
-	(_bar_health as BarraSegmentada).color_relleno = palette.verde
-	(_bar_xp as BarraSegmentada).color_relleno = palette.amarillo
-	(_bar_infection as BarraSegmentada).color_relleno = palette.magenta
+	(_bar_health as SegmentedBar).color_relleno = palette.verde
+	(_bar_xp as SegmentedBar).color_relleno = palette.amarillo
+	(_bar_infection as SegmentedBar).color_relleno = palette.magenta
 	_label_def.text = tr("HUD_DEF")
 	_label_result.visible = false
 	_notice.visible = false
@@ -172,7 +172,7 @@ func _process(delta: float) -> void:
 	# Nivel de infección (T8, S5): bar segmentada propia + color magenta
 	# del kit (además de la longitud, legible sin depender solo del color).
 	_bar_infection.set_proption(GameState.infection / 100.0)
-	(_bar_infection as BarraSegmentada).color_relleno = _color_infection(GameState.infection)
+	(_bar_infection as SegmentedBar).color_relleno = _color_infection(GameState.infection)
 	_label_infection.text = "%s %d%%" % [tr("HUD_INFECTION"), int(GameState.infection)]
 	if GameState.infection >= 70.0 and not _infection_alertada:
 		_infection_alertada = true

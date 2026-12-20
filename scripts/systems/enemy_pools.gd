@@ -1,7 +1,7 @@
-class_name PoolsEnemigos
+class_name EnemyPools
 extends Node2D
 ## Pools de enemies por type (T7, S7): cubren los 6 types del catálogo sin
-## instanciar ni liberar nada en caliente. Cada type has su PoolNodos con un
+## instanciar ni liberar nada en caliente. Cada type has su NodePool con un
 ## tamaño fijo; el total es constante tras _ready() (el check comprueba que el
 ## pool no crece con los 6 types).
 ##
@@ -38,11 +38,11 @@ var active: int:
 			t += int(p.active)
 		return t
 
-var _pools := {} # type -> PoolNodos
+var _pools := {} # type -> NodePool
 
 func _ready() -> void:
 	for type in ESCENAS:
-		var pool := PoolNodos.new()
+		var pool := NodePool.new()
 		pool.name = "Pool_" + str(type)
 		pool.escena = load(ESCENAS[type])
 		pool.tamano = int(TAMANOS[type])
@@ -56,7 +56,7 @@ func types() -> Array:
 
 ## Nodo libre del pool del type (null si ese type está agotado).
 func request(type: String) -> Node2D:
-	var pool: PoolNodos = _pools.get(type)
+	var pool: NodePool = _pools.get(type)
 	if pool == null:
 		return null
 	return pool.request()

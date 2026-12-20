@@ -24,10 +24,10 @@ var stage_index := 0
 ## true = iniciar la run directamente, sin menú (gancho de pruebas).
 var skip_menu := false
 
-var _pool_enemys: PoolsEnemigos
-var _projectiles: PoolNodos
-var _waves: PoolNodos
-var _sparks: PoolNodos
+var _pool_enemys: EnemyPools
+var _projectiles: NodePool
+var _waves: NodePool
+var _sparks: NodePool
 var _spawner: Node
 var _player: CharacterBody2D
 var _gems: Node2D
@@ -100,8 +100,8 @@ func _show_seleccion() -> void:
 ## directo o los buttons de results tras recargar).
 func choose_stage(index: int) -> void:
 	_limpiar_flujo()
-	stage_index = clampi(index, 0, Etapas.cantidad() - 1)
-	_stage = Etapas.fetch(stage_index)
+	stage_index = clampi(index, 0, Stages.cantidad() - 1)
+	_stage = Stages.fetch(stage_index)
 	if _stage == null:
 		push_error("main: stage inválida %d" % index)
 		_show_menu()
@@ -173,7 +173,7 @@ func _guardar_progreso(gano: bool) -> void:
 	if gano:
 		bonus = CRIPTO_VICTORIA_JEFE if (_stage != null and _stage.has_boss()) else CRIPTO_VICTORIA
 	SaveManager.add_crypto_bits(_crypto_run + bonus)
-	if gano and stage_index + 1 < Etapas.cantidad():
+	if gano and stage_index + 1 < Stages.cantidad():
 		SaveManager.unlock_stage(stage_index + 1)
 	SaveManager.register_result(stage_index, {
 		"kills": GameState.kills,
@@ -194,7 +194,7 @@ func _show_results(gano: bool) -> void:
 		"kills": GameState.kills,
 		"level": GameState.level,
 		"crypto": _crypto_run,
-		"hay_siguiente": gano and stage_index + 1 < Etapas.cantidad(),
+		"hay_siguiente": gano and stage_index + 1 < Stages.cantidad(),
 	})
 	results.siguiente_solicitado.connect(_ir_a_stage.bind(stage_index + 1))
 	results.retry_solicitado.connect(_ir_a_stage.bind(stage_index))
