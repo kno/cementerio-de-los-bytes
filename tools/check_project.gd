@@ -1,42 +1,42 @@
 extends SceneTree
-## Comprobación headless de la Fase 1 (esqueleto T1 + jugabilidad T2).
+## Headless check of Phase 1 (skeleton T1 + gameplay T2).
 ## Uso: godot --headless --path . -s tools/check_project.gd
 ## 1) Comprobaciones estáticas (recursos, escenas, scripts, audio, texts).
-## 2) Simulación acelerada de una run completa: spawner, disparos, kills,
-##    pool acotado y scan al 100 %.
-## 3) T12: integridad de la death (señal + kill + gem por fuente de daño)
-##    y simulaciones deterministas de paso fijo (independent del pacing).
-## Termina con código 1 si falta algo (RED) y 0 si todo está (GREEN).
+## 2) Accelerated simulation of a full run: spawner, shots, kills,
+##    bounded pool and scan to 100 %.
+## 3) T12: death integrity (signal + kill + gem per damage source)
+##    and deterministic fixed-step simulations (independent of pacing).
+## Exits with code 1 if something is missing (RED) and 0 if all is there (GREEN).
 
-## Ajustes de la simulación.
+## Simulation settings.
 const TIME_SCALE_PRUEBA := 90.0 # el time de juego avanza 90x el real
 const LIMITE_PARED_S := 600.0 # tope de time real de la simulación
-## Paso fijo de la simulación determinista (T12/S2-S3): el motor va congelado
-## (Engine.time_scale = 0 + árbol pausado) y el arnés conduce cada sistema a
-## mano con este delta constante (orden de árbol: física y luego proceso). Así
-## el desarrollo de la run (level, arsenal, kills) no depende del pacing
-## real (FPS headless) y es reproducible con la misma seed.
+## Fixed step of the deterministic simulation (T12/S2-S3): the engine runs
+## frozen (Engine.time_scale = 0 + paused tree) and the harness drives each
+## system by hand with this constant delta (tree order: physics then process).
+## Thus the run development (level, arsenal, kills) does not depend on the
+## real pacing (headless FPS) and is reproducible with the same seed.
 const PASO_FIJO := 1.0 / 60.0
-## Pasos de simulación por frame real (el panel de level se atiende entre
-## frames; cuanto más grande, menos frames y menos sobrecarga del motor).
+## Simulation steps per real frame (the level panel is attended between
+## frames; the larger, the fewer frames and the less engine overhead).
 const PASOS_POR_FRAME := 600
-## Semilla fija de la run simulada: GameState siembra los RNG del world
-## (grupo "world") desde ella, así el desarrollo de la run (y el orden de
-## las mejoras del panel) es determinista entre ejecuciones. El juego real
-## sigue usando seed aleatoria por run (main.gd: seed_run = -1).
-## Valor cambiado en T5 (12345 → 54321): con el roll diverso (S3), la
-## secuencia determinista de "aceptar siempre la primera opción" de 12345 no
-## llega a offerir ningún passive en 7 subidas (sesgo estructural: al inicio
-## hay 2 categorías de weapon frente a 1 de passive). 54321 da una secuencia
-## variada (weapon_level, weapon, weapon_level, passive, passive_level, ...) que
-## ejercita obtención y mejora de passives.
+## Fixed seed of the simulated run: GameState seeds the world RNGs
+## (group "world") from it, so the run development (and the panel upgrade
+## order) is deterministic across runs. The real game still uses a random
+## seed per run (main.gd: seed_run = -1).
+## Value changed in T5 (12345 → 54321): with the diverse roll (S3), the
+## deterministic "always accept the first option" sequence of 12345 never
+## offers a passive in 7 level-ups (structural bias: at the start there are
+## 2 weapon categories vs 1 passive). 54321 gives a varied sequence
+## (weapon_level, weapon, weapon_level, passive, passive_level, ...) that
+## exercises passive acquisition and upgrade.
 const SEMILLA_FIJA := 54321
 
 var fallos: Array[String] = []
 var _gs: Node # GameState, accedido dinámicamente (con -s no hay identificador global).
 
 func _initialize() -> void:
-	# Esperar un frame: los autoloads reciben _ready() cuando el árbol arranca.
+	# Wait one frame: autoloads receive _ready() when the tree starts.
 	await process_frame
 	_gs = root.get_node_or_null("GameState")
 	_exige(_gs != null, "autoload GameState no accesible en la simulación")
@@ -82,7 +82,7 @@ func _exige(cond: bool, msg: String) -> void:
 
 func _check_ajustes() -> void:
 	_exige(ProjectSettings.get_setting("rendering/renderer/rendering_method") == "gl_compatibility", "renderer no es gl_compatibility")
-	# Orientación vertical portrait (decisión del usuario, bugfix orientacion S2/S3).
+	# Portrait vertical orientation (user decision, orientation bugfix S2/S3).
 	_exige(ProjectSettings.get_setting("display/window/size/viewport_width") == 180, "viewport_width != 180 (portrait)")
 	_exige(ProjectSettings.get_setting("display/window/size/viewport_height") == 320, "viewport_height != 320 (portrait)")
 	_exige(ProjectSettings.get_setting("display/window/handheld/orientation") == 1, "handheld/orientation != 1 (portrait)")
@@ -109,7 +109,7 @@ func _check_paleta() -> void:
 	_exige(p != null, "falta resources/palette.tres")
 	if p:
 		_exige(p.colores().size() <= 16, "la paleta has más de 16 colores")
-		# UI Kit v2 (SENTINEL.EXE, T1/S1): hex exactos con significado fijo.
+		# UI Kit v2 (SENTINEL.EXE, T1/S1): exact hex with fixed meaning.
 		_exige(p.background == Color("070A12"), "paleta: background != #070A12")
 		_exige(p.get("panel") == Color("0C1424"), "paleta: panel != #0C1424")
 		_exige(p.get("linea") == Color("1E2B45"), "paleta: linea != #1E2B45")
@@ -131,13 +131,13 @@ func _check_theme() -> void:
 		_exige(t.has_stylebox("background", "ProgressBar") and t.has_stylebox("fill", "ProgressBar"), "theme: falta ProgressBar")
 		_exige(t.has_stylebox("panel", "TooltipPanel"), "theme: falta TooltipPanel")
 		_exige(t.default_font != null, "theme: sin fuente por defecto")
-		# UI Kit v2 (T1/S2): las dos fuentes del kit presentes y aplicadas.
+		# UI Kit v2 (T1/S2): the two kit fonts present and applied.
 		_exige(FileAccess.file_exists("res://assets/fonts/PressStart2P-Regular.ttf"), "falta assets/fonts/PressStart2P-Regular.ttf")
 		_exige(FileAccess.file_exists("res://assets/fonts/IBMPlexMono-Regular.ttf"), "falta assets/fonts/IBMPlexMono-Regular.ttf")
 		_exige(FileAccess.file_exists("res://assets/fonts/OFL-PressStart2P.txt"), "falta licencia OFL de Press Start 2P")
 		_exige(FileAccess.file_exists("res://assets/fonts/OFL-IBMPlexMono.txt"), "falta licencia OFL de IBM Plex Mono")
 		_exige(t.get_font("font", "Title") != null, "theme: sin fuente de titulares (variacion Title)")
-		# Botones primario/secundario (T1/S3) con tamaño táctil >= 44 px.
+		# Primary/secondary buttons (T1/S3) with touch size >= 44 px.
 		for v in ["BotonPrimario", "BotonSecundario"]:
 			_exige(t.has_stylebox("normal", v), "theme: falta stylebox normal en " + v)
 		var b := Button.new()
@@ -192,10 +192,10 @@ func _check_docs() -> void:
 	for d in ["ASSETS.md", "AUDIO.md", "CREDITS.md"]:
 		_exige(FileAccess.file_exists("res://" + d), "falta " + d)
 
-# --- UI Kit v2 (T1, S1-S3): paleta/theme/fuentes aplicados sin hex sueltos ----
+# --- UI Kit v2 (T1, S1-S3): palette/theme/fonts applied without loose hex -----
 
-## Hex de la paleta vieja que no debe quedar suelto en scripts/ui ni escenas UI
-## (fuera de resources/palette.gd y los generadores de tools/).
+## Old palette hex that must not stay loose in scripts/ui or UI scenes
+## (outside resources/palette.gd and the tools/ generators).
 const HEX_VIEJOS: Array[String] = ["0B0F1A", "39FF14", "00E5FF", "FF2BD6", "FFD400", "FF3B30"]
 const RUTAS_UI_AUDITADAS: Array[String] = [
 	"res://scenes/hud.tscn", "res://scenes/level_up_panel.tscn",
@@ -229,7 +229,7 @@ func _check_uikit_v2() -> void:
 		var mapa_bs: Dictionary = bs.get_script_constant_map()
 		_exige(float(mapa_bs.get("ANCHO_SEGMENTO", 0.0)) == 12.0, "segmented_bar: segmento != 12 px")
 		_exige(float(mapa_bs.get("HUECO", 0.0)) == 3.0, "segmented_bar: hueco != 3 px")
-	# Números de daño (S1): crítico=#FF4D5E, normal=#E6EEFF, curación=#7CFF5B.
+	# Damage numbers (S1): critical=#FF4D5E, normal=#E6EEFF, heal=#7CFF5B.
 	var p = GameState.PALETTE
 	if p.get("critico") == null or p.get("text") == null:
 		return # paleta aún sin las properties del kit; ya reportado
@@ -252,9 +252,9 @@ func _check_uikit_v2() -> void:
 			_exige(vistos[type] == esperado[type], \
 					"damage_numbers: color de '%s' es %s, se esperaba %s" % [type, vistos[type], esperado[type]])
 
-# --- UI Kit v2 (T2, S4-S6): título, HUD y panel de level -----------------------
+# --- UI Kit v2 (T2, S4-S6): title, HUD and level panel -------------------------
 
-## Claves nuevas del kit v2 (T2): existen y resuelven en es y en (sin clave
+## New kit v2 keys (T2): they exist and resolve in es and en (no key
 ## cruda como text).
 const CLAVES_UIKIT_T2: Array[String] = [
 	"TITLE_HEADER", "TITLE_COPYRIGHT", "TITLE_CONSOLA_MEM", "TITLE_CONSOLA_MONTAR",
@@ -278,8 +278,8 @@ func _check_t2_traducciones() -> void:
 			_exige(tr(k) != k and tr(k) != "", "falta traducción %s de %s" % [loc, k])
 	TranslationServer.set_locale("es")
 
-## S4: cabeceras, ventana de consola con efecto de escritura, buttons táctiles
-## (JUGAR primario), SALIR con motivo visible en web y línea RÉCORD/KILLS/N.MÁX.
+## S4: headers, console window with writing effect, touch buttons
+## (JUGAR primary), QUIT with visible reason on web and RECORD/KILLS/N.MAX line.
 func _check_t2_titulo() -> void:
 	var path := "res://scenes/ui/menu.tscn"
 	if not ResourceLoader.exists(path):
@@ -296,8 +296,8 @@ func _check_t2_titulo() -> void:
 	var copyright_lbl: Label = menu.get_node_or_null("%Copyright")
 	_exige(copyright_lbl != null and str(copyright_lbl.text) == tr("TITLE_COPYRIGHT"), \
 			"S4: falta la línea '(C) 1994 BYTEWORKS · ANTIVIRUS'")
-	# Ventana de consola con efecto de escritura: al instante de instanciar el
-	# text es un prefijo INCOMPLETO; completar_consola() lo termina ya.
+	# Console window with writing effect: at instantiation the text is an
+	# INCOMPLETE prefix; completar_consola() finishes it already.
 	var consola: Label = menu.get_node_or_null("%ConsoleText")
 	_exige(consola != null, "S4: falta la ventana de consola (%ConsoleText)")
 	if consola != null:
@@ -308,7 +308,7 @@ func _check_t2_titulo() -> void:
 		menu.call("completar_consola")
 		_exige(str(consola.text) == completo, \
 				"S4: completar_consola() no muestra las 4 líneas MEM CHK/MONTAR/PROCESOS/INFECTIÓN")
-	# Botones: JUGAR primario y los tres con táctil >= 44 px.
+	# Buttons: JUGAR primary and the three with touch >= 44 px.
 	var jugar: Button = menu.get_node_or_null("%PlayButton")
 	var options: Button = menu.get_node_or_null("%OptionsButton")
 	var salir: Button = menu.get_node_or_null("%QuitButton")
@@ -319,14 +319,14 @@ func _check_t2_titulo() -> void:
 			continue
 		_exige(b.get_combined_minimum_size().y >= 44.0, \
 				"S4: botón '%s' con táctil %.0f px < 44" % [b.name, b.get_combined_minimum_size().y])
-	# SALIR en web: deshabilitado con motivo visible; fuera de web, active.
+	# QUIT on web: disabled with visible reason; off web, active.
 	var motivo: Label = menu.get_node_or_null("%QuitReason")
 	if OS.has_feature("web"):
 		_exige(salir != null and salir.disabled and motivo != null and motivo.visible, \
 				"S4: en web SALIR debe estar deshabilitado con motivo visible")
 	else:
 		_exige(salir != null and not salir.disabled, "S4: SALIR no debería estar deshabilitado fuera de web")
-	# Línea RÉCORD / KILLS / N.MÁX (data de SaveManager).
+	# RECORD / KILLS / N.MAX line (SaveManager data).
 	var record: Label = menu.get_node_or_null("%Record")
 	_exige(record != null and str(record.text).contains(tr("MENU_RECORD")) \
 			and str(record.text).contains(tr("RECORD_KILLS")) \
@@ -335,12 +335,12 @@ func _check_t2_titulo() -> void:
 	menu.queue_free()
 	await process_frame
 
-## Las 4 líneas de la consola del título, unidas (mismo orden que menu.gd).
+## The 4 title console lines, joined (same order as menu.gd).
 func _t2_consola_completa() -> String:
 	var lineas: Array[String] = [tr("TITLE_CONSOLA_MEM"), tr("TITLE_CONSOLA_MONTAR"), \
 			tr("TITLE_CONSOLA_PROCESOS"), tr("TITLE_CONSOLA_INFECTION")]
-	# La consola pinta los 4 mensajes en 2 líneas emparejadas (menú compacto
-	# T14/T16); el check verifica los 4 mensajes, no su disposición en líneas.
+	# The console paints the 4 messages in 2 paired lines (compact menu
+	# T14/T16); the check verifies the 4 messages, not their line layout.
 	return "\n".join([lineas[0] + " · " + lineas[1], lineas[2] + " · " + lineas[3]])
 
 ## S5: rows TIME/KILLS/SCAN/DEF, HEALTH x/y y XP N.x e INFECTIÓN % con
