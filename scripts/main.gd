@@ -87,6 +87,7 @@ func _show_menu() -> void:
 	_flujo.add_child(menu)
 	menu.jugar_solicitado.connect(_show_character_select)
 	menu.shop_solicitado.connect(_show_shop)
+	menu.logros_solicitado.connect(_show_achievements)
 	menu.salir_solicitado.connect(func() -> void: get_tree().quit())
 	# Opciones: placeholder hasta la fase 6 (el menú muestra un notice propio).
 
@@ -163,6 +164,13 @@ func _finalizar(gano: bool) -> void:
 		return
 	_results_mostrados = true
 	GameState.finalizar()
+	# Phase 4 T18: achievements evaluated over the run context.
+	var no_dano: bool = _player != null and \
+			float(_player.get("health")) >= float(_player.get("max_health"))
+	SaveManager.evaluar_logros({
+		"kills": GameState.kills, "time": GameState.time, "victoria": gano,
+		"stage": stage_index, "crypto_run": _crypto_run, "no_damage": no_dano,
+	})
 	AudioManager.stop_music(0.8)
 	AudioManager.play_sfx("confirm" if gano else "dano", 5)
 	UIManager.vibrate(140)
@@ -292,3 +300,11 @@ func _show_character_select() -> void:
 	_flujo.add_child(sel)
 	sel.elegido.connect(func(_id: String) -> void: _show_seleccion())
 	sel.volver_solicitado.connect(_show_menu)
+
+
+## Phase 4 T18: achievements screen from the menu; returns to the menu.
+func _show_achievements() -> void:
+	_limpiar_flujo()
+	var panel = load("res://scenes/ui/achievements_panel.tscn").instantiate()
+	_flujo.add_child(panel)
+	panel.cerrado.connect(_show_menu)

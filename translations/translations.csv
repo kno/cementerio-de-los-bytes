@@ -141,3 +141,21 @@ CHAR_STATS,Vida %d%% · Daño %d%% · Vel %d%% · Imán %d%%,Health %d%% · Dama
 BTN_SELECT,Elegir,Select
 BTN_SELECTED,Elegido,Selected
 BTN_UNLOCK_COST,Desbloquear · %d,Unlock · %d
+PANEL_ACH_TITLE,Logros,Achievements
+BTN_ACH,Logros,Achievements
+ACH_FIRST_KILL_NAME,Primera baja,First kill
+ACH_FIRST_KILL_DESC,Elimina tu primer enemigo.,Kill your first enemy.
+ACH_KILLS_100_NAME,Erradicador,Exterminator
+ACH_KILLS_100_DESC,100 bajas en una run.,100 kills in one run.
+ACH_KILLS_500_NAME,Plaga menor,Minor plague
+ACH_KILLS_500_DESC,500 bajas en una run.,500 kills in one run.
+ACH_WIN_0_NAME,Sector limpio,Clean sector
+ACH_WIN_0_DESC,Gana la Placa Base.,Win the Mainboard.
+ACH_BOSS_NAME,Cazador de kernel,Kernel hunter
+ACH_BOSS_DESC,Derrota al Kernel Corrupto.,Defeat the Corrupt Kernel.
+ACH_CLEAN_NAME,Intacto,Untouched
+ACH_CLEAN_DESC,Gana sin recibir daño.,Win without taking damage.
+ACH_TIME_300_NAME,Resistente,Enduring
+ACH_TIME_300_DESC,Sobrevive 300 s en una run.,Survive 300 s in one run.
+ACH_CRYPTO_500_NAME,Cosecha digital,Digital harvest
+ACH_CRYPTO_500_DESC,Gana 500 cripto-bits en una run.,Earn 500 crypto-bits in one run.

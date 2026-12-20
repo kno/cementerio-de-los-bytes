@@ -10,6 +10,7 @@ extends CanvasLayer
 
 signal jugar_solicitado
 signal shop_solicitado
+signal logros_solicitado
 signal options_solicitado
 signal salir_solicitado
 
@@ -65,6 +66,10 @@ func _ready() -> void:
 	_consola.custom_minimum_size = Vector2(0, h)
 	_refrescar_record()
 	UIManager.apply_safe_area($Margen)
+	%AchButton.text = tr("BTN_ACH")
+	%AchButton.pressed.connect(func() -> void:
+		AudioManager.play_sfx("click", 3)
+		logros_solicitado.emit())
 	%ShopButton.text = tr("BTN_SHOP")
 	%ShopButton.pressed.connect(func() -> void:
 		AudioManager.play_sfx("click", 3)

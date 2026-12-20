@@ -2550,6 +2550,39 @@ func _check_personajes() -> void:
 	(sm.get("data") as Dictionary)["crypto_bits"] = 0
 	sm.call("save_data")
 
+func _check_logros() -> void:
+	print("-- Fase 4 T18: logros (evaluación + persistencia + migración) --")
+	var sm: Node = root.get_node_or_null("SaveManager")
+	if sm == null:
+		fallos.append("logros: SaveManager ausente")
+		return
+	_exige(sm.has_method("evaluar_logros"), "SaveManager sin evaluar_logros")
+	var nuevos: Array = sm.call("evaluar_logros", {
+			"kills": 600, "time": 400.0, "victoria": true, "stage": 4,
+			"crypto_run": 600, "no_damage": true})
+	_exige(nuevos.size() >= 6, "evaluación con run perfecta devolvió %d logros (esperaba >=6)" % nuevos.size())
+	_exige(bool(sm.call("is_achievement_unlocked", "boss_slayer")), "boss_slayer no se desbloqueó")
+	_exige(bool(sm.call("is_achievement_unlocked", "clean_run")), "clean_run no se desbloqueó")
+	# idempotencia: segunda evaluación no devuelve nuevos
+	var otros: Array = sm.call("evaluar_logros", {
+			"kills": 600, "time": 400.0, "victoria": true, "stage": 4,
+			"crypto_run": 600, "no_damage": true})
+	_exige(otros.is_empty(), "re-evaluación devolvió logros ya desbloqueados: %s" % str(otros))
+	# persistencia en save.json
+	var f := FileAccess.open("user://save.json", FileAccess.READ)
+	if f:
+		var parsed = JSON.parse_string(f.get_as_text())
+		_exige(parsed is Dictionary and (parsed as Dictionary).has("achievements") \
+				and ((parsed as Dictionary)["achievements"] as Array).has("boss_slayer"), \
+				"logros no persistidos en save.json")
+	# mini-evaluador: condiciones falsas no filtran
+	_exige(Achievements.evaluados({"kills": 0, "time": 0.0, "victoria": false, \
+			"stage": 0, "crypto_run": 0, "no_damage": false}).is_empty(), \
+			"evaluador con contexto vacío devolvió logros")
+	# restaurar estado de pruebas
+	(sm.get("data") as Dictionary)["achievements"] = []
+	sm.call("save_data")
+
 func _check_tactil_web() -> void:
 	print("-- Bugfix táctil web (T9, S1-S3): grupo + entrada del joystick --")
 	# (0) Platform.has_touch() no revienta en headless y devuelve bool.

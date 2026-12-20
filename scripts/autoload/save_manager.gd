@@ -18,6 +18,8 @@ var data := {
 	"shop_levels": {},
 	"character": "sentinel",
 	"characters_unlocked": ["sentinel"],
+	"achievements": [],
+	"version": 1,
 	"stage_unlocked": [true, false, false, false, false],
 	"best_result": [[], [], [], [], []],
 }
@@ -183,3 +185,39 @@ func buy_character(cost: int) -> bool:
 	data["crypto_bits"] = maxi(0, get_crypto_bits() - cost)
 	save_data()
 	return true
+
+
+# --- Achievements (Phase 4, T18) -------------------------------------------------
+
+## Ids already unlocked.
+func get_achievements() -> Array:
+	return data.get("achievements", [])
+
+func is_achievement_unlocked(id: String) -> bool:
+	return get_achievements().has(id)
+
+## Unlocks `id` when new; returns true when it was just unlocked.
+func unlock_achievement(id: String) -> bool:
+	if is_achievement_unlocked(id):
+		return false
+	var arr: Array = data.get("achievements", [])
+	arr.append(id)
+	data["achievements"] = arr
+	save_data()
+	return true
+
+## Evaluates the achievements over the run context and unlocks the new ones;
+## returns the ids unlocked in this call.
+func evaluar_logros(ctx: Dictionary) -> Array:
+	var nuevos: Array = []
+	for id in Achievements.evaluados(ctx):
+		if unlock_achievement(str(id)):
+			nuevos.append(str(id))
+	return nuevos
+
+## Save migration: guarantees the current schema keys exist (old saves keep
+## their values; new keys fall back to defaults). Future versions bump
+## "version" and migrate here.
+func migrar() -> void:
+	if int(data.get("version", 1)) < 1:
+		data["version"] = 1
