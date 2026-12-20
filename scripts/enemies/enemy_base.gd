@@ -35,6 +35,7 @@ const MAX_VECINOS := 6
 ## scale 1.5x and glow. Activated with stats["elite"] or apply_elite().
 const ELITE_HEALTH_MULT := 8.0
 const ELITE_DANO_MULT := 1.5
+const ELITE_SPEED_MULT := 1.5
 const ELITE_ESCALA := 1.5
 
 ## Identity (set by each subclass in _init).
@@ -154,6 +155,7 @@ func apply_elite() -> void:
 	if es_elite:
 		return
 	es_elite = true
+	speed *= ELITE_SPEED_MULT
 	health *= ELITE_HEALTH_MULT
 	max_health = health
 	dano_contacto *= ELITE_DANO_MULT

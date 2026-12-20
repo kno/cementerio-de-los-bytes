@@ -61,6 +61,7 @@ func reset(pos: Vector2, stats: Dictionary) -> void:
 	if not s.has("health"):
 		s["health"] = HEALTH_JEFE
 	super.reset(pos, s)
+	speed = maxf(speed, 62.0)  # boss visible: corre más que el ritmo de fuga
 	death_duration = DURACION_MUERTE_JEFE
 	fase = 1
 	_temporizador_rafaga = 1.0
