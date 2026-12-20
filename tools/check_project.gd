@@ -2018,8 +2018,8 @@ func _check_events_t8() -> void:
 	for clave in EVENTOS_T8:
 		_exige(notices.has(clave), "el event %s no se disparó en 200 s (notices: %s)" % [clave, JSON.stringify(notices)])
 		_exige(finalizados.has(clave), "el event %s no finalizó (señal finalizado)" % clave)
-	# El roster de la stage sólo spawnéa worms: popup/bug/spam sólo pueden
-	# venir de Lluvia de popups y Overload.
+	# The stage roster only spawns worms: popup/bug/spam can only
+	# come from Popup rain and Overload.
 	_exige(int(types.get("popup", 0)) >= 5, \
 			"Lluvia de popups no spawnió popups suficientes (%d)" % int(types.get("popup", 0)))
 	_exige(int(types.get("spam", 0)) >= 5 and int(types.get("bug", 0)) >= 3, \
@@ -2036,8 +2036,8 @@ func _check_events_t8() -> void:
 		n.queue_free()
 	await process_frame
 
-## (S4) Objetos en el suelo: aparecen por time, se recogen al tocar y
-## aplican su efecto (cura 30 %, daño en área, daño+aturdimiento en radius).
+## (S4) Ground objects: they appear by time, are picked by touching and
+## apply their effect (heal 30 %, area damage, damage+stun in radius).
 func _check_items_t8() -> void:
 	print("-- T8: items en el suelo (S4) --")
 	var path := "res://scripts/systems/items.gd"
@@ -2063,7 +2063,7 @@ func _check_items_t8() -> void:
 	objs.call("configurar", player, grid)
 	root.add_child(objs)
 	await process_frame
-	# (a) Backup: cura 30 % de la health máxima y kill la infección.
+	# (a) Backup: heals 30 % of max health and kills the infection.
 	player.set("health", 40.0)
 	if has_infection:
 		_gs.set("infection", 50.0)
@@ -2075,14 +2075,14 @@ func _check_items_t8() -> void:
 	if has_infection:
 		_exige(absf(float(_gs.get("infection")) - 30.0) < 0.5, \
 				"Backup no bajó la infección a 30 (%.1f)" % float(_gs.get("infection")))
-	# (b) Formatear: daño en área alrededor del player (radius 55).
+	# (b) Formatear: area damage around the player (radius 55).
 	var enemy := _spawn_enemy_prueba(grid, player, player.global_position + Vector2(40.0, 0.0))
 	objs.call("spawn_item", "formatear", player.global_position)
 	await process_frame
 	await process_frame
 	_exige(enemy != null and is_instance_valid(enemy) and float(enemy.get("health")) < 70.0, \
 			"Formatear no dañó al enemy cercano (health %.1f)" % (float(enemy.get("health")) if enemy != null and is_instance_valid(enemy) else -1.0))
-	# (c) Defrag: daño+aturdimiento en radius grande (90) y kill la infección.
+	# (c) Defrag: damage+stun in large radius (90) and kills the infection.
 	if has_infection:
 		_gs.set("infection", 50.0)
 	var enemy2 := _spawn_enemy_prueba(grid, player, player.global_position + Vector2(0.0, 70.0))
@@ -2097,7 +2097,7 @@ func _check_items_t8() -> void:
 	if has_infection:
 		_exige(absf(float(_gs.get("infection")) - 40.0) < 0.5, \
 				"Defrag no bajó la infección a 40 (%.1f)" % float(_gs.get("infection")))
-	# (d) Spawn por time: cerca del umbral 60-90 s aparece un item.
+	# (d) Spawn by time: near the 60-90 s threshold an item appears.
 	if objs.has_method("active"):
 		objs.set("_acumulador", 90.0) # el umbral 60-90 s se alcanza en el próximo frame
 		objs.set("_proximo", 90.0)
@@ -2114,7 +2114,7 @@ func _check_items_t8() -> void:
 		n.queue_free()
 	await process_frame
 
-## Enemigo de prueba para los items: Gusano con speed 0 (no se mueve).
+## Test enemy for items: Worm with speed 0 (does not move).
 func _spawn_enemy_prueba(grid: Node, player: Node2D, pos: Vector2) -> Node2D:
 	if not ResourceLoader.exists("res://scenes/worm.tscn"):
 		return null
@@ -2124,40 +2124,40 @@ func _spawn_enemy_prueba(grid: Node, player: Node2D, pos: Vector2) -> Node2D:
 			"grid": grid, "player": player})
 	return e
 
-## (S5) Nivel de infección: sube con el time, penaliza spawn y XP, sube con
-## la death de élites, se resetea por stage y se ve en el HUD.
+## (S5) Infection level: rises with time, penalizes spawn and XP, rises with
+## elite deaths, resets per stage and is seen in the HUD.
 func _check_infection_t8() -> void:
 	print("-- T8: Nivel de infección (S5) --")
 	if _gs == null:
 		return
 	if _gs.get("infection") == null or not (_gs.has_method("add_infection") and _gs.has_method("reduce_infection")):
 		return # ya reportado como falta por las comprobaciones estáticas
-	# (a) Reset por stage y subida con el time de stage.
+	# (a) Reset per stage and rise with stage time.
 	_gs.call("new_run", 1)
 	_exige(is_equal_approx(float(_gs.get("infection")), 0.0), "la infección no arrancó en 0")
 	var antes := float(_gs.get("infection"))
 	_gs.call("_process", 10.0) # 10 s de stage sin frames intermedios
 	var despues := float(_gs.get("infection"))
 	_exige(despues > antes, "la infección no sube con el time de stage (%.3f -> %.3f)" % [antes, despues])
-	# (b) Sumar/reduce con tope 0..100.
+	# (b) Add/reduce clamped to 0..100.
 	_gs.call("new_run", 1)
 	_gs.call("add_infection", 200.0)
 	_exige(is_equal_approx(float(_gs.get("infection")), 100.0), "add_infection no topa en 100")
 	_gs.call("reduce_infection", 500.0)
 	_exige(is_equal_approx(float(_gs.get("infection")), 0.0), "reduce_infection no toca suelo en 0")
-	# (c) La penalización proporcional elegida es de ritmo de spawn (hasta
-	# +50 % a infección 100; ver game_state.gd): se comprueba con la misma
-	# seed en (d). No hay penalización de XP (la regla elegida está
-	# documentada en FASES.md/README).
-	# (d) Penalización de spawn: misma seed, infección 100 spawnéa más.
+	# (c) The chosen proportional penalty is on spawn rate (up to
+	# +50 % at infection 100; see game_state.gd): checked with the same
+	# seed in (d). There is no XP penalty (the chosen rule is
+	# documented in FASES.md/README).
+	# (d) Spawn penalty: same seed, infection 100 spawns more.
 	await _check_penalizacion_spawn_infection()
-	# (e) La death de un élite sube la infección.
+	# (e) An elite death raises the infection.
 	await _check_infection_elite()
-	# (f) HUD: bar con icono que refleja el medidor y notice de event.
+	# (f) HUD: bar with icon reflecting the meter and event notice.
 	await _check_hud_infection()
 
-## (S5/d) Misma seed y stage: con infección 100 el spawner produce más
-## kills spawns en 30 s que con infección 0 (intervalo reducido hasta -33 %).
+## (S5/d) Same seed and stage: with infection 100 the spawner produces more
+## kills spawns in 30 s than with infection 0 (interval reduced up to -33 %).
 func _check_penalizacion_spawn_infection() -> void:
 	if _gs.get("infection") == null:
 		return # ya reportado como falta
@@ -2218,7 +2218,7 @@ func _check_penalizacion_spawn_infection() -> void:
 		n.queue_free()
 	await process_frame
 
-## (S5/e) Morir un élite sube la infección (la corrupción se libera al morir).
+## (S5/e) Killing an elite raises the infection (the corruption is released on death).
 func _check_infection_elite() -> void:
 	if _gs.get("infection") == null:
 		return # ya reportado como falta
@@ -2267,8 +2267,8 @@ func _check_infection_elite() -> void:
 		n.queue_free()
 	await process_frame
 
-## (S5/f) El HUD muestra la infección (bar propia con icono) y el notice de
-## event como subtítulo accesible; el medidor se resetea por stage.
+## (S5/f) The HUD shows the infection (own bar with icon) and the event
+## notice as accessible subtitle; the meter resets per stage.
 func _check_hud_infection() -> void:
 	if not ResourceLoader.exists("res://scenes/hud.tscn"):
 		return # ya reportado como falta
@@ -2286,20 +2286,20 @@ func _check_hud_infection() -> void:
 		hud.queue_free()
 		await process_frame
 		return
-	# UI Kit v2 (T2, S5): bar segmentada; 42 % con 5 segmentos = 2 llenos.
+	# UI Kit v2 (T2, S5): segmented bar; 42 % with 5 segments = 2 full.
 	_exige(int(bar.get("segmentos_llenos")) == 2, \
 			"la bar de infección no refleja GameState.infection (%d segmentos)" \
 			% int(bar.get("segmentos_llenos")))
 	var icono: TextureRect = hud.get_node_or_null("%InfectionIcon")
 	_exige(icono != null and icono.texture != null, "la bar de infección no has icono")
-	# Notice de event (subtítulo accesible reusa la label Notice del HUD).
+	# Event notice (accessible subtitle reuses the HUD Notice label).
 	if hud.has_method("show_event_notice"):
 		hud.call("show_event_notice", "pantallazo_azul")
 		await process_frame
 		var notice: Label = hud.get_node_or_null("%Notice")
 		_exige(notice != null and notice.visible and str(notice.text) == tr("EVENTO_PANTALLAZO_AZUL"), \
 				"el notice de event no se mostró (%s)" % (str(notice.text) if notice != null else "sin node"))
-	# Reset por stage.
+	# Reset per stage.
 	_gs.call("new_run", 9)
 	_exige(is_equal_approx(float(_gs.get("infection")), 0.0), "la infección no se resetea al empezar stage")
 	await process_frame
@@ -2308,9 +2308,9 @@ func _check_hud_infection() -> void:
 	hud.queue_free()
 	await process_frame
 
-## (S10) Rendimiento headless: con los 6 types + boss la población llega a
-## 300+ activas, los sub-pools por type no crecen y se mide el FPS observado.
-## La densidad se fuerza con una StageData de prueba (densidad_min 300).
+## (S10) Headless performance: with the 6 types + boss the population reaches
+## 300+ active, the per-type sub-pools do not grow and the observed FPS is
+## measured. Density is forced with a test StageData (densidad_min 300).
 func _check_densidad_t8() -> void:
 	print("-- T8: rendimiento con densidad 300+ (S10) --")
 	var spawner_path := "res://scripts/systems/spawner.gd"
@@ -2343,7 +2343,7 @@ func _check_densidad_t8() -> void:
 	var pools = load(pools_path).new()
 	root.add_child(pools)
 	await process_frame
-	# Totales de cada sub-pool al inicio: no deben crecer durante la prueba.
+	# Totals of each sub-pool at start: they must not grow during the test.
 	var totales_antes := {}
 	for type in pools.call("types"):
 		var sub: Node = pools.get_node_or_null("Pool_" + str(type))
@@ -2405,8 +2405,8 @@ func _check_densidad_t8() -> void:
 		n.queue_free()
 	await process_frame
 
-## (S10) Simulación de stage completa con boss: núcleo (Kernel Corrupto al
-## minuto 7) hasta el fin (victoria por boss muerto o scan 100 %).
+## (S10) Full stage simulation with boss: core (Corrupt Kernel at
+## minute 7) to the end (victory by boss dead or scan 100 %).
 func _simular_nucleo() -> void:
 	print("-- T8: simulación de stage completa con boss (núcleo) --")
 	if not ResourceLoader.exists("res://scenes/main.tscn"):
@@ -2458,14 +2458,14 @@ func _simular_nucleo() -> void:
 	_gs.set("stage_solicitada", -1) # no interferir con otras simulaciones
 	await process_frame
 
-# --- Bugfix táctil web (T9, S1-S3): grupo del joystick + entrada en navegador --
+# --- Web touch bugfix (T9, S1-S3): joystick group + browser input --------------
 
-## (S1/S2) El node Joystick de main.tscn pertenece al grupo "touch_joystick"
-## (player.gd lo busca por ese grupo) y, con Platform.has_touch() active y
-## GameState.jugando(), un InputEventScreenTouch/ScreenDrag produce dirección
-## analógica en el joystick y movimiento del player en la dirección esperada.
-## (S3) El gate jugando() manhas el joystick inerte en PAUSA (panel de
-## level) y Platform.has_touch() no revienta en headless.
+## (S1/S2) The Joystick node of main.tscn belongs to the "touch_joystick"
+## group (player.gd looks it up by that group) and, with Platform.has_touch()
+## active and GameState.jugando(), an InputEventScreenTouch/ScreenDrag produces
+## analog direction in the joystick and player movement in the expected
+## direction. (S3) The jugando() gate keeps the joystick inert in PAUSA (level
+## panel) and Platform.has_touch() does not blow up in headless.
 func _check_tienda() -> void:
 	print("-- Fase 4 T16: Panel de Control (tienda persistente) --")
 	var sm: Node = root.get_node_or_null("SaveManager")
@@ -2479,7 +2479,7 @@ func _check_tienda() -> void:
 	_exige(bool(sm.call("buy_upgrade", up)), "compra con fondos falló")
 	_exige(int(sm.call("get_shop_level", "vida")) == 1, "nivel de shop no subió a 1")
 	_exige(int(sm.call("get_crypto_bits")) == bits0 - up.costo_para(0), "cripto-bits no descontados")
-	# tope de max_niveles
+	# max_niveles cap
 	sm.call("add_crypto_bits", 100000)
 	var guard := 0
 	while int(sm.call("get_shop_level", "vida")) < up.max_niveles and guard < 10:
@@ -2487,18 +2487,18 @@ func _check_tienda() -> void:
 		guard += 1
 	_exige(int(sm.call("get_shop_level", "vida")) == up.max_niveles, "no se alcanzó max_niveles")
 	_exige(not bool(sm.call("buy_upgrade", up)), "compra sobre el tope debió fallar")
-	# sin fondos
+	# without funds
 	var sm2: Node = sm
 	sm2.call("add_crypto_bits", -1000000)
 	_exige(not bool(sm2.call("buy_upgrade", load("res://resources/shop/dano.tres"))), "compra sin fondos debió fallar")
-	# persistencia: el JSON guardado lleva shop_levels
+	# persistence: the saved JSON carries shop_levels
 	var f := FileAccess.open("user://save.json", FileAccess.READ)
 	_exige(f != null, "save.json ausente tras comprar")
 	if f:
 		var parsed = JSON.parse_string(f.get_as_text())
 		_exige(parsed is Dictionary and parsed.has("shop_levels") 				and int((parsed as Dictionary)["shop_levels"].get("vida", 0)) == up.max_niveles, \
 				"shop_levels no persistido en save.json")
-	# aplicación al arrancar la run: player con vida comprada
+	# application at run start: player with bought health
 	sm2.call("add_crypto_bits", 0)
 	sm2.set("data", (sm2.get("data") as Dictionary).duplicate(true))
 	(sm2.get("data") as Dictionary)["shop_levels"] = {"vida": 2}
@@ -2510,7 +2510,7 @@ func _check_tienda() -> void:
 			"player no aplicó vida de tienda (max_health=%s)" % str(player.get("max_health")))
 	player.queue_free()
 	await process_frame
-	# restaurar estado de pruebas
+	# restore test state
 	(sm2.get("data") as Dictionary)["shop_levels"] = {}
 	(sm2.get("data") as Dictionary)["crypto_bits"] = 0
 	sm2.call("save_data")
@@ -2536,7 +2536,7 @@ func _check_personajes() -> void:
 		_exige(parsed is Dictionary and str((parsed as Dictionary).get("character", "")) == "honeypot" \
 				and ((parsed as Dictionary).get("characters_unlocked", []) as Array).has("honeypot"), \
 				"personaje no persistido en save.json")
-	# stats aplicados al arrancar: honeypot vida_mult 1.3 -> 130
+	# stats applied at start: honeypot vida_mult 1.3 -> 130
 	var player = load("res://scenes/player.tscn").instantiate()
 	root.add_child(player)
 	await process_frame
@@ -2568,7 +2568,7 @@ func _check_logros() -> void:
 			"kills": 600, "time": 400.0, "victoria": true, "stage": 4,
 			"crypto_run": 600, "no_damage": true})
 	_exige(otros.is_empty(), "re-evaluación devolvió logros ya desbloqueados: %s" % str(otros))
-	# persistencia en save.json
+	# persistence in save.json
 	var f := FileAccess.open("user://save.json", FileAccess.READ)
 	if f:
 		var parsed = JSON.parse_string(f.get_as_text())
@@ -2579,24 +2579,24 @@ func _check_logros() -> void:
 	_exige(Achievements.evaluados({"kills": 0, "time": 0.0, "victoria": false, \
 			"stage": 0, "crypto_run": 0, "no_damage": false}).is_empty(), \
 			"evaluador con contexto vacío devolvió logros")
-	# restaurar estado de pruebas
+	# restore test state
 	(sm.get("data") as Dictionary)["achievements"] = []
 	sm.call("save_data")
 
 func _check_tactil_web() -> void:
 	print("-- Bugfix táctil web (T9, S1-S3): grupo + entrada del joystick --")
-	# (0) Platform.has_touch() no revienta en headless y devuelve bool.
+	# (0) Platform.has_touch() does not blow up in headless and returns bool.
 	var plat: Node = root.get_node_or_null("Platform")
 	_exige(plat != null, "autoload Platform no accesible")
 	if plat != null:
 		var ht = plat.call("has_touch")
 		_exige(typeof(ht) == TYPE_BOOL, "Platform.has_touch() no devuelve bool")
-		# Simular un navegador con pantalla táctil: forzar la detección
-		# cacheada (en headless no hay JavaScriptBridge ni touchscreen).
+		# Simulate a browser with touchscreen: force the cached
+		# detection (headless has no JavaScriptBridge nor touchscreen).
 		if "_touch_cache" in plat:
 			plat.set("_touch_cache", true)
 			plat.set("_cache_listo", true)
-	# Partida real con el node Joystick de main.tscn.
+	# Real match with the Joystick node of main.tscn.
 	var main = load("res://scenes/main.tscn").instantiate()
 	main.set("run_seed", SEMILLA_FIJA)
 	main.set("skip_menu", true)
@@ -2612,11 +2612,11 @@ func _check_tactil_web() -> void:
 		_gs.call("set_state", 0)
 		await process_frame
 		return
-	# (a) El node pertenece al grupo que player.gd:92 busca.
+	# (a) The node belongs to the group player.gd:92 looks up.
 	_exige(joystick.is_in_group("touch_joystick"), \
 			"el node Joystick no pertenece al grupo touch_joystick (player.gd no recibe la dirección)")
 	player.set("invulnerable", true)
-	# (b) Toque + arrastre to arriba con la run en curso.
+	# (b) Touch + drag up with the run in course.
 	_gs.call("new_run", SEMILLA_FIJA)
 	await process_frame
 	var pos_antes: Vector2 = player.global_position
@@ -2627,20 +2627,20 @@ func _check_tactil_web() -> void:
 	Input.parse_input_event(toque)
 	var arrastre := InputEventScreenDrag.new()
 	arrastre.index = 0
-	# 150 px to arriba: el delta se satura al radius del stick cualquiera
-	# sea la escala de events (ventana 540x960 -> viewport 180x320).
+	# 150 px up: the delta saturates to the stick radius whatever
+	# the event scale (window 540x960 -> viewport 180x320).
 	arrastre.position = Vector2(90.0, 10.0)
 	Input.parse_input_event(arrastre)
 	await process_frame
 	var dir_js: Vector2 = joystick.get("direccion")
 	_exige(dir_js.length() > 0.5, "el joystick no registró la dirección del arrastre (%s)" % dir_js)
 	_exige(dir_js.y < -0.5, "la dirección del joystick no es to arriba (%s)" % dir_js)
-	# El player termina moviéndose en la dirección esperada (to arriba).
+	# The player ends moving in the expected direction (touch up).
 	for i in 30:
 		await process_frame
 	_exige(player.global_position.y < pos_antes.y - 10.0, \
 			"el player no se movió to arriba con el joystick (y %.1f -> %.1f)" % [pos_antes.y, player.global_position.y])
-	# Soltar el toque resetea la dirección.
+	# Releasing the touch resets the direction.
 	var suelta := InputEventScreenTouch.new()
 	suelta.index = 0
 	suelta.pressed = false
@@ -2649,8 +2649,8 @@ func _check_tactil_web() -> void:
 	await process_frame
 	_exige(joystick.get("direccion") == Vector2.ZERO, \
 			"soltar el toque no reseteó la dirección del joystick (%s)" % joystick.get("direccion"))
-	# (c) Gate jugando(): en PAUSA (panel de level abierto) el joystick es
-	# inerte aunque reciba el toque directamente.
+	# (c) jugando() gate: in PAUSA (level panel open) the joystick is
+	# inert even receiving the touch directly.
 	_gs.call("set_state", 2) # PAUSA
 	var toque_pausa := InputEventScreenTouch.new()
 	toque_pausa.index = 0
