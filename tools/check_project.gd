@@ -3464,16 +3464,16 @@ func _cementerio2_on_death(_type: String, _pos: Vector2, _es_elite: bool, node: 
 
 # --- T12 (S1): death integrity — EVERY death passes through morir() ----------
 
-## Regla: toda death de enemy pasa por EnemyBase.morir() -> señal death ->
+## Rule: every enemy death passes through EnemyBase.morir() -> death signal ->
 ## GameState.register_kill() + gems (grupo "gems".soltar). La matriz mata
-## cada uno de los 6 types por cada fuente de daño disponible contra enemies
+## each of the 6 types per each damage source available against enemies
 ## (the 5 weapon modes + the 2 area effects of items) and demands: death signal
 ## exactly once (with its type), +1 kill and +1 gem at the enemy's
 ## position. The Spark is pure FX (no damage) and contact damages the player
 ## (not enemies): none damages enemies and none enters the matrix. Besides
-## comprueba la idempotencia del doble daño en el mismo frame (una death,
-## una señal, una kill, una gem) y la ventana spawn + death en el mismo
-## frame (la que el rastreo perezoso del check perdía).
+## checks the idempotency of double damage in the same frame (one death,
+## one signal, one kill, one gem) and the spawn + death in the same
+## frame window (the one the check's lazy tracking lost).
 const FUENTES_DANO_T12: Array = [
 	{"name": "projectile", "weapon": "res://resources/weapons/ping_exe.tres"},
 	{"name": "strike", "weapon": "res://resources/weapons/sudo_strike.tres"},
@@ -3492,11 +3492,11 @@ func _check_integridad_death() -> void:
 	var main = load("res://scenes/main.tscn").instantiate()
 	main.set("run_seed", SEMILLA_FIJA)
 	main.set("skip_menu", true)
-	# El motor se congela INMEDIATAMENTE después de instanciar la escena:
-	# choose_stage (en _ready) deja la stage de campaña activa y reanuda el
-	# árbol (set_state JUGANDO), así que los frames de calentamiento spawnearían
-	# enemies por densidad mínima y contaminarían el recuento de kills/gems
-	# (y sus mas_cercano robarían objetivos a los enemies de prueba).
+	# The engine freezes IMMEDIATELY after instantiating the scene:
+	# choose_stage (in _ready) leaves the campaign stage active and resumes the
+	# tree (set_state JUGANDO), so warm-up frames would spawn
+	# enemies by minimum density and contaminate the kills/gems count
+	# (and their mas_cercano would steal targets from the test enemies).
 	root.add_child(main)
 	_sim_congelar()
 	await process_frame
@@ -3517,17 +3517,17 @@ func _check_integridad_death() -> void:
 		_gs.call("set_state", 0)
 		await process_frame
 		return
-	# Etapa vacía: el spawner no interfiere (sólo existen los enemies de prueba).
+	# Empty stage: the spawner does not interfere (only the test enemies exist).
 	spawner.call("set_stage", load("res://scripts/systems/stage_data.gd").new())
 	player.set("invulnerable", true)
-	# Los pasos se conducen a mano con _sim_paso (el motor va congelado).
+	# Steps are driven by hand with _sim_paso (the engine runs frozen).
 	_sim_recompute_nodes()
-	# (0) Extremo a extremo con la gem real: un enemy a 100 px (fuera del imán de 42 px)
-	# muere por rayo -> el node Gemas real gana exactamente una gem.
+	# (0) End-to-end with the real gem: an enemy at 100 px (outside the 42 px magnet)
+	# dies by beam -> the real Gems node gains exactly one gem.
 	var gems_before_real: int = (gems_real.get("_gems") as Array).size()
 	_check_gem_real(arsenal, pools, grid, player, gems_real, gems_before_real)
-	# La gem real sale del grupo "gems": su recogida por imán contaminaría el
-	# recuento por fuente (el stub de abajo registra cada soltar).
+	# The real gem leaves from the "gems" group: its magnet pickup would contaminate
+	# the per-source count (the stub below registers each drop).
 	gems_real.remove_from_group("gems")
 	var gems := Node2D.new()
 	var stub := GDScript.new()
@@ -3536,11 +3536,11 @@ func _check_integridad_death() -> void:
 	gems.set_script(stub)
 	gems.add_to_group("gems")
 	root.add_child(gems)
-	# (1) Matriz: 6 types × 8 fuentes de daño.
+	# (1) Matrix: 6 types x 8 damage sources.
 	for type in TODOS_ENEMIGOS_FASE3:
 		for fuente in FUENTES_DANO_T12:
 			_check_death_por_fuente(type, fuente, player, pools, grid, arsenal, items, gems)
-	# (2) Doble daño en el mismo frame (idempotencia).
+	# (2) Double damage in the same frame (idempotency).
 	_check_doble_dano(pools, grid, player, arsenal, gems)
 	# Limfooterza.
 	_sim_descongelar()
@@ -3551,8 +3551,8 @@ func _check_integridad_death() -> void:
 	_gs.call("set_state", 0)
 	await process_frame
 
-## Equipa sólo las weapons indicadas (al level máximo, sin cooldown): dispara en
-## el primer tick de física del arsenal.
+## Equips only the indicated weapons (at max level, no cooldown): fires on
+## the arsenal's first physics tick.
 func _equip_weapons(arsenal: Node, paths: Array) -> void:
 	var weapons := []
 	for path in paths:
@@ -3560,10 +3560,10 @@ func _equip_weapons(arsenal: Node, paths: Array) -> void:
 		weapons.append({"data": data, "path": str(path), "level": data.max_level(), "cooldown": 0.0})
 	arsenal.set("weapons", weapons)
 
-## (0) Extremo a extremo con la gem real (node Gemas de main.tscn, grupo "gems").
-## Fuente: RAYO (beam que apunta exacto, sin abanico de projectiles) y enemy
-## a 100 px: dentro del rango del rayo (140+) y fuera del imán de gems (42 px)
-## para que la gem soltada no sea recogida durante la comprobación.
+## (0) End-to-end with the real gem (Gemas node of main.tscn, group "gems").
+## Source: BEAM (beam aiming exact, no projectile fan) and enemy
+## at 100 px: inside the beam range (140+) and outside the gem magnet (42 px)
+## so the dropped gem is not picked during the check.
 func _check_gem_real(arsenal: Node, pools: Node, grid: Node, player: Node,
 		gems_real: Node, gems_before: int) -> void:
 	var sub: Node = pools.get_node_or_null("Pool_worm")
@@ -3593,15 +3593,15 @@ func _check_gem_real(arsenal: Node, pools: Node, grid: Node, player: Node,
 	var gems_after: int = (gems_real.get("_gems") as Array).size()
 	_exige(gems_after == gems_before + 1, \
 			"T12: la death no soltó una gem real (%d -> %d)" % [gems_before, gems_after])
-	# La secuencia de death termina y el node vuelve al pool (sin fugas).
+	# The death sequence ends and the node returns to the pool (no leaks).
 	for i in 60:
 		_sim_paso()
 	_exige(not (sub.call("nodes_in_use") as Array).has(e), \
 			"T12: el worm de la gem real no volvió al pool")
 
-## (1) Un type de enemy muerto por una fuente de daño: exige señal death
-## una vez (con su type), +1 kill, +1 gem en la posición del enemy y el
-## retorno del node al pool tras la secuencia de death.
+## (1) One enemy type killed by one damage source: demands death signal
+## once (with its type), +1 kill, +1 gem at the enemy's position and the
+## node return to the pool after the death sequence.
 func _check_death_por_fuente(type: String, fuente: Dictionary, player: Node,
 		pools: Node, grid: Node, arsenal: Node, items: Node, gems: Node) -> void:
 	var sub: Node = pools.get_node_or_null("Pool_" + type)
@@ -3616,9 +3616,9 @@ func _check_death_por_fuente(type: String, fuente: Dictionary, player: Node,
 	e.connect("death", func(t: String, _p: Vector2, _el: bool) -> void: senal.append(t))
 	var kills_before := int(_gs.get("kills"))
 	var gems_antes: int = (gems.get("soltadas") as Array).size()
-	# Vida 8 (el ransomware élite parte con x8: 64): la matriz prueba el flujo
-	# de death por fuente, no el balance (las stats reales las cubre
-	# _check_enemy). Inmóvil (speed 0) para posición determinista.
+	# Health 8 (the elite ransomware starts with x8: 64): the matrix tests the
+	# per-source death flow, not the balance (real stats are covered by
+	# _check_enemy). Immovable (speed 0) for deterministic position.
 	var pos: Vector2 = player.global_position + Vector2(24.0, 0.0)
 	e.call("reset", pos, {"health": 8.0, "speed": 0.0, "dano_contacto": 0.0,
 			"grid": grid, "player": player, "pool": sub})
@@ -3649,22 +3649,22 @@ func _check_death_por_fuente(type: String, fuente: Dictionary, player: Node,
 		var pos_gem: Vector2 = soltadas[gems_antes]
 		_exige(pos_gem.distance_to(pos) < 1.0, \
 				"T12: %s: la gem cayó en %s (enemy en %s)" % [name, pos_gem, pos])
-	# El node vuelve al pool tras la secuencia de death (sin fugas).
+	# The node returns to the pool after the death sequence (no leaks).
 	for i in 60:
 		_sim_paso()
 	_exige(not (sub.call("nodes_in_use") as Array).has(e), \
 			"T12: %s: el node no volvió al pool" % name)
 
-## (2) Doble daño en el mismo frame: el flujo de death es idempotente — una
-## death, una señal, una kill y una gem, aunque el enemy reciba varios
-## daños antes de que nadie lo observe (ventana del race del rastreo perezoso).
+## (2) Double damage in the same frame: the death flow is idempotent — one
+## death, one signal, one kill and one gem, even if the enemy receives several
+## damages before anyone observes it (race window of the lazy tracking).
 func _check_doble_dano(pools: Node, grid: Node, player: Node,
 		arsenal: Node, gems: Node) -> void:
 	var sub: Node = pools.get_node_or_null("Pool_worm")
 	if sub == null:
 		fallos.append("T12: sin sub-pool de worm para el doble daño")
 		return
-	# (a) Dos daños letales consecutivos sin ningún tick del motor en medio.
+	# (a) Two consecutive lethal damages without any engine tick in between.
 	var e: Node2D = sub.call("request")
 	if e == null:
 		fallos.append("T12: el sub-pool de worm está agotado (doble daño a)")
@@ -3682,14 +3682,14 @@ func _check_doble_dano(pools: Node, grid: Node, player: Node,
 	_exige(senal_a.size() == 1, "T12 doble daño: la señal se emitió %d veces (esperaba 1)" % senal_a.size())
 	_exige(int(_gs.get("kills")) == kills_before + 1, "T12 doble daño: la kill no se registró")
 	_exige((gems.get("soltadas") as Array).size() == gems_antes + 1, "T12 doble daño: no se soltó gem")
-	# (b) morir() repetido tras la death: ninguna segunda señal.
+	# (b) Repeated morir() after the death: no second signal.
 	e.call("morir")
 	_exige(senal_a.size() == 1, "T12 doble daño: morir() repetido emitió otra señal")
 	for i in 60:
 		_sim_paso()
-	# (c) Spawn + death en el mismo frame: la ventana en que el rastreo
-	# perezoso del check perdía señales (death antes de cualquier observe
-	# del node). Señal, kill y gem se emiten sin un solo frame de por medio.
+	# (c) Spawn + death in the same frame: the window in which the check's lazy
+	# tracking lost signals (death before any observe
+	# of the node). Signal, kill and gem are emitted without a single frame in between.
 	var e2: Node2D = sub.call("request")
 	if e2 == null:
 		fallos.append("T12: el sub-pool de worm está agotado (doble daño c)")
