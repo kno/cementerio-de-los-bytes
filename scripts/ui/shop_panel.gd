@@ -22,10 +22,16 @@ func _build() -> void:
 	fondo.mouse_filter = Control.MOUSE_FILTER_STOP
 	fondo.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(fondo)
+	var margen := MarginContainer.new()
+	margen.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(margen)
+	var centro := CenterContainer.new()
+	centro.set_anchors_preset(Control.PRESET_FULL_RECT)
+	margen.add_child(centro)
 	var ventana := PanelContainer.new()
 	ventana.set_anchors_preset(Control.PRESET_CENTER)
 	ventana.custom_minimum_size = Vector2(168, 0)
-	add_child(ventana)
+	centro.add_child(ventana)
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 4)
 	ventana.add_child(col)
@@ -50,7 +56,7 @@ func _build() -> void:
 		cerrado.emit())
 	col.add_child(_boton_cerrar)
 	_refresh()
-	UIManager.apply_safe_area(ventana)
+	UIManager.apply_safe_area(margen)
 
 ## Rebuilds the list from resources/shop/*.tres and the persisted levels.
 func _refresh() -> void:
