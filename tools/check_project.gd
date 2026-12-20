@@ -2720,7 +2720,7 @@ func _check_joystick_canvas() -> void:
 			"_pos_en_canvas(button.position)", "_pos_en_canvas(m.position)"]:
 		_exige(fuente.contains(str(trecho)), \
 				"T12d: touch_joystick.gd sin %s (las tres paths deben pasar por el helper _pos_en_canvas)" % str(trecho))
-	# (b) Integración táctil por la path real (_input vía parse_input_event).
+	# (b) Touch integration via the real path (_input via parse_input_event).
 	var plat: Node = root.get_node_or_null("Platform")
 	if plat != null and "_touch_cache" in plat:
 		plat.set("_touch_cache", true)
@@ -2744,18 +2744,18 @@ func _check_joystick_canvas() -> void:
 	var ct: Transform2D = vp.get_canvas_transform()
 	var radius: float = float(joystick.get("_radius"))
 	print("   transform canvas vivo: %s (escala %.2f)" % [ct, ct.get_scale().x])
-	# Oyente de posiciones entregadas: el pipeline headless pre-convierte las
-	# posiciones inyectadas (escala entera ventana/viewport) antes de _input,
-	# y la ct del canvas puede cambiar entre frames (artefacto headless no
-	# determinista): se captura posición + ct por event.
+	# Listener of delivered positions: the headless pipeline pre-converts the
+	# injected positions (integer window/viewport scale) before _input,
+	# and the canvas ct can change between frames (non-deterministic headless
+	# artifact): position + ct per event are captured.
 	var oyente := Node.new()
 	var oyente_script := GDScript.new()
 	oyente_script.source_code = "extends Node\nvar capturas: Array = []\nfunc _input(event: InputEvent) -> void:\n\tif event is InputEventScreenTouch:\n\t\tcapturas.append([(event as InputEventScreenTouch).position, get_viewport().get_canvas_transform()])\n\telif event is InputEventScreenDrag:\n\t\tcapturas.append([(event as InputEventScreenDrag).position, get_viewport().get_canvas_transform()])\n"
 	oyente_script.reload()
 	oyente.set_script(oyente_script)
 	root.add_child(oyente)
-	# Toque abajo + arrastre: origin y stick deben ser la posición entregada
-	# pasada por el helper (ct_inv), con el delta saturado al radius.
+	# Touch down + drag: origin and stick must be the delivered position
+	# passed through the helper (ct_inv), with the delta saturated to the radius.
 	var pos_toque := Vector2(270, 480)
 	var toque := InputEventScreenTouch.new()
 	toque.index = 0
@@ -2792,9 +2792,9 @@ func _check_joystick_canvas() -> void:
 		_exige(dir_real.is_equal_approx(dir_esperada), \
 				"T12b: la dirección no es stick/radius en espacio canvas (real %s, esperada %s)" \
 				% [dir_real, dir_esperada])
-	# (c) Ruta ratón-web: _input_ratón directo (is_web no es falseable aquí y
-	# la llamada directa no pasa por el pipeline de entrada). Región síncrona:
-	# la ct releída aquí es la que verá el script en cada llamada.
+	# (c) Mouse-web path: direct _input_ratón (is_web is not falseable here and
+	# the direct call does not pass through the input pipeline). Synchronous region:
+	# the ct re-read here is the one the script will see on each call.
 	joystick.call("reiniciar")
 	var ct_c: Transform2D = joystick.get_viewport().get_canvas_transform()
 	var ct_c_inv := ct_c.affine_inverse()
@@ -2831,10 +2831,10 @@ func _check_joystick_canvas() -> void:
 	main.queue_free()
 	await process_frame
 
-## (a) Unitario de la conversión con transformaciones sintéticas: la escala
-## headless es 1 (identidad) y el desplazamiento no es reproducible headless
-## directamente; escala 3 sin offset y con offset ejercitan la matemática
-## ventana -> canvas que aplica el fix (ventana 540x960 -> viewport 180x320:
+## (a) Unit test of the conversion with synthetic transforms: the headless
+## scale is 1 (identity) and the offset is not reproducible headless
+## directly; scale 3 without offset and with offset exercise the
+## window -> canvas math the fix applies (window 540x960 -> viewport 180x320:
 ## ventana (270,480) debe dar viewport (90,160)).
 func _check_ventana_a_canvas_unitario(s: Object) -> void:
 	var t_x3 := Transform2D(Vector2(3, 0), Vector2(0, 3), Vector2.ZERO)
@@ -2846,18 +2846,18 @@ func _check_ventana_a_canvas_unitario(s: Object) -> void:
 	var r_off = s.call("ventana_a_canvas", Vector2(270, 480), t_x3_off)
 	_exige(r_off is Vector2 and (r_off as Vector2).is_equal_approx(Vector2(60, 160)), \
 			"T12a: ventana_a_canvas escala 3+offset dio %s (esperado (60,160))" % str(r_off))
-	# Identidad (headless/escritorio sin stretch): la posición pasa intacta.
+	# Identity (headless/desktop without stretch): the position passes intact.
 	var r_id = s.call("ventana_a_canvas", Vector2(123, 456), Transform2D())
 	_exige(r_id is Vector2 and (r_id as Vector2) == Vector2(123, 456), \
 			"T12a: ventana_a_canvas con identidad alteró la posición (%s)" % str(r_id))
-	# Ida y vuelta: transformación * ventana_a_canvas(p) == p (sin deriva).
+	# Round trip: transform * ventana_a_canvas(p) == p (no drift).
 	var r_rt = s.call("ventana_a_canvas", Vector2(333, 777), t_x3_off)
 	var rt: Vector2 = t_x3_off * (r_rt as Vector2) if r_rt is Vector2 else Vector2.ZERO
 	_exige(r_rt is Vector2 and rt.is_equal_approx(Vector2(333, 777)), \
 			"T12a: ida y vuelta ventana->canvas->ventana no cierra (%s)" % str(rt))
 
-# --- Bugfix cementerio de los bytes (T10, S1-S4): dirección fantasma tras el
-# --- panel de level, origin del rayo Scan_Beam, background infinito y bosses reales.
+# --- cemetery bugfix (T10, S1-S4): ghost direction after the
+# --- level panel, Scan_Beam ray origin, infinite background and real bosses.
 
 func _check_cementerio() -> void:
 	print("-- Bugfix cementerio (T10): S1 dirección, S2 rayo, S3 background, S4 bosses --")
@@ -2867,12 +2867,12 @@ func _check_cementerio() -> void:
 	await _check_cementerio_s4_placa()
 	await _check_cementerio_s4_nucleo()
 
-## (S1) Al close el panel de level la dirección del joystick debe quedar
-## reseteada: el soltado del toque/ratón ocurrido durante la pausa no llega al
-## joystick (node pausable), así que la última dirección quedaba pegada y el
-## player seguía avanzando al reanudar. Se abre el panel con el toque aún
-## mantenido (sin enviar soltado, como en el bug real) y se exige: dirección
-## cero y player quieto sin toque nuevo.
+## (S1) When the level panel closes the joystick direction must stay
+## reset: the touch/mouse release occurring during the pause does not reach
+## the joystick (pausable node), so the last direction stayed stuck and the
+## player kept moving on resume. The panel is opened with the touch still
+## held (no release sent, as in the real bug) and demanded: zero direction
+## and quiet player without a new touch.
 func _check_cementerio_s1() -> void:
 	var plat: Node = root.get_node_or_null("Platform")
 	if plat != null and "_touch_cache" in plat:
@@ -2896,8 +2896,8 @@ func _check_cementerio_s1() -> void:
 	player.set("invulnerable", true)
 	_gs.call("new_run", SEMILLA_FIJA)
 	await process_frame
-	# Toque + arrastre to arriba: el joystick registra dirección y el
-	# player starts a moverse (el toque queda MANTENIDO a propósito).
+	# Touch + drag up: the joystick registers direction and the
+	# player starts moving (the touch stays HELD on purpose).
 	var toque := InputEventScreenTouch.new()
 	toque.index = 0
 	toque.pressed = true
@@ -2910,18 +2910,18 @@ func _check_cementerio_s1() -> void:
 	await process_frame
 	_exige(joystick.get("direccion").length() > 0.5, \
 			"S1: el joystick no registró el arrastre de prueba")
-	# El panel de level se abre con el toque aún mantenido; el soltado durante
-	# la pausa no se envía (es justo el event que se perdía en el bug).
+	# The level panel opens with the touch still held; the release during
+	# the pause is not sent (it is exactly the event lost in the bug).
 	_gs.call("gain_xp", int(_gs.call("xp_necesaria")))
 	await process_frame
 	_exige(bool(panel.call("is_open")), "S1: el panel no se abrió al raise de level")
 	panel.call("aceptar_primera_para_prueba")
 	await process_frame
 	_exige(bool(_gs.call("jugando")), "S1: el juego no se reanudó tras aceptar la mejora")
-	# (a) La dirección del joystick debe quedar a cero (antes del fix pegaba).
+	# (a) The joystick direction must stay at zero (before the fix it stuck).
 	_exige(joystick.get("direccion") == Vector2.ZERO, \
 			"S1: la dirección del joystick persiste tras close el panel (%s)" % str(joystick.get("direccion")))
-	# (b) Sin toque nuevo, el player no debe moverse.
+	# (b) Without a new touch, the player must not move.
 	var pos_cierre: Vector2 = player.global_position
 	await _cementerio_frames(panel, 30)
 	var deriva: float = pos_cierre.distance_to(player.global_position)
@@ -2931,8 +2931,8 @@ func _check_cementerio_s1() -> void:
 	main.queue_free()
 	await process_frame
 
-## (S2) El origin del rayo Scan_Beam debe seguir al player mientras el rayo
-## está active (antes se fijaba a la posición del disparo). Fuego determinista
+## (S2) The Scan_Beam ray origin must follow the player while the ray
+## is active (before it was fixed to the fire position). Deterministic fire
 ## without tree ticks between steps: enemy at 40 px, manual shot, move the
 ## player 120 px and check the origin updated.
 func _check_cementerio_s2() -> void:
@@ -3286,15 +3286,15 @@ func _cementerio2_text_crudo(node: Node, path: String, claves: Dictionary) -> vo
 ## T12/S1: the tracking is PRE-CONNECTED to all sub-pool instances
 ## before the simulation (lazy wiring at first observation
 ## lost death emissions earlier than the node's first sample) and the
-## simulación es de paso fijo determinista (T12/S3, sin pacing real).
+## simulation is deterministic fixed-step (T12/S3, without real pacing).
 func _check_cementerio2_s2() -> void:
 	_gs.call("set_state", 0)
 	_gs.set("stage_solicitada", 2) # stage 3 de la campaña: Nube
 	var main = load("res://scenes/main.tscn").instantiate()
 	main.set("run_seed", SEMILLA_NUBE)
 	main.set("skip_menu", true)
-	# El motor se congela INMEDIATAMENTE (choose_stage reanuda el árbol en
-	# set_state): cualquier frame del motor antes del paso fijo movería a los
+	# The engine freezes IMMEDIATELY (choose_stage resumes the tree in
+	# set_state): any engine frame before the fixed step would move the
 	# enemies y avanzaría el time con el delta real (pacing) y rompería la
 	# reproducibilidad (T12/S3).
 	root.add_child(main)
@@ -3319,7 +3319,7 @@ func _check_cementerio2_s2() -> void:
 	for type in pools.call("types"):
 		var sub_antes: Node = pools.get_node_or_null("Pool_" + str(type))
 		totales_antes[str(type)] = int(sub_antes.get("total")) if sub_antes != null else -1
-	# --- Arnés de rastreo ---------------------------------------------------
+	# --- Tracking harness ---------------------------------------------------
 	var en_uso_antes := {} # instance_id -> {"type": String, "node": Node}
 	var devueltos_sin_death: Array = []
 	var invisibles: Array = []
@@ -3330,8 +3330,8 @@ func _check_cementerio2_s2() -> void:
 	var muestras_visible := 0
 	_s2_muertos.clear()
 	_s2_deaths_total = 0
-	# PRE-CONEXIÓN (T12/S1): la señal death se cablea a TODAS las instancias
-	# de los sub-pools ANTES de la simulación. El rastreo perezoso anterior
+	# PRE-CONNECTION (T12/S1): the death signal is wired to ALL sub-pool
+	# instances BEFORE the simulation. The previous lazy tracking
 	# (conectar en la primera observación del node) perdía emisiones de
 	# enemies que morían antes de su primera muestra (spawn + death en el
 	# mismo frame): "deaths con señal != kills" y devoluciones al pool
