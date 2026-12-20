@@ -1,14 +1,14 @@
 class_name Arsenal
 extends Node2D
-## Arsenal equipado (Fase 2): weapons y passives del player.
-## - Dispara all las weapons con sus propios enfriamientos, usando la rejilla
-##   espacial para TODAS las consultas weapon<->enemy y los pools de
-##   projectiles/waves/sparks (nada de instantiate/free en caliente).
-## - Agrega los efectos acumulativos de los passives sobre las estadísticas
-##   (daño, cadencia, speed de projectile, penetración, projectiles extra,
-##   radius de imán y health máxima).
-## - Aplica evoluciones (weapon base + passive requerido al level máximo).
-## Se autoequipa Ping.exe al entrar al árbol.
+## Equipped arsenal (Phase 2): the player's weapons and passives.
+## - Fires all weapons with their own cooldowns, using the spatial
+##   grid for ALL weapon<->enemy queries and the projectiles/waves/
+##   sparks pools (no instantiate/free in hot paths).
+## - Aggregates the passives' cumulative effects over the stats
+##   (damage, rate, projectile speed, penetration, extra projectiles,
+##   magnet radius and max health).
+## - Applies evolutions (base weapon + required passive at max level).
+## Auto-equips Ping.exe on entering the tree.
 
 signal arsenal_cambiado
 signal stats_cambiados
@@ -23,7 +23,7 @@ const DURACION_RAYO := 0.12 # s que se ve el beam de Scan_Beam
 var weapons: Array = [] # [{data: WeaponData, path: String, level: int, cooldown: float}]
 var passives: Array = [] # [{data: PassiveData, path: String, level: int}]
 
-# Estadísticas agregadas de los passives (se recalculan al cambiar el arsenal).
+# Aggregated stats from the passives (recalculated when the arsenal changes).
 var dano_mult := 1.0
 var cadencia_mult := 1.0
 var vel_proj_mult := 1.0
@@ -39,9 +39,9 @@ var _sparks: NodePool
 var _drone: Sprite2D
 var _rayo: Line2D
 var _rayo_t := 0.0
-## Dirección y alcance del rayo active: mientras _rayo_t > 0 el origin del
-## beam se re-escribe cada tick desde la posición actual del player
-## (bugfix cementerio S2: antes el origin se fijaba al disparar).
+## Direction and range of the active beam: while _rayo_t > 0 the beam
+## origin is rewritten each tick from the player's current position
+## (cemetery bugfix S2: before, the origin was fixed at fire time).
 var _rayo_dir := Vector2.ZERO
 var _rayo_rango := 0.0
 var _drone_ang := 0.0
@@ -53,7 +53,7 @@ func _ready() -> void:
 	add_to_group("arsenal")
 	add_to_group("world")
 	_rng.randomize() # valor por defecto; la run lo siembra con seed()
-	# Visuales persistentes creados aquí una sola vez (no en caliente).
+	# Persistent visuals created here once (not in hot paths).
 	_drone = Sprite2D.new()
 	_drone.visible = false
 	_drone.texture = load("res://assets/sprites/projectile_drone.png")
@@ -63,15 +63,15 @@ func _ready() -> void:
 	_rayo.width = 2.0
 	_rayo.visible = false
 	add_child(_rayo)
-	# Arsenal inicial: Ping.exe.
+	# Initial arsenal: Ping.exe.
 	_add_weapon(load(RUTA_PING))
 
-## Lo llama GameState.new_run (grupo "world") con la seed de la
-## run: las tiradas de crítico de ring/rayo son deterministas en el check.
+## Called by GameState.new_run (group "world") with the run seed:
+## ring/beam critical rolls are deterministic in the check.
 func reseed(seed: int) -> void:
 	_rng.seed = seed + 505
 
-## Lo llama player.gd al configurar la run.
+## Called by player.gd when configuring the run.
 func configurar(grid: SpatialGrid, projectiles: NodePool, waves: NodePool, sparks: NodePool) -> void:
 	_grid = grid
 	_projectiles = projectiles
@@ -125,7 +125,7 @@ func raise_passive(data: PassiveData) -> bool:
 			return true
 	return false
 
-## Evolución: reemplaza el weapon base por su evolución (manhas el hueco).
+## Evolution: replaces the base weapon with its evolution (keeps the slot).
 func apply_evolucion(evo: WeaponData) -> bool:
 	if evo == null:
 		return false
@@ -138,7 +138,7 @@ func apply_evolucion(evo: WeaponData) -> bool:
 			return true
 	return false
 
-## Resumen para el roll: [{path, level, max_level}, ...].
+## Summary for the roll: [{path, level, max_level}, ...].
 func weapons_resumen() -> Array:
 	var out: Array = []
 	for a in weapons:
@@ -151,7 +151,7 @@ func passives_resumen() -> Array:
 		out.append({"path": p.path, "level": p.level, "max_level": p.data.max_level})
 	return out
 
-## Evolución lista para ofrecerse (weapon base + passive al máximo); null si no.
+## Evolution ready to be offered (base weapon + passive at max); null if none.
 func evolucion_lista():
 	for a in weapons:
 		var d: WeaponData = a.data
@@ -223,8 +223,8 @@ func _physics_process(delta: float) -> void:
 		if _rayo_t <= 0.0:
 			_rayo.visible = false
 		else:
-			# Bugfix cementerio S2: el origin del rayo sigue al player
-			# mientras el rayo está active (antes quedaba fijo al disparo).
+			# Cemetery bugfix S2: the beam origin follows the player
+			# while the beam is active (before it stayed fixed at fire time).
 			_rayo.points = PackedVector2Array([global_position, \
 					global_position + _rayo_dir * _rayo_rango])
 	for i in weapons.size():
@@ -251,7 +251,7 @@ func _physics_process(delta: float) -> void:
 				if _disparo_drone(entry, st):
 					entry.cooldown = 1.0 / maxf(0.05, st.cadencia)
 
-## PROYECTIL: vuelo recto al enemy más cercano (Ping.exe, Sudo_Strike).
+## PROJECTILE: straight flight to the nearest enemy (Ping.exe, Sudo_Strike).
 func _disparo_projectile(entry: Dictionary, st: WeaponStats) -> bool:
 	if _projectiles == null:
 		return false
@@ -272,7 +272,7 @@ func _disparo_projectile(entry: Dictionary, st: WeaponStats) -> bool:
 	AudioManager.play_sfx(data.sfx, 3)
 	return true
 
-## ANILLO: daño de aura alrededor del player + ring visual.
+## RING: aura damage around the player + visual ring.
 func _disparo_ring(entry: Dictionary, st: WeaponStats) -> bool:
 	var cerca: Array[Node2D] = _grid.consultar_circulo(global_position, st.radius)
 	if cerca.is_empty():
@@ -289,7 +289,7 @@ func _disparo_ring(entry: Dictionary, st: WeaponStats) -> bool:
 	AudioManager.play_sfx(entry.data.sfx, 3)
 	return true
 
-## ONDA: wave expansiva que daña y aturde (el daño lo aplica OndaEfecto).
+## WAVE: expanding wave that damages and stuns (damage applied by WaveEffect).
 func _disparo_wave(entry: Dictionary, st: WeaponStats) -> bool:
 	if _waves == null:
 		return false
@@ -299,7 +299,7 @@ func _disparo_wave(entry: Dictionary, st: WeaponStats) -> bool:
 	AudioManager.play_sfx(entry.data.sfx, 3)
 	return true
 
-## RAYO: beam al enemy más cercano; atraviesa hasta penetración enemies.
+## BEAM: beam to the nearest enemy; pierces up to penetration enemies.
 func _disparo_rayo(entry: Dictionary, st: WeaponStats) -> bool:
 	var objetivo := _grid.mas_cercano(global_position, st.rango)
 	if objetivo == null:
@@ -325,8 +325,8 @@ func _disparo_rayo(entry: Dictionary, st: WeaponStats) -> bool:
 				break
 		if hits >= max_hits:
 			break
-	# Visual: beam corto to la dirección; el origin seguirá al player
-	# cada tick mientras el beam esté active (bloque _physics_process).
+	# Visual: short beam toward the direction; the origin will follow the
+	# player each tick while the beam is active (_physics_process block).
 	_rayo_dir = dir
 	_rayo_rango = st.rango
 	_rayo.points = PackedVector2Array([global_position, global_position + dir * st.rango])
@@ -336,7 +336,7 @@ func _disparo_rayo(entry: Dictionary, st: WeaponStats) -> bool:
 	AudioManager.play_sfx(entry.data.sfx, 3)
 	return true
 
-## DRON: drone orbital que dispara al enemy más cercano.
+## DRONE: orbital drone that fires at the nearest enemy.
 func _disparo_drone(entry: Dictionary, st: WeaponStats) -> bool:
 	if _projectiles == null:
 		return false

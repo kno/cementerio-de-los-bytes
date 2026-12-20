@@ -1,10 +1,10 @@
 class_name ArsenalRutas
 extends RefCounted
-## Registro de las paths de los recursos de weapons y passives del juego
-## (Fase 2). Lo usan el panel de level y las comprobaciones headless para
-## conocer el arsenal completo sin cargar los recursos.
+## Registry of the game's weapon and passive resource paths
+## (Phase 2). Used by the level panel and the headless checks to
+## know the full arsenal without loading the resources.
 
-## Las 6 weapons base (las que ofrece el roll como "weapon nueva").
+## The 6 base weapons (the ones the roll offers as a "new weapon").
 const BASE := [
 	"res://resources/weapons/ping_exe.tres",
 	"res://resources/weapons/firewall_dll.tres",
@@ -14,7 +14,7 @@ const BASE := [
 	"res://resources/weapons/sudo_strike.tres",
 ]
 
-## Las 6 weapons base + las 4 evoluciones.
+## The 6 base weapons + the 4 evolutions.
 const TODAS := [
 	"res://resources/weapons/ping_exe.tres",
 	"res://resources/weapons/firewall_dll.tres",
@@ -28,7 +28,7 @@ const TODAS := [
 	"res://resources/weapons/deep_scan.tres",
 ]
 
-## Los 6 passives.
+## The 6 passives.
 const TODOS := [
 	"res://resources/passives/ram_extra.tres",
 	"res://resources/passives/cpu_overclock.tres",

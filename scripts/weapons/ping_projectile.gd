@@ -1,10 +1,10 @@
 extends Node2D
-## Proyectil de las weapons modo PROYECTIL (Ping.exe, Sudo_Strike y disparos del
-## Antivirus_Drone): vuelo recto con subpasos (sin tunneling a delta alto),
-## estela y brillo del color del weapon. Impacta vía rejilla espacial y aplica
-## daño con crítico. Lo gestiona un NodePool.
-## Fase 2: recibe WeaponStats del level del weapon más los multiplicadores
-## agregados de los passives (daño, speed, penetración).
+## Projectile of PROYECTIL-mode weapons (Ping.exe, Sudo_Strike and
+## Antivirus_Drone shots): straight flight with substeps (no tunneling at
+## high delta), trail and glow in the weapon color. Hits via the spatial
+## grid and applies damage with critical. Managed by a NodePool.
+## Phase 2: receives WeaponStats from the weapon level plus the
+## aggregated multipliers from the passives (damage, speed, penetration).
 
 const PASO_MAX := 6.0
 const ALCANCE := 420.0
@@ -37,13 +37,13 @@ func _ready() -> void:
 	_estela.width = 1.5
 	_estela.z_index = -1
 
-## Lo llama GameState.new_run (grupo "world") con la seed de la
-## run: las tiradas de crítico son deterministas en la simulación del check.
+## Called by GameState.new_run (group "world") with the run seed:
+## critical rolls are deterministic in the check simulation.
 func reseed(seed: int) -> void:
 	_rng.seed = seed + 404
 
-## Lo llama el Arsenal al disparar. `texture` optional: la del weapon
-## (texture_projectile); null conserva la de Ping.exe.
+## Called by the Arsenal when firing. `texture` optional: the weapon's
+## (texture_projectile); null keeps Ping.exe's.
 func iniciar(pos: Vector2, dir: Vector2, stats: WeaponStats, dano_mult: float, \
 		vel_mult: float, pen_bonus: int, grid: SpatialGrid, pool: NodePool, \
 		texture: Texture2D = null) -> void:
@@ -71,7 +71,7 @@ func iniciar(pos: Vector2, dir: Vector2, stats: WeaponStats, dano_mult: float, \
 func _process(delta: float) -> void:
 	if _st == null or _grid == null:
 		return
-	# Subpasos: el projectile nunca ignora enemies aunque el delta sea alto.
+	# Substeps: the projectile never ignores enemies even at high delta.
 	var restante := _st.speed * _vel_mult * delta
 	while restante > 0.0:
 		var paso := minf(PASO_MAX, restante)

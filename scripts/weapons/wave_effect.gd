@@ -1,8 +1,8 @@
 extends Node2D
-## Onda expansiva (Pulso EMP y su evolución Blackout; también el ring visual
-## de Firewall.dll con daño 0). Crece de radius y va dañando/aturdiendo a cada
-## enemy una sola vez a medida que la alcanza, usando la rejilla espacial.
-## La gestiona un NodePool: nada de instantiate/free en caliente.
+## Expanding wave (Pulso EMP and its evolution Blackout; also Firewall.dll's
+## visual ring with 0 damage). Grows in radius and damages/stuns each
+## enemy once as it reaches them, using the spatial grid.
+## Managed by a NodePool: no instantiate/free in hot paths.
 
 var _grid: SpatialGrid
 var _pool: NodePool
@@ -25,12 +25,12 @@ func _ready() -> void:
 	_sprite.texture = load("res://assets/sprites/wave_ring.png")
 	set_process(false) # el pool lo activa al request el node
 
-## Lo llama GameState.new_run (grupo "world") con la seed de la
-## run: las tiradas de crítico de la wave son deterministas en el check.
+## Called by GameState.new_run (group "world") with the run seed:
+## wave critical rolls are deterministic in the check.
 func reseed(seed: int) -> void:
 	_rng.seed = seed + 606
 
-## Lo llama el Arsenal al disparar la wave.
+## Called by the Arsenal when firing the wave.
 func iniciar(pos: Vector2, grid: SpatialGrid, pool: NodePool, radius_max: float, \
 		vel: float, dano: float, aturdir: float, color: Color, \
 		prob_crit: float, mult_crit: float) -> void:
@@ -59,8 +59,8 @@ func _process(delta: float) -> void:
 	if _radius >= _radius_max:
 		_return_()
 
-## Daña (y aturde) los enemies dentro del radius actual de la wave; cada uno
-## sólo una vez (lista _acertados, reutilizada sin asignar cada frame).
+## Damages (and stuns) enemies inside the wave's current radius; each
+## only once (_acertados list, reused without allocating each frame).
 func _danar_cerca() -> void:
 	var cerca: Array[Node2D] = _grid.consultar_circulo(global_position, _radius)
 	for e in cerca:
