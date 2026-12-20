@@ -5,9 +5,9 @@
 [resource]
 script = ExtResource("1")
 id = "cpu_overclock"
-nombre_clave = "PASIVO_CPU"
-descripcion_clave = "DESC_CPU_OVERCLOCK"
-icono = "res://assets/ui/icono_pasivo_cpu.png"
+name_clave = "PASIVO_CPU"
+description_clave = "DESC_CPU_OVERCLOCK"
+icono = "res://assets/ui/icono_passive_cpu.png"
 max_level = 5
 efecto = 2
 valor = 0.08

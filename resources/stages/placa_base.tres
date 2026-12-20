@@ -4,122 +4,122 @@
 
 [resource]
 script = ExtResource("1_sacwi")
-nombre_clave = "STAGE_PLACA_BASE"
-ruta_tileset = "res://assets/tilesets/placa_base.png"
+name_clave = "STAGE_PLACA_BASE"
+path_tileset = "res://assets/tilesets/placa_base.png"
 duracion_segundos = 540
 tramos = [{
 "densidad_min": 10.0,
-"eventos": [],
+"events": [],
 "intervalo_spawn": 1.3,
 "minuto_desde": 0,
 "roster": [{
 "cantidad_lote": 2,
 "elite": false,
 "peso": 10.0,
-"tipo": "worm"
+"type": "worm"
 }]
 }, {
 "densidad_min": 16.0,
-"eventos": ["pantallazo_azul"],
+"events": ["pantallazo_azul"],
 "intervalo_spawn": 1.1,
 "minuto_desde": 2,
 "roster": [{
 "cantidad_lote": 2,
 "elite": false,
 "peso": 8.0,
-"tipo": "worm"
+"type": "worm"
 }, {
 "cantidad_lote": 1,
 "elite": false,
 "peso": 4.0,
-"tipo": "popup"
+"type": "popup"
 }, {
 "cantidad_lote": 3,
 "elite": false,
 "peso": 5.0,
-"tipo": "spam"
+"type": "spam"
 }]
 }, {
 "densidad_min": 22.0,
-"eventos": ["lluvia_popups"],
+"events": ["lluvia_popups"],
 "intervalo_spawn": 0.95,
 "miniboss": {
 "cantidad": 1,
 "minuto": 4.0,
-"tipo": "ransomware"
+"type": "ransomware"
 },
 "minuto_desde": 4,
 "roster": [{
 "cantidad_lote": 2,
 "elite": false,
 "peso": 8.0,
-"tipo": "worm"
+"type": "worm"
 }, {
 "cantidad_lote": 3,
 "elite": false,
 "peso": 5.0,
-"tipo": "spam"
+"type": "spam"
 }, {
 "cantidad_lote": 1,
 "elite": false,
 "peso": 3.0,
-"tipo": "bug"
+"type": "bug"
 }]
 }, {
 "densidad_min": 30.0,
-"eventos": ["sobrecarga"],
+"events": ["sobrecarga"],
 "intervalo_spawn": 0.8,
 "minuto_desde": 6,
 "roster": [{
 "cantidad_lote": 2,
 "elite": false,
 "peso": 7.0,
-"tipo": "worm"
+"type": "worm"
 }, {
 "cantidad_lote": 1,
 "elite": false,
 "peso": 2.0,
-"tipo": "trojan"
+"type": "trojan"
 }, {
 "cantidad_lote": 2,
 "elite": false,
 "peso": 4.0,
-"tipo": "popup"
+"type": "popup"
 }, {
 "cantidad_lote": 4,
 "elite": false,
 "peso": 5.0,
-"tipo": "spam"
+"type": "spam"
 }, {
 "cantidad_lote": 2,
 "elite": false,
 "peso": 3.0,
-"tipo": "bug"
+"type": "bug"
 }]
 }, {
 "densidad_min": 38.0,
-"eventos": ["pantallazo_azul", "lluvia_popups"],
+"events": ["pantallazo_azul", "lluvia_popups"],
 "intervalo_spawn": 0.65,
 "minuto_desde": 8,
 "roster": [{
 "cantidad_lote": 2,
 "elite": false,
 "peso": 6.0,
-"tipo": "worm"
+"type": "worm"
 }, {
 "cantidad_lote": 5,
 "elite": false,
 "peso": 6.0,
-"tipo": "spam"
+"type": "spam"
 }, {
 "cantidad_lote": 2,
 "elite": false,
 "peso": 4.0,
-"tipo": "bug"
+"type": "bug"
 }, {
 "cantidad_lote": 1,
 "elite": false,
 "peso": 2.0,
-"tipo": "trojan"
+"type": "trojan"
 }]
 }]

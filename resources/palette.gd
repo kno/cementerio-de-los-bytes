@@ -10,28 +10,28 @@ extends Resource
 ## - Máximo dos acentos por pantalla fuera del campo de juego.
 ##
 ## Significados fijos del kit:
-##   FONDO     #070A12  fondo (campo de juego, pantallas, overlays)
-##   PANEL     #0C1424  fondo de paneles y tarjetas
+##   FONDO     #070A12  background (campo de juego, pantallas, overlays)
+##   PANEL     #0C1424  background de paneles y cards
 ##   LÍNEA     #1E2B45  bordes y separadores (bisel de píxel duro, 1 px)
-##   TEXTO     #E6EEFF  texto legible
-##   SISTEMA   #3DE0FF  acento de sistema/UI (cian): interactivo, foco
+##   TEXTO     #E6EEFF  text legible
+##   SISTEMA   #3DE0FF  acento de sistema/UI (cian): interactive, foco
 ##   HEALTH      #7CFF5B  health y curación (verde)
-##   ALERTA    #FFC933  avisos y advertencias (amarillo)
+##   ALERTA    #FFC933  notices y advertencias (amarillo)
 ##   INFECTIÓN #FF3EC8  infección y parásitos (magenta)
 ##   CRÍTICO   #FF4D5E  daño crítico y peligro (rojo)
 ##
 ## Alias de compatibilidad (sin significado propio; se conservan para no
-## romper consumidores existentes): blanco→texto, gris→texto,
+## romper consumidores existentes): blanco→text, gris→text,
 ## gris_oscuro→linea, cian_oscuro→linea, naranja→alerta (lo usa
 ## scripts/enemies/spam.gd, fuera del alcance de T1; pendiente de recorte).
 ## `negro` sólo para sombras de píxel. Los alias viejos verde_oscuro,
 ## magenta_oscuro y rojo_oscuro se eliminaron: ningún consumidor los usaba
 ## (el kit v2 los retira).
 
-@export var fondo := Color("070A12")
+@export var background := Color("070A12")
 @export var panel := Color("0C1424")
 @export var linea := Color("1E2B45")
-@export var texto := Color("E6EEFF")
+@export var text := Color("E6EEFF")
 @export var cian := Color("3DE0FF") # SISTEMA
 @export var verde := Color("7CFF5B") # HEALTH
 @export var amarillo := Color("FFC933") # ALERTA
@@ -46,7 +46,7 @@ extends Resource
 @export var naranja := Color("FFC933") # ALERTA (alias de compatibilidad)
 @export var negro := Color("000000") # sombras de píxel
 
-## Devuelve todos los colores de la paleta (para validate el límite de 16).
+## Devuelve all los colores de la paleta (para validate el límite de 16).
 func colores() -> Array[Color]:
-	return [fondo, panel, linea, texto, cian, verde, amarillo, magenta, critico,
+	return [background, panel, linea, text, cian, verde, amarillo, magenta, critico,
 		rojo, blanco, gris, gris_oscuro, cian_oscuro, naranja, negro]

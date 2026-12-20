@@ -5,9 +5,9 @@
 [resource]
 script = ExtResource("1")
 id = "ssd"
-nombre_clave = "PASIVO_SSD"
-descripcion_clave = "DESC_SSD"
-icono = "res://assets/ui/icono_pasivo_ssd.png"
+name_clave = "PASIVO_SSD"
+description_clave = "DESC_SSD"
+icono = "res://assets/ui/icono_passive_ssd.png"
 max_level = 5
 efecto = 4
 valor = 0.25

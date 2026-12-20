@@ -10,7 +10,7 @@ cadencia = 0.7
 projectiles = 1
 penetracion = 0
 speed = 190
-radio = 95
+radius = 95
 prob_critico = 0.1
 mult_critico = 2.0
 rango = 220
@@ -19,12 +19,12 @@ color = Color(1.000000, 0.831373, 0.000000, 1)
 
 [resource]
 script = ExtResource("1")
-nombre = "Blackout"
-descripcion_clave = "DESC_BLACKOUT"
+name = "Blackout"
+description_clave = "DESC_BLACKOUT"
 modo = 2
 levels = [SubResource("s1")]
-icono = "res://assets/ui/icono_arma_blackout.png"
-textura_proyectil = ""
+icono = "res://assets/ui/icon_weapon_blackout.png"
+texture_projectile = ""
 sfx = "disparo_emp"
 evoluciona_a = ""
 passive_requerido = ""

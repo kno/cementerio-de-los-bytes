@@ -1,68 +1,68 @@
 class_name Sorteo
 extends RefCounted
-## Sorteo determinista de las opciones del panel de subida de level (Fase 2,
-## S7): la misma semilla + los mismos equipos + la misma quarantine producen
-## exactamente las mismas 3 opciones (Reintentar y pruebas lo apoyan).
+## Sorteo determinista de las options del panel de subida de level (Fase 2,
+## S7): la misma seed + los mismos equipos + la misma quarantine producen
+## exactamente las mismas 3 options (Reintentar y pruebas lo apoyan).
 ##
-## `generate(opciones)` recibe un Dictionary con:
-##   semilla:int, reintentos:int,
-##   weapons:Array[{ruta,level,max_level}], passives:Array[{ruta,level,max_level}],
-##   quarantine:Array[String], evolucion:String (ruta o ""),
-##   max_armas:int, max_pasivos:int,
-##   todas_armas:Array[String], todos_pasivos:Array[String]
-## y devuelve hasta 3 Diccionarios {id, tipo, ruta}. La evolución (si existe)
+## `generate(options)` recibe un Dictionary con:
+##   seed:int, reintentos:int,
+##   weapons:Array[{path,level,max_level}], passives:Array[{path,level,max_level}],
+##   quarantine:Array[String], evolucion:String (path o ""),
+##   max_weapons:int, max_passives:int,
+##   all_weapons:Array[String], all_passives:Array[String]
+## y devuelve hasta 3 Diccionarios {id, type, path}. La evolución (si existe)
 ## ocupa siempre el primer hueco; el resto se baraja con Fisher-Yates
-## sembrado con semilla + reintentos + estado del arsenal (ver _semilla).
+## sembrado con seed + reintentos + estado del arsenal (ver _seed).
 ##
 ## Variedad (T5, S3): cuando hay al menos 3 categorías disponibles (weapon
-## nueva, mejora de weapon, passive nuevo, mejora de passive), las opciones salen
+## nueva, mejora de weapon, passive nuevo, mejora de passive), las options salen
 ## de categorías distintas; solo se rellena con repeticiones si no hay más
-## variedad. Sigue siendo determinista por semilla + reintentos.
+## variedad. Sigue siendo determinista por seed + reintentos.
 
 const MAX_OPCIONES := 3
-const SALTO_REINTENTO := 7919 # primo: separa las semillas de cada reintento
+const SALTO_REINTENTO := 7919 # primo: separa las seeds de cada reintento
 
-static func generate(opciones: Dictionary) -> Array[Dictionary]:
+static func generate(options: Dictionary) -> Array[Dictionary]:
 	var rng := RandomNumberGenerator.new()
-	rng.seed = _semilla(opciones)
-	var quarantine: Array = opciones.get("quarantine", [])
-	var weapons: Array = opciones.get("weapons", [])
-	var passives: Array = opciones.get("passives", [])
-	var max_armas: int = int(opciones.get("max_armas", 6))
-	var max_pasivos: int = int(opciones.get("max_pasivos", 6))
+	rng.seed = _seed(options)
+	var quarantine: Array = options.get("quarantine", [])
+	var weapons: Array = options.get("weapons", [])
+	var passives: Array = options.get("passives", [])
+	var max_weapons: int = int(options.get("max_weapons", 6))
+	var max_passives: int = int(options.get("max_passives", 6))
 
 	var evolucion_cand: Dictionary = {}
-	var evo: String = str(opciones.get("evolucion", ""))
+	var evo: String = str(options.get("evolucion", ""))
 	if evo != "" and not quarantine.has("evolucion:" + evo):
-		evolucion_cand = {"id": "evolucion:" + evo, "tipo": "evolucion", "ruta": evo}
+		evolucion_cand = {"id": "evolucion:" + evo, "type": "evolucion", "path": evo}
 
 	var resto: Array[Dictionary] = []
 	# Armas nuevas (sólo si quedan huecos en el arsenal).
-	if weapons.size() < max_armas:
-		for ruta in opciones.get("todas_armas", []):
-			var id := "weapon:" + str(ruta)
-			if _equipada(weapons, str(ruta)) or quarantine.has(id):
+	if weapons.size() < max_weapons:
+		for path in options.get("all_weapons", []):
+			var id := "weapon:" + str(path)
+			if _equipada(weapons, str(path)) or quarantine.has(id):
 				continue
-			resto.append({"id": id, "tipo": "weapon", "ruta": str(ruta)})
+			resto.append({"id": id, "type": "weapon", "path": str(path)})
 	# Subidas de level de weapon equipada.
 	for a in weapons:
-		var ruta := str(a.get("ruta", ""))
-		var id := "weapon_level:" + ruta
+		var path := str(a.get("path", ""))
+		var id := "weapon_level:" + path
 		if int(a.get("level", 1)) < int(a.get("max_level", 5)) and not quarantine.has(id):
-			resto.append({"id": id, "tipo": "weapon_level", "ruta": ruta})
+			resto.append({"id": id, "type": "weapon_level", "path": path})
 	# Pasivos nuevos (sólo si quedan huecos).
-	if passives.size() < max_pasivos:
-		for ruta in opciones.get("todos_pasivos", []):
-			var id := "passive:" + str(ruta)
-			if _equipado(passives, str(ruta)) or quarantine.has(id):
+	if passives.size() < max_passives:
+		for path in options.get("all_passives", []):
+			var id := "passive:" + str(path)
+			if _equipado(passives, str(path)) or quarantine.has(id):
 				continue
-			resto.append({"id": id, "tipo": "passive", "ruta": str(ruta)})
+			resto.append({"id": id, "type": "passive", "path": str(path)})
 	# Subidas de level de passive equipado.
 	for p in passives:
-		var ruta := str(p.get("ruta", ""))
-		var id := "passive_nivel:" + ruta
+		var path := str(p.get("path", ""))
+		var id := "passive_level:" + path
 		if int(p.get("level", 1)) < int(p.get("max_level", 5)) and not quarantine.has(id):
-			resto.append({"id": id, "tipo": "passive_nivel", "ruta": ruta})
+			resto.append({"id": id, "type": "passive_level", "path": path})
 
 	# Barajado determinista (Fisher-Yates con el rng sembrado).
 	for i in range(resto.size() - 1, 0, -1):
@@ -81,7 +81,7 @@ static func generate(opciones: Dictionary) -> Array[Dictionary]:
 	var por_categoria: Dictionary = {}
 	var categorias: Array = []
 	for c in resto:
-		var t: String = str(c.get("tipo", ""))
+		var t: String = str(c.get("type", ""))
 		if not por_categoria.has(t):
 			por_categoria[t] = []
 			categorias.append(t)
@@ -108,23 +108,23 @@ static func generate(opciones: Dictionary) -> Array[Dictionary]:
 		result.append(sobrantes[i])
 	return result
 
-static func _equipada(lista: Array, ruta: String) -> bool:
+static func _equipada(lista: Array, path: String) -> bool:
 	for a in lista:
-		if str(a.get("ruta", "")) == ruta:
+		if str(a.get("path", "")) == path:
 			return true
 	return false
 
-static func _equipado(lista: Array, ruta: String) -> bool:
-	return _equipada(lista, ruta)
+static func _equipado(lista: Array, path: String) -> bool:
+	return _equipada(lista, path)
 
-## Semilla determinista: semilla de run + reintentos + estado del arsenal
-## (rutas y levels de equipos). El arsenal entra en la mezcla para que dos
+## Semilla determinista: seed de run + reintentos + estado del arsenal
+## (paths y levels de equipos). El arsenal entra en la mezcla para que dos
 ## estados de equipo distintos diverjan: así una secuencia de elecciones
-## repetidas no se estanca en la misma categoría. Se mantiene el contrato de
-## Fase 2: misma semilla + mismos equipos + misma quarantine → mismas opciones.
-static func _semilla(opciones: Dictionary) -> int:
-	var s: int = int(opciones.get("semilla", 0)) + int(opciones.get("reintentos", 0)) * SALTO_REINTENTO
+## repetidas no se estanca en la misma categoría. Se manhas el contrato de
+## Fase 2: misma seed + mismos equipos + misma quarantine → mismas options.
+static func _seed(options: Dictionary) -> int:
+	var s: int = int(options.get("seed", 0)) + int(options.get("reintentos", 0)) * SALTO_REINTENTO
 	for clave in ["weapons", "passives"]:
-		for e in opciones.get(clave, []):
-			s = (s * 1000003 + str(e.get("ruta", "")).hash() + int(e.get("level", 1)) * 31) & 0x7FFFFFFF
+		for e in options.get(clave, []):
+			s = (s * 1000003 + str(e.get("path", "")).hash() + int(e.get("level", 1)) * 31) & 0x7FFFFFFF
 	return s

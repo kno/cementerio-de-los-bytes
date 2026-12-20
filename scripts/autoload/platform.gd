@@ -2,7 +2,7 @@ extends Node
 ## Helper de plataforma: centraliza las consultas a OS.has_feature().
 
 ## Detección de pantalla táctil cacheada en _ready(): en el export Web, OS
-## no tiene las features android/ios y DisplayServer.is_touchscreen_available()
+## no has las features android/ios y DisplayServer.is_touchscreen_available()
 ## no refleja el táctil del navegador, así que se consulta
 ## navigator.maxTouchPoints vía JavaScriptBridge (con guarda para entornos
 ## sin el singleton, p. ej. headless). Bugfix táctil web T9/S1-S2.

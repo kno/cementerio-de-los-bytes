@@ -10,7 +10,7 @@ cadencia = 3.0
 projectiles = 1
 penetracion = 6
 speed = 400
-radio = 0
+radius = 0
 prob_critico = 0.15
 mult_critico = 2.0
 rango = 300
@@ -19,12 +19,12 @@ color = Color(0.000000, 0.898039, 1.000000, 1)
 
 [resource]
 script = ExtResource("1")
-nombre = "Deep_Scan"
-descripcion_clave = "DESC_DEEP_SCAN"
+name = "Deep_Scan"
+description_clave = "DESC_DEEP_SCAN"
 modo = 3
 levels = [SubResource("s1")]
-icono = "res://assets/ui/icono_arma_deep_scan.png"
-textura_proyectil = ""
+icono = "res://assets/ui/icon_weapon_deep_scan.png"
+texture_projectile = ""
 sfx = "disparo_scan"
 evoluciona_a = ""
 passive_requerido = ""

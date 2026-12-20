@@ -5,9 +5,9 @@
 [resource]
 script = ExtResource("1")
 id = "cable_usb"
-nombre_clave = "PASIVO_USB"
-descripcion_clave = "DESC_CABLE_USB"
-icono = "res://assets/ui/icono_pasivo_usb.png"
+name_clave = "PASIVO_USB"
+description_clave = "DESC_CABLE_USB"
+icono = "res://assets/ui/icono_passive_usb.png"
 max_level = 5
 efecto = 6
 valor = 0.5

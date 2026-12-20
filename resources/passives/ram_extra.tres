@@ -5,9 +5,9 @@
 [resource]
 script = ExtResource("1")
 id = "ram_extra"
-nombre_clave = "PASIVO_RAM"
-descripcion_clave = "DESC_RAM_EXTRA"
-icono = "res://assets/ui/icono_pasivo_ram.png"
+name_clave = "PASIVO_RAM"
+description_clave = "DESC_RAM_EXTRA"
+icono = "res://assets/ui/icono_passive_ram.png"
 max_level = 5
 efecto = 1
 valor = 15.0

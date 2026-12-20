@@ -7,9 +7,9 @@ extends EnemyBase
 const ESTADISTICAS := {"health": 120.0, "speed": 22.0, "dano_contacto": 16.0}
 
 func _init() -> void:
-	tipo = "trojan"
-	nombre_clave = "ENEMY_TROJAN"
+	type = "trojan"
+	name_clave = "ENEMY_TROJAN"
 	id_sprites = "trojan"
-	sfx_muerte = "explosion_troyano"
-	sfx_muerte_prioridad = 3
+	sfx_death = "explosion_trojan"
+	sfx_death_priority = 3
 	color_particulas = GameState.PALETTE.rojo

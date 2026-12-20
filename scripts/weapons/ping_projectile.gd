@@ -37,16 +37,16 @@ func _ready() -> void:
 	_estela.width = 1.5
 	_estela.z_index = -1
 
-## Lo llama GameState.new_run (grupo "world") con la semilla de la
+## Lo llama GameState.new_run (grupo "world") con la seed de la
 ## run: las tiradas de crítico son deterministas en la simulación del check.
-func reseed(semilla: int) -> void:
-	_rng.seed = semilla + 404
+func reseed(seed: int) -> void:
+	_rng.seed = seed + 404
 
-## Lo llama el Arsenal al disparar. `textura` opcional: la del weapon
-## (textura_proyectil); null conserva la de Ping.exe.
+## Lo llama el Arsenal al disparar. `texture` optional: la del weapon
+## (texture_projectile); null conserva la de Ping.exe.
 func iniciar(pos: Vector2, dir: Vector2, stats: WeaponStats, dano_mult: float, \
 		vel_mult: float, pen_bonus: int, grid: SpatialGrid, pool: PoolNodos, \
-		textura: Texture2D = null) -> void:
+		texture: Texture2D = null) -> void:
 	global_position = pos
 	_dir = dir.normalized() if dir.length_squared() > 0.0 else Vector2.RIGHT
 	_st = stats
@@ -63,9 +63,9 @@ func iniciar(pos: Vector2, dir: Vector2, stats: WeaponStats, dano_mult: float, \
 	var color: Color = stats.color
 	_estela.default_color = Color(color.r, color.g, color.b, 0.45)
 	_brillo.modulate = Color(color.r, color.g, color.b, 0.35)
-	if textura != null:
-		_sprite.texture = textura
-		_brillo.texture = textura
+	if texture != null:
+		_sprite.texture = texture
+		_brillo.texture = texture
 	_sprite.rotation = _dir.angle()
 
 func _process(delta: float) -> void:
@@ -81,9 +81,9 @@ func _process(delta: float) -> void:
 		if _intentar_impacto():
 			return
 		if _recorrido >= ALCANCE:
-			_devolver()
+			_return_()
 			return
-	_actualizar_estela()
+	_update_estela()
 
 func _intentar_impacto() -> bool:
 	var cerca: Array[Node2D] = _grid.consultar_circulo(global_position, RADIO_IMPACTO)
@@ -99,18 +99,18 @@ func _intentar_impacto() -> bool:
 		if numeros != null:
 			numeros.display(global_position, str(int(round(dano))), "critico" if critico else "normal")
 		if _penetraciones <= 0:
-			_devolver()
+			_return_()
 			return true
 		_penetraciones -= 1
 	return false
 
-func _actualizar_estela() -> void:
-	_puntos.insert(0, global_position) # PackedVector2Array no tiene push_front
+func _update_estela() -> void:
+	_puntos.insert(0, global_position) # PackedVector2Array no has push_front
 	while _puntos.size() > PUNTOS_ESTELA:
 		_puntos.remove_at(_puntos.size() - 1)
 	_estela.points = _puntos
 
-func _devolver() -> void:
+func _return_() -> void:
 	_estela.points = PackedVector2Array()
 	if _pool != null:
 		_pool.return_(self)

@@ -4,7 +4,7 @@ extends SceneTree
 ##
 ## Las tablas son authored (curva fija guionizada por tramos de minuto, sin
 ## director adaptativo — consenso del género, ver FASES.md). Reescribir los
-## .tres de resources/stages/ con los datos de aquí abajo.
+## .tres de resources/stages/ con los data de aquí abajo.
 
 const RUTA_SCRIPT := "res://scripts/systems/stage_data.gd"
 const SALIDA := "res://resources/stages/"
@@ -17,7 +17,7 @@ func _initialize() -> void:
 		printerr("no se pudo cargar ", RUTA_SCRIPT)
 		quit(1)
 		return
-	var stages := _datos_etapas()
+	var stages := _data_stages()
 	var errores: Array[String] = []
 	var da := DirAccess.open("res://")
 	if da != null:
@@ -32,26 +32,26 @@ func _initialize() -> void:
 		return
 	for dato in stages:
 		var res: Resource = sd_script.new()
-		res.set("nombre_clave", dato["nombre_clave"])
-		res.set("ruta_tileset", dato["ruta_tileset"])
-		res.set("ruta_fondo", dato.get("ruta_fondo", ""))
+		res.set("name_clave", dato["name_clave"])
+		res.set("path_tileset", dato["path_tileset"])
+		res.set("background_path", dato.get("background_path", ""))
 		res.set("duracion_segundos", float(dato["duracion_segundos"]))
-		res.set("mult_vida", float(dato["mult_vida"]))
-		res.set("mult_velocidad", float(dato["mult_velocidad"]))
+		res.set("mult_health", float(dato["mult_health"]))
+		res.set("mult_speed", float(dato["mult_speed"]))
 		res.set("mult_dano", float(dato["mult_dano"]))
 		res.set("tramos", _copiar_tramos(dato["tramos"]))
 		res.set("boss", (dato.get("boss", {}) as Dictionary).duplicate(true))
 		var problemas: Array = res.call("validate")
 		if not problemas.is_empty():
 			for p in problemas:
-				errores.append("%s: %s" % [dato["nombre_clave"], str(p)])
-			errores.append_array(_validar_roster(dato))
-		var ruta := SALIDA + str(dato.get("salida", str(dato["nombre_clave"]).trim_prefix("STAGE_").to_lower())) + ".tres"
-		var err := ResourceSaver.save(res, ruta)
+				errores.append("%s: %s" % [dato["name_clave"], str(p)])
+			errores.append_array(_validate_roster(dato))
+		var path := SALIDA + str(dato.get("salida", str(dato["name_clave"]).trim_prefix("STAGE_").to_lower())) + ".tres"
+		var err := ResourceSaver.save(res, path)
 		if err != OK:
-			errores.append("%s: ResourceSaver error %d" % [ruta, err])
+			errores.append("%s: ResourceSaver error %d" % [path, err])
 		else:
-			print("generado: ", ruta)
+			print("generado: ", path)
 	if not errores.is_empty():
 		for e in errores:
 			printerr("ERROR: ", e)
@@ -59,19 +59,19 @@ func _initialize() -> void:
 		return
 	quit(0)
 
-## Validación extra del generador: tipos del roster/miniboss/boss existentes.
-func _validar_roster(dato: Dictionary) -> Array[String]:
+## Validación extra del generador: types del roster/miniboss/boss existentes.
+func _validate_roster(dato: Dictionary) -> Array[String]:
 	var errores: Array[String] = []
 	for t in dato["tramos"]:
 		for r in t.get("roster", []):
-			if not TIPOS_VALIDOS.has(str(r.get("tipo", ""))):
-				errores.append("%s: tipo de roster inválido %s" % [dato["nombre_clave"], str(r.get("tipo", ""))])
+			if not TIPOS_VALIDOS.has(str(r.get("type", ""))):
+				errores.append("%s: type de roster inválido %s" % [dato["name_clave"], str(r.get("type", ""))])
 		var mb = t.get("miniboss", null)
-		if mb != null and not TIPOS_VALIDOS.has(str((mb as Dictionary).get("tipo", ""))):
-			errores.append("%s: tipo de miniboss inválido" % dato["nombre_clave"])
+		if mb != null and not TIPOS_VALIDOS.has(str((mb as Dictionary).get("type", ""))):
+			errores.append("%s: type de miniboss inválido" % dato["name_clave"])
 	var boss: Dictionary = dato.get("boss", {})
 	if not boss.is_empty() and str(boss.get("escena", "")) != "res://scenes/enemies/kernel_corrupt.tscn":
-		errores.append("%s: el boss debe ser kernel_corrupt" % dato["nombre_clave"])
+		errores.append("%s: el boss debe ser kernel_corrupt" % dato["name_clave"])
 	return errores
 
 ## Copia profunda de los tramos (los Dictionary del dato base no se comparten).
@@ -85,36 +85,36 @@ func _copiar_tramos(tramos: Array) -> Array:
 ## Datos authored de las 5 stages.
 ## ---------------------------------------------------------------------------
 
-func _r(tipo: String, peso: float, lote: int, elite := false) -> Dictionary:
-	return {"tipo": tipo, "peso": peso, "cantidad_lote": lote, "elite": elite}
+func _r(type: String, peso: float, lote: int, elite := false) -> Dictionary:
+	return {"type": type, "peso": peso, "cantidad_lote": lote, "elite": elite}
 
 func _tramo(minuto: int, roster: Array, densidad: float, intervalo: float, \
-		eventos: Array = [], miniboss: Dictionary = {}) -> Dictionary:
+		events: Array = [], miniboss: Dictionary = {}) -> Dictionary:
 	var t := {
 		"minuto_desde": minuto,
 		"roster": roster,
 		"densidad_min": densidad,
 		"intervalo_spawn": intervalo,
-		"eventos": eventos,
+		"events": events,
 	}
 	if not miniboss.is_empty():
 		t["miniboss"] = miniboss
 	return t
 
-func _datos_etapas() -> Array:
+func _data_stages() -> Array:
 	return [
 		# 1. Placa Base: introducción (worms, luego mixto). Miniboss: Ransomware.
 		{
-			"nombre_clave": "STAGE_PLACA_BASE",
-			"ruta_tileset": "res://assets/tilesets/placa_base.png",
+			"name_clave": "STAGE_PLACA_BASE",
+			"path_tileset": "res://assets/tilesets/placa_base.png",
 			"duracion_segundos": 540.0,
-			"mult_vida": 1.0, "mult_velocidad": 1.0, "mult_dano": 1.0,
+			"mult_health": 1.0, "mult_speed": 1.0, "mult_dano": 1.0,
 			"tramos": [
 				_tramo(0, [_r("worm", 10.0, 2)], 10.0, 1.3),
 				_tramo(2, [_r("worm", 8.0, 2), _r("popup", 4.0, 1), _r("spam", 5.0, 3)], 16.0, 1.1,
 						["pantallazo_azul"]),
 				_tramo(4, [_r("worm", 8.0, 2), _r("spam", 5.0, 3), _r("bug", 3.0, 1)], 22.0, 0.95,
-						["lluvia_popups"], {"tipo": "ransomware", "minuto": 4.0, "cantidad": 1}),
+						["lluvia_popups"], {"type": "ransomware", "minuto": 4.0, "cantidad": 1}),
 				_tramo(6, [_r("worm", 7.0, 2), _r("trojan", 2.0, 1), _r("popup", 4.0, 2),
 						_r("spam", 5.0, 4), _r("bug", 3.0, 2)], 30.0, 0.8,
 						["sobrecarga"]),
@@ -125,16 +125,16 @@ func _datos_etapas() -> Array:
 		},
 		# 2. Disco Duro: muros de Troyano. Miniboss: enjambre élite de Troyanos.
 		{
-			"nombre_clave": "STAGE_DISCO_DURO",
-			"ruta_tileset": "res://assets/tilesets/disco_duro.png",
+			"name_clave": "STAGE_DISCO_DURO",
+			"path_tileset": "res://assets/tilesets/disco_duro.png",
 			"duracion_segundos": 540.0,
-			"mult_vida": 1.15, "mult_velocidad": 1.05, "mult_dano": 1.1,
+			"mult_health": 1.15, "mult_speed": 1.05, "mult_dano": 1.1,
 			"tramos": [
 				_tramo(0, [_r("worm", 8.0, 2), _r("trojan", 4.0, 1)], 12.0, 1.2),
 				_tramo(2, [_r("worm", 7.0, 2), _r("trojan", 5.0, 2), _r("popup", 3.0, 1)], 18.0, 1.0,
 						["lluvia_popups"]),
 				_tramo(4, [_r("worm", 7.0, 2), _r("trojan", 6.0, 2), _r("spam", 4.0, 3)], 24.0, 0.9,
-						["sobrecarga"], {"tipo": "trojan", "minuto": 4.0, "cantidad": 3}),
+						["sobrecarga"], {"type": "trojan", "minuto": 4.0, "cantidad": 3}),
 				_tramo(6, [_r("worm", 6.0, 2), _r("trojan", 7.0, 2), _r("bug", 4.0, 2),
 						_r("spam", 4.0, 4)], 32.0, 0.75,
 						["pantallazo_azul", "sobrecarga"]),
@@ -145,17 +145,17 @@ func _datos_etapas() -> Array:
 		},
 		# 3. Nube: lluvia de Popup y enjambres de Spam. Miniboss: Popup gigante.
 		{
-			"nombre_clave": "STAGE_NUBE",
-			"ruta_tileset": "res://assets/tilesets/nube.png",
+			"name_clave": "STAGE_NUBE",
+			"path_tileset": "res://assets/tilesets/nube.png",
 			"duracion_segundos": 600.0,
-			"mult_vida": 1.25, "mult_velocidad": 1.1, "mult_dano": 1.15,
+			"mult_health": 1.25, "mult_speed": 1.1, "mult_dano": 1.15,
 			"tramos": [
 				_tramo(0, [_r("popup", 6.0, 2), _r("worm", 6.0, 2)], 12.0, 1.2),
 				_tramo(2, [_r("popup", 7.0, 2), _r("spam", 6.0, 4), _r("worm", 5.0, 2)], 18.0, 1.0,
 						["lluvia_popups"]),
 				_tramo(5, [_r("popup", 8.0, 3), _r("spam", 6.0, 4), _r("bug", 3.0, 2)], 26.0, 0.85,
 						["lluvia_popups", "pantallazo_azul"],
-						{"tipo": "popup", "minuto": 5.0, "cantidad": 4}),
+						{"type": "popup", "minuto": 5.0, "cantidad": 4}),
 				_tramo(7, [_r("popup", 8.0, 3), _r("spam", 7.0, 5), _r("worm", 5.0, 3),
 						_r("trojan", 3.0, 1)], 34.0, 0.7,
 						["sobrecarga", "lluvia_popups"]),
@@ -166,17 +166,17 @@ func _datos_etapas() -> Array:
 		# 4. Placa Base — sector corrupto: variación difícil del mapa 1.
 		# Miniboss: Bug royal (enjambre élite de Bugs).
 		{
-			"nombre_clave": "STAGE_PLACA_CORRUPTA",
+			"name_clave": "STAGE_PLACA_CORRUPTA",
 			"salida": "placa_base_corrupta",
-			"ruta_tileset": "res://assets/tilesets/placa_base.png",
+			"path_tileset": "res://assets/tilesets/placa_base.png",
 			"duracion_segundos": 600.0,
-			"mult_vida": 1.35, "mult_velocidad": 1.15, "mult_dano": 1.2,
+			"mult_health": 1.35, "mult_speed": 1.15, "mult_dano": 1.2,
 			"tramos": [
 				_tramo(0, [_r("worm", 7.0, 2), _r("bug", 5.0, 2)], 12.0, 1.15),
 				_tramo(2, [_r("worm", 6.0, 2), _r("bug", 6.0, 2), _r("spam", 5.0, 3)], 18.0, 0.95,
 						["pantallazo_azul"]),
 				_tramo(5, [_r("bug", 8.0, 3), _r("worm", 6.0, 2), _r("popup", 4.0, 2)], 26.0, 0.8,
-						["sobrecarga"], {"tipo": "bug", "minuto": 5.0, "cantidad": 3}),
+						["sobrecarga"], {"type": "bug", "minuto": 5.0, "cantidad": 3}),
 				_tramo(7, [_r("bug", 8.0, 3), _r("spam", 6.0, 4), _r("trojan", 4.0, 2),
 						_r("worm", 5.0, 3)], 34.0, 0.7,
 						["pantallazo_azul", "lluvia_popups"]),
@@ -187,10 +187,10 @@ func _datos_etapas() -> Array:
 		},
 		# 5. Núcleo del Sistema: boss final Kernel Corrupto al minuto 7.
 		{
-			"nombre_clave": "STAGE_NUCLEO",
-			"ruta_tileset": "res://assets/tilesets/nucleo.png",
+			"name_clave": "STAGE_NUCLEO",
+			"path_tileset": "res://assets/tilesets/nucleo.png",
 			"duracion_segundos": 600.0,
-			"mult_vida": 1.5, "mult_velocidad": 1.2, "mult_dano": 1.3,
+			"mult_health": 1.5, "mult_speed": 1.2, "mult_dano": 1.3,
 			"tramos": [
 				_tramo(0, [_r("worm", 8.0, 2), _r("spam", 4.0, 3)], 14.0, 1.1),
 				_tramo(2, [_r("worm", 7.0, 2), _r("bug", 5.0, 2), _r("popup", 4.0, 2),

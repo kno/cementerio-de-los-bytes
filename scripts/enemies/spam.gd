@@ -6,7 +6,7 @@ extends EnemyBase
 const ESTADISTICAS := {"health": 8.0, "speed": 85.0, "dano_contacto": 6.0}
 
 func _init() -> void:
-	tipo = "spam"
-	nombre_clave = "ENEMY_SPAM"
+	type = "spam"
+	name_clave = "ENEMY_SPAM"
 	id_sprites = "spam"
 	color_particulas = GameState.PALETTE.naranja

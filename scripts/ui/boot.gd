@@ -4,4 +4,4 @@ extends Control
 ## título se resuelve con tr() en runtime (bugfix cementerio-bugfix-playtest2 S1).
 
 func _ready() -> void:
-	$Titulo.text = tr("GAME_TITLE")
+	$Title.text = tr("GAME_TITLE")

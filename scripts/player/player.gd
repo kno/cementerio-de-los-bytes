@@ -4,7 +4,7 @@ extends CharacterBody2D
 ## invulnerabilidad breve, flash/glitch al receive daño (efecto desactivable
 ## con el ajuste "efectos_visual"). El disparo lo gestiona el Arsenal hijo
 ## (Fase 2): weapons, passives y evoluciones; aquí sólo health, movimiento y
-## contacto, más el radio de imán que exponen las gemas (bytes.gd).
+## contacto, más el radius de imán que exponen las gems (bytes.gd).
 
 signal health_changed(health: float, max_health: float)
 signal player_muerto
@@ -18,9 +18,9 @@ const DURACION_FLASH := 0.3
 
 var health := HEALTH_MAX
 var max_health := HEALTH_MAX
-## Multiplicador del radio de imán de gemas (lo fija el arsenal con SSD).
-var iman_mult := 1.0
-## Gancho de prueba usado por tools/check_project.gd para simular partidas.
+## Multiplicador del radius de imán de gems (lo fija el arsenal con SSD).
+var magnet_mult := 1.0
+## Gancho de prueba usado por tools/check_project.gd para simular runs.
 var invulnerable := false
 
 var _grid: SpatialGrid
@@ -38,12 +38,12 @@ func _ready() -> void:
 	health = HEALTH_MAX
 	_efectos = bool(SaveManager.get_setting("efectos_visual", true))
 	_sprite = $Sprite
-	_sprite.sprite_frames = _construir_frames()
+	_sprite.sprite_frames = _build_frames()
 	_reproducir("idle")
 	add_to_group("player")
 	_arsenal = $Arsenal
 	# La RAM extra (passive) aumenta la health máxima; se cura el mismo delta.
-	_arsenal.health_ganada.connect(_vida_ganada)
+	_arsenal.health_ganada.connect(_health_ganada)
 	health_changed.emit(health, max_health)
 
 ## Lo llama main.gd al configurar la run.
@@ -51,12 +51,12 @@ func configurar(grid: SpatialGrid, projectiles: PoolNodos, waves: PoolNodos, spa
 	_grid = grid
 	_arsenal.configurar(grid, projectiles, waves, sparks)
 
-func _vida_ganada(cantidad: float) -> void:
+func _health_ganada(cantidad: float) -> void:
 	max_health += cantidad
 	health = minf(health + cantidad, max_health)
 	health_changed.emit(health, max_health)
 
-func _construir_frames() -> SpriteFrames:
+func _build_frames() -> SpriteFrames:
 	var sf := SpriteFrames.new()
 	sf.add_animation("idle")
 	sf.set_animation_loop("idle", true)
@@ -140,12 +140,12 @@ func receive_dano(cantidad: float) -> void:
 	AudioManager.play_sfx("dano", 4)
 	UIManager.vibrate(60)
 	_reproducir("hurt")
-	_mostrar_numero(global_position + Vector2.UP * 8.0, str(int(round(cantidad))), "normal")
+	_show_numero(global_position + Vector2.UP * 8.0, str(int(round(cantidad))), "normal")
 	if health <= 0.0:
 		set_physics_process(false)
 		player_muerto.emit()
 
-func _mostrar_numero(pos_mundo: Vector2, texto: String, tipo: String) -> void:
+func _show_numero(pos_world: Vector2, text: String, type: String) -> void:
 	var numeros := get_tree().get_first_node_in_group("numeros")
 	if numeros != null:
-		numeros.display(pos_mundo, texto, tipo)
+		numeros.display(pos_world, text, type)

@@ -15,9 +15,9 @@ const RUTAS: Array[String] = [
 static func cantidad() -> int:
 	return RUTAS.size()
 
-## StageData de la stage `indice`, o null si el índice es inválido.
-static func fetch(indice: int) -> StageData:
-	if indice < 0 or indice >= RUTAS.size():
+## StageData de la stage `index`, o null si el índice es inválido.
+static func fetch(index: int) -> StageData:
+	if index < 0 or index >= RUTAS.size():
 		return null
-	var res = load(RUTAS[indice])
+	var res = load(RUTAS[index])
 	return res as StageData

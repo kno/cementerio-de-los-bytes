@@ -1,8 +1,8 @@
 class_name Sobrecarga
 extends EventoBase
-## Sobrecarga (T8, S3): oleada rápida de Bug/Spam con aviso. Dos tandas
-## caen en poco tiempo alrededor del player (las spawnea el spawner en el
-## anillo normal de cámara). El aviso (banner + sfx) lo gestiona main.gd/HUD.
+## Sobrecarga (T8, S3): oleada rápida de Bug/Spam con notice. Dos tandas
+## caen en poco time alrededor del player (las spawnea el spawner en el
+## ring normal de cámara). El notice (banner + sfx) lo gestiona main.gd/HUD.
 
 const RETARDO_SEGUNDA_OLEADA := 3.0 # segundos entre la primera y la segunda tanda
 const OLEADA_INICIAL := {"bug": 4, "spam": 6}
@@ -16,7 +16,7 @@ func _init() -> void:
 	duracion = 6.0
 	clave = "sobrecarga"
 
-## Recibe el spawner (spawn_por_evento); null tolerado (API check sin deps).
+## Recibe el spawner (spawn_por_event); null tolerado (API check sin deps).
 func configurar(spawner: Node) -> void:
 	_spawner = spawner
 
@@ -35,7 +35,7 @@ func _al_procesar(delta: float) -> void:
 
 ## Suelta una tanda del roster de la sobrecarga (Bug + Spam).
 func _lanzar_oleada(oleada: Dictionary) -> void:
-	if _spawner == null or not _spawner.has_method("spawn_por_evento"):
+	if _spawner == null or not _spawner.has_method("spawn_por_event"):
 		return
-	for tipo in oleada:
-		_spawner.call("spawn_por_evento", str(tipo), int(oleada[tipo]))
+	for type in oleada:
+		_spawner.call("spawn_por_event", str(type), int(oleada[type]))

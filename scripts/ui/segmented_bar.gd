@@ -29,7 +29,7 @@ func _ancho_total() -> float:
 	return segmentos_total * ANCHO_SEGMENTO + maxf(0.0, float(segmentos_total - 1)) * HUECO
 
 ## Fija el relleno por proporción 0..1 (atajo para bars de progreso).
-func set_propcion(por_ciento: float) -> void:
+func set_proption(por_ciento: float) -> void:
 	segmentos_llenos = int(round(clampf(por_ciento, 0.0, 1.0) * segmentos_total))
 
 func _draw() -> void:

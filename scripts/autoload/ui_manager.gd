@@ -13,7 +13,7 @@ func _ready() -> void:
 	layer = 100
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_overlay = ColorRect.new()
-	_overlay.color = GameState.PALETTE.fondo
+	_overlay.color = GameState.PALETTE.background
 	_overlay.modulate.a = 0.0
 	_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -21,25 +21,25 @@ func _ready() -> void:
 	get_tree().root.size_changed.connect(func(): safe_area_changed.emit(get_safe_margins()))
 
 ## Cambia de escena con transición: cubre la pantalla, cambia y descubre.
-func change_scene(ruta: String, tipo: Transicion = Transicion.FADE, duracion := 0.4) -> void:
-	await _cubrir(tipo, duracion * 0.5)
-	get_tree().change_scene_to_file(ruta)
+func change_scene(path: String, type: Transicion = Transicion.FADE, duracion := 0.4) -> void:
+	await _cubrir(type, duracion * 0.5)
+	get_tree().change_scene_to_file(path)
 	await get_tree().process_frame
-	await _descubrir(tipo, duracion * 0.5)
+	await _descubrir(type, duracion * 0.5)
 	transition_finished.emit()
 
-func _cubrir(tipo: Transicion, dur: float) -> void:
+func _cubrir(type: Transicion, dur: float) -> void:
 	_overlay.mouse_filter = Control.MOUSE_FILTER_STOP # bloquea input durante la transición
 	_nuevo_tween()
-	if tipo == Transicion.GLITCH:
+	if type == Transicion.GLITCH:
 		_tween.tween_method(_glitch, 0.0, 1.0, dur)
 	else:
 		_tween.tween_property(_overlay, "modulate:a", 1.0, dur)
 	await _tween.finished
 
-func _descubrir(tipo: Transicion, dur: float) -> void:
+func _descubrir(type: Transicion, dur: float) -> void:
 	_nuevo_tween()
-	if tipo == Transicion.GLITCH:
+	if type == Transicion.GLITCH:
 		_tween.tween_method(_glitch, 1.0, 0.0, dur)
 	else:
 		_tween.tween_property(_overlay, "modulate:a", 0.0, dur)
@@ -54,8 +54,8 @@ func _nuevo_tween() -> void:
 ## Efecto glitch: parpadeo de colores de la paleta con opacidad creciente.
 func _glitch(t: float) -> void:
 	var p: Palette = GameState.PALETTE
-	var cols := [p.magenta, p.cian, p.fondo, p.verde]
-	_overlay.color = cols[randi() % cols.size()] if t < 0.9 else p.fondo
+	var cols := [p.magenta, p.cian, p.background, p.verde]
+	_overlay.color = cols[randi() % cols.size()] if t < 0.9 else p.background
 	_overlay.modulate.a = t if randf() < 0.7 else minf(1.0, t + 0.3)
 
 ## Márgenes seguros (notch/bars) en píxeles del viewport lógico.
@@ -78,29 +78,29 @@ func get_safe_margins() -> Dictionary:
 	m["bottom"] = maxf(0.0, pantalla.y - area.end.y) * ey
 	return m
 
-## Aplica las zonas seguras a un MarginContainer (y las mantiene actualizadas).
+## Aplica las zonas seguras a un MarginContainer (y las manhas actualizadas).
 ## La conexión se retira al salir el árbol (las pantallas de T7 se crean y
 ## liberan varias veces por sesión; sin esto quedarían lambdas con capturas
 ## liberadas en la señal del autoload).
-func apply_safe_area(contenedor: MarginContainer) -> void:
+func apply_safe_area(container: MarginContainer) -> void:
 	var apply := func(m: Dictionary):
-		if not is_instance_valid(contenedor):
+		if not is_instance_valid(container):
 			return
-		contenedor.add_theme_constant_override("margin_left", int(ceil(m["left"])))
-		contenedor.add_theme_constant_override("margin_top", int(ceil(m["top"])))
-		contenedor.add_theme_constant_override("margin_right", int(ceil(m["right"])))
-		contenedor.add_theme_constant_override("margin_bottom", int(ceil(m["bottom"])))
+		container.add_theme_constant_override("margin_left", int(ceil(m["left"])))
+		container.add_theme_constant_override("margin_top", int(ceil(m["top"])))
+		container.add_theme_constant_override("margin_right", int(ceil(m["right"])))
+		container.add_theme_constant_override("margin_bottom", int(ceil(m["bottom"])))
 	if not safe_area_changed.is_connected(apply):
 		safe_area_changed.connect(apply)
-	if not contenedor.tree_exited.is_connected(_desconectar_safe_area.bind(apply)):
-		contenedor.tree_exited.connect(_desconectar_safe_area.bind(apply))
+	if not container.tree_exited.is_connected(_desconectar_safe_area.bind(apply)):
+		container.tree_exited.connect(_desconectar_safe_area.bind(apply))
 	apply.call(get_safe_margins())
 
 func _desconectar_safe_area(apply: Callable) -> void:
 	if safe_area_changed.is_connected(apply):
 		safe_area_changed.disconnect(apply)
 
-## Vibración háptica: sólo en móvil y si el ajuste está activo.
+## Vibración háptica: sólo en móvil y si el ajuste está active.
 func vibrate(ms := 40) -> void:
 	if Platform.is_mobile() and SaveManager.get_setting("vibration", true):
 		Input.vibrate_handheld(ms)

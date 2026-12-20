@@ -4,125 +4,125 @@
 
 [resource]
 script = ExtResource("1_wgsra")
-nombre_clave = "STAGE_PLACA_CORRUPTA"
-ruta_tileset = "res://assets/tilesets/placa_base.png"
+name_clave = "STAGE_PLACA_CORRUPTA"
+path_tileset = "res://assets/tilesets/placa_base.png"
 duracion_segundos = 600
-mult_vida = 1.35
-mult_velocidad = 1.15
+mult_health = 1.35
+mult_speed = 1.15
 mult_dano = 1.2
 tramos = [{
 "densidad_min": 12.0,
-"eventos": [],
+"events": [],
 "intervalo_spawn": 1.15,
 "minuto_desde": 0,
 "roster": [{
 "cantidad_lote": 2,
 "elite": false,
 "peso": 7.0,
-"tipo": "worm"
+"type": "worm"
 }, {
 "cantidad_lote": 2,
 "elite": false,
 "peso": 5.0,
-"tipo": "bug"
+"type": "bug"
 }]
 }, {
 "densidad_min": 18.0,
-"eventos": ["pantallazo_azul"],
+"events": ["pantallazo_azul"],
 "intervalo_spawn": 0.95,
 "minuto_desde": 2,
 "roster": [{
 "cantidad_lote": 2,
 "elite": false,
 "peso": 6.0,
-"tipo": "worm"
+"type": "worm"
 }, {
 "cantidad_lote": 2,
 "elite": false,
 "peso": 6.0,
-"tipo": "bug"
+"type": "bug"
 }, {
 "cantidad_lote": 3,
 "elite": false,
 "peso": 5.0,
-"tipo": "spam"
+"type": "spam"
 }]
 }, {
 "densidad_min": 26.0,
-"eventos": ["sobrecarga"],
+"events": ["sobrecarga"],
 "intervalo_spawn": 0.8,
 "miniboss": {
 "cantidad": 3,
 "minuto": 5.0,
-"tipo": "bug"
+"type": "bug"
 },
 "minuto_desde": 5,
 "roster": [{
 "cantidad_lote": 3,
 "elite": false,
 "peso": 8.0,
-"tipo": "bug"
+"type": "bug"
 }, {
 "cantidad_lote": 2,
 "elite": false,
 "peso": 6.0,
-"tipo": "worm"
+"type": "worm"
 }, {
 "cantidad_lote": 2,
 "elite": false,
 "peso": 4.0,
-"tipo": "popup"
+"type": "popup"
 }]
 }, {
 "densidad_min": 34.0,
-"eventos": ["pantallazo_azul", "lluvia_popups"],
+"events": ["pantallazo_azul", "lluvia_popups"],
 "intervalo_spawn": 0.7,
 "minuto_desde": 7,
 "roster": [{
 "cantidad_lote": 3,
 "elite": false,
 "peso": 8.0,
-"tipo": "bug"
+"type": "bug"
 }, {
 "cantidad_lote": 4,
 "elite": false,
 "peso": 6.0,
-"tipo": "spam"
+"type": "spam"
 }, {
 "cantidad_lote": 2,
 "elite": false,
 "peso": 4.0,
-"tipo": "trojan"
+"type": "trojan"
 }, {
 "cantidad_lote": 3,
 "elite": false,
 "peso": 5.0,
-"tipo": "worm"
+"type": "worm"
 }]
 }, {
 "densidad_min": 42.0,
-"eventos": ["sobrecarga", "lluvia_popups"],
+"events": ["sobrecarga", "lluvia_popups"],
 "intervalo_spawn": 0.6,
 "minuto_desde": 9,
 "roster": [{
 "cantidad_lote": 4,
 "elite": false,
 "peso": 9.0,
-"tipo": "bug"
+"type": "bug"
 }, {
 "cantidad_lote": 5,
 "elite": false,
 "peso": 7.0,
-"tipo": "spam"
+"type": "spam"
 }, {
 "cantidad_lote": 3,
 "elite": false,
 "peso": 5.0,
-"tipo": "popup"
+"type": "popup"
 }, {
 "cantidad_lote": 3,
 "elite": false,
 "peso": 5.0,
-"tipo": "worm"
+"type": "worm"
 }]
 }]

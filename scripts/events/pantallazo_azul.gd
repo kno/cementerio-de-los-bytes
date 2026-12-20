@@ -1,15 +1,15 @@
 class_name PantallazoAzul
 extends EventoBase
 ## Pantallazo azul (T8, S3): pantalla azul breve con glitch y efecto
-## mecánico — todos los enemies activos se congelan 2 s y el spawn se
-## reduce a la mitad mientras el evento está activo. Ambos efectos son
+## mecánico — all los enemies active se congelan 2 s y el spawn se
+## reduce a la mitad mientras el event está active. Ambos efectos son
 ## reversibles (el aturdimiento expira solo; modificador_spawn vuelve a 1.0
 ## al finalizar). La parte visual respeta el ajuste existente "efectos_visual"
-## (el efecto mecánico se mantiene siempre).
+## (el efecto mecánico se manhas siempre).
 
 const DURACION_CONGELACION := 2.0 # segundos que se congelan los enemies
 const DURACION_GLITCH := 0.6 # parpadeo/jitter de la pantalla azul
-const MULT_SPAWN := 2.0 # intervalo de spawn x2 mientras esté activo
+const MULT_SPAWN := 2.0 # intervalo de spawn x2 mientras esté active
 const ALFA_AZUL := 0.55
 
 var _pool: PoolsEnemigos
@@ -29,16 +29,16 @@ func configurar(pool: PoolsEnemigos) -> void:
 
 func _al_iniciar() -> void:
 	_rng.randomize() # sólo variación visual (no afecta la determinidad de la run)
-	# Efecto mecánico: congela todos los enemies activos (reversible: el
+	# Efecto mecánico: congela all los enemies active (reversible: el
 	# aturdimiento de EnemyBase expira solo).
 	if _pool != null:
-		for e in _pool.enemies_activos():
+		for e in _pool.enemies_active():
 			if e.has_method("aturdir"):
 				e.call("aturdir", DURACION_CONGELACION)
 	modificador_spawn = MULT_SPAWN
 	# Efecto visual (desactivable vía el ajuste existente "efectos_visual").
 	if bool(SaveManager.get_setting("efectos_visual", true)):
-		_construir_overlay()
+		_build_overlay()
 
 func _al_procesar(delta: float) -> void:
 	if _rect == null or not _rect.visible:
@@ -59,7 +59,7 @@ func _al_finalizar() -> void:
 		_rect = null
 
 ## Pantalla azul a pantalla completa (capa propia por encima del HUD).
-func _construir_overlay() -> void:
+func _build_overlay() -> void:
 	var palette: Palette = GameState.PALETTE
 	_overlay = CanvasLayer.new()
 	_overlay.layer = 20 # por encima del HUD (capa por defecto 1)

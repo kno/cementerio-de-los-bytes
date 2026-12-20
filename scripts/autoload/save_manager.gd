@@ -1,6 +1,6 @@
 extends Node
 ## Guardado en user://save.json con FileAccess: volúmenes, ajustes y progreso
-## de campaña (T7): cripto-bits, stages desbloqueadas y mejor result por
+## de campaña (T7): crypto-bits, stages desbloqueadas y mejor result por
 ## stage. La tienda (Panel de Control) es fase 4.
 
 signal loaded
@@ -14,9 +14,9 @@ const ETAPAS := 5
 var data := {
 	"volumes": {"Master": 1.0, "Música": 0.8, "SFX": 0.8, "UI": 0.8},
 	"settings": {"locale": "es", "vibration": true, "efectos_visual": true},
-	"cripto_bits": 0,
-	"stage_desbloqueada": [true, false, false, false, false],
-	"mejor_resultado": [[], [], [], [], []],
+	"crypto_bits": 0,
+	"stage_unlocked": [true, false, false, false, false],
+	"best_result": [[], [], [], [], []],
 }
 
 func _ready() -> void:
@@ -53,65 +53,65 @@ func get_setting(clave: String, defecto = null):
 func set_setting(clave: String, valor) -> void:
 	data["settings"][clave] = valor
 
-## Fusión recursiva: sólo acepta claves ya conocidas y del mismo tipo.
-func _fusionar(destino: Dictionary, origen: Dictionary) -> void:
-	for k in origen:
+## Fusión recursiva: sólo acepta claves ya conocidas y del mismo type.
+func _fusionar(destino: Dictionary, origin: Dictionary) -> void:
+	for k in origin:
 		if not destino.has(k):
 			continue
-		if destino[k] is Dictionary and origen[k] is Dictionary:
-			_fusionar(destino[k], origen[k])
-		elif typeof(destino[k]) == typeof(origen[k]) or (destino[k] is float and origen[k] is int):
-			destino[k] = origen[k]
+		if destino[k] is Dictionary and origin[k] is Dictionary:
+			_fusionar(destino[k], origin[k])
+		elif typeof(destino[k]) == typeof(origin[k]) or (destino[k] is float and origin[k] is int):
+			destino[k] = origin[k]
 
 # --- Progreso de campaña (T7, S8) ---------------------------------------------
 
-## Cripto-bits acumulados entre partidas (la tienda es fase 4).
-func get_cripto_bits() -> int:
-	return int(data.get("cripto_bits", 0))
+## Cripto-bits acumulados entre runs (la tienda es fase 4).
+func get_crypto_bits() -> int:
+	return int(data.get("crypto_bits", 0))
 
-func sumar_cripto_bits(cantidad: int) -> void:
-	data["cripto_bits"] = maxi(0, get_cripto_bits() + cantidad)
+func add_crypto_bits(cantidad: int) -> void:
+	data["crypto_bits"] = maxi(0, get_crypto_bits() + cantidad)
 	save_data()
 
-## true si la stage `indice` está desbloqueada (desbloqueo progresivo).
-func stage_desbloqueada(indice: int) -> bool:
-	var arr: Array = data.get("stage_desbloqueada", [])
-	if indice < 0 or indice >= arr.size():
+## true si la stage `index` está desbloqueada (desbloqueo progresivo).
+func stage_unlocked(index: int) -> bool:
+	var arr: Array = data.get("stage_unlocked", [])
+	if index < 0 or index >= arr.size():
 		return false
-	return bool(arr[indice])
+	return bool(arr[index])
 
-func desbloquear_etapa(indice: int) -> void:
-	var arr: Array = data.get("stage_desbloqueada", [])
-	if indice < 0 or indice >= arr.size() or bool(arr[indice]):
+func unlock_stage(index: int) -> void:
+	var arr: Array = data.get("stage_unlocked", [])
+	if index < 0 or index >= arr.size() or bool(arr[index]):
 		return
-	arr[indice] = true
+	arr[index] = true
 	save_data()
 
-## Mejor result de la stage `indice`: [kills, tiempo_seg, level, victoria,
-## cripto] o Array vacío si nunca se ha jugado.
-func get_mejor_resultado(indice: int) -> Array:
-	var arr: Array = data.get("mejor_resultado", [])
-	if indice < 0 or indice >= arr.size():
+## Mejor result de la stage `index`: [kills, time_seg, level, victoria,
+## crypto] o Array vacío si nunca se ha jugado.
+func get_best_result(index: int) -> Array:
+	var arr: Array = data.get("best_result", [])
+	if index < 0 or index >= arr.size():
 		return []
-	var entrada: Array = arr[indice]
+	var entrada: Array = arr[index]
 	return entrada if not entrada.is_empty() else []
 
 ## Guarda el result si es mejor que el anterior: primero victoria, después
 ## más kills (empate: el más rápido).
-func register_resultado(indice: int, result: Dictionary) -> void:
-	var arr: Array = data.get("mejor_resultado", [])
-	if indice < 0 or indice >= arr.size():
+func register_result(index: int, result: Dictionary) -> void:
+	var arr: Array = data.get("best_result", [])
+	if index < 0 or index >= arr.size():
 		return
 	var nueva := [
 		int(result.get("kills", 0)),
-		float(result.get("tiempo_seg", 0.0)),
+		float(result.get("time_sec", 0.0)),
 		int(result.get("level", 1)),
 		bool(result.get("victoria", false)),
-		int(result.get("cripto", 0)),
+		int(result.get("crypto", 0)),
 	]
-	var anterior: Array = arr[indice]
+	var anterior: Array = arr[index]
 	if anterior.is_empty() or _es_mejor(nueva, anterior):
-		arr[indice] = nueva
+		arr[index] = nueva
 		save_data()
 
 func _es_mejor(nuevo: Array, viejo: Array) -> bool:

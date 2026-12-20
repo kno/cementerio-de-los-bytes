@@ -1,7 +1,7 @@
 [gd_scene load_steps=3 format=3]
 
 [ext_resource type="Script" path="res://scripts/weapons/wave_effect.gd" id="1"]
-[ext_resource type="Texture2D" path="res://assets/sprites/wave_anillo.png" id="2"]
+[ext_resource type="Texture2D" path="res://assets/sprites/wave_ring.png" id="2"]
 
 [node name="OndaEfecto" type="Node2D"]
 script = ExtResource("1")

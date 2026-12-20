@@ -1,23 +1,23 @@
 extends CanvasLayer
-## Selección de stage (T7, S8): tarjetas de las 5 stages con desbloqueo
-## progresivo (SaveManager: stage_desbloqueada) y mejor result por stage.
+## Selección de stage (T7, S8): cards de las 5 stages con desbloqueo
+## progresivo (SaveManager: stage_unlocked) y mejor result por stage.
 ## Sólo emite señales: la navegación la cablea main.gd.
 
-signal stage_elegida(indice: int)
+signal stage_chosen(index: int)
 signal volver_solicitado
 
-var _tarjetas: VBoxContainer
-var _aviso: Label
-var _aviso_t := 0.0
+var _cards: VBoxContainer
+var _notice: Label
+var _notice_t := 0.0
 
 func _ready() -> void:
 	layer = 10
-	_tarjetas = %Tarjetas
-	_aviso = %Aviso
-	_aviso.visible = false
+	_cards = %Tarjetas
+	_notice = %Notice
+	_notice.visible = false
 	# Godot no auto-traduce el text de las escenas: las claves se resuelven
 	# aquí en runtime (bugfix cementerio-bugfix-playtest2 S1).
-	%Titulo.text = tr("STAGE_SELECT_TITLE")
+	%Title.text = tr("STAGE_SELECT_TITLE")
 	%BotonVolver.text = tr("BTN_BACK")
 	UIManager.apply_safe_area($Margen)
 	%BotonVolver.pressed.connect(func() -> void:
@@ -25,47 +25,47 @@ func _ready() -> void:
 		volver_solicitado.emit())
 	refrescar()
 
-## (Re)construye las tarjetas desde el catálogo + SaveManager.
+## (Re)construye las cards desde el catálogo + SaveManager.
 func refrescar() -> void:
-	for h in _tarjetas.get_children():
-		_tarjetas.remove_child(h)
+	for h in _cards.get_children():
+		_cards.remove_child(h)
 		h.queue_free()
 	for i in Etapas.cantidad():
 		var stage := Etapas.fetch(i)
-		var boton := Button.new()
-		boton.custom_minimum_size = Vector2(0, 40)
-		boton.text = _texto_tarjeta(i, stage)
-		var desbloqueada: bool = SaveManager.stage_desbloqueada(i)
-		boton.disabled = not desbloqueada
-		var indice := i
-		boton.pressed.connect(func() -> void:
+		var button := Button.new()
+		button.custom_minimum_size = Vector2(0, 40)
+		button.text = _text_card(i, stage)
+		var desbloqueada: bool = SaveManager.stage_unlocked(i)
+		button.disabled = not desbloqueada
+		var index := i
+		button.pressed.connect(func() -> void:
 			if not desbloqueada:
 				AudioManager.play_sfx("error", 3)
-				_aviso.text = tr("SELECCION_BLOQUEADA")
-				_aviso.visible = true
-				_aviso_t = 1.4
+				_notice.text = tr("SELECCION_BLOQUEADA")
+				_notice.visible = true
+				_notice_t = 1.4
 				return
 			AudioManager.play_sfx("confirm", 3)
-			stage_elegida.emit(indice))
-		_tarjetas.add_child(boton)
+			stage_chosen.emit(index))
+		_cards.add_child(button)
 
-func _texto_tarjeta(indice: int, stage: StageData) -> String:
+func _text_card(index: int, stage: StageData) -> String:
 	if stage == null:
-		return "Etapa %d" % (indice + 1)
-	var lineas := tr(str(stage.nombre_clave))
-	if not SaveManager.stage_desbloqueada(indice):
+		return "Etapa %d" % (index + 1)
+	var lineas := tr(str(stage.name_clave))
+	if not SaveManager.stage_unlocked(index):
 		return lineas + "\n" + tr("SELECCION_BLOQUEADA")
-	var mejor: Array = SaveManager.get_mejor_resultado(indice)
+	var mejor: Array = SaveManager.get_best_result(index)
 	if not mejor.is_empty():
-		lineas += "\n" + tr("SELECCION_MEJOR") % [int(mejor[0]), _formato_tiempo(float(mejor[1]))]
+		lineas += "\n" + tr("SELECCION_MEJOR") % [int(mejor[0]), _formato_time(float(mejor[1]))]
 	return lineas
 
-func _formato_tiempo(segundos: float) -> String:
+func _formato_time(segundos: float) -> String:
 	var s := int(segundos)
 	return "%d:%02d" % [int(s / 60.0), s % 60]
 
 func _process(delta: float) -> void:
-	if _aviso_t > 0.0:
-		_aviso_t -= delta
-		if _aviso_t <= 0.0:
-			_aviso.visible = false
+	if _notice_t > 0.0:
+		_notice_t -= delta
+		if _notice_t <= 0.0:
+			_notice.visible = false

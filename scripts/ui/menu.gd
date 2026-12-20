@@ -2,14 +2,14 @@ extends CanvasLayer
 ## Menú principal — UI Kit v2 "SENTINEL.EXE" (T2, S4, mock página 1):
 ## cabecera "SECTOR-7 · EN LÍNEA · V1.0" y "(C) 1994 BYTEWORKS · ANTIVIRUS",
 ## ventana de consola con efecto de escritura (MEM CHK / MONTAR / PROCESOS
-## PARÁSITOS / INFECTIÓN CRÍTICA), botones JUGAR (primario), OPCIONES y
+## PARÁSITOS / INFECTIÓN CRÍTICA), buttons JUGAR (primario), OPCIONES y
 ## SALIR (deshabilitado en web con motivo visible) y línea RÉCORD / KILLS /
 ## N.MÁX desde SaveManager. Sólo emite señales: la navegación la cablea
 ## main.gd (flujo de campaña), así las pantallas son instanciables y
 ## navegables por señal en las pruebas headless.
 
 signal jugar_solicitado
-signal opciones_solicitado
+signal options_solicitado
 signal salir_solicitado
 
 ## Efecto de escritura de la consola (caracteres por segundo).
@@ -17,96 +17,96 @@ const CPS_CONSOLA := 40.0
 ## Pausa inicial antes de empezar a escribir (la consola "arranca").
 const RETARSO_CONSOLA := 0.35
 
-var _aviso: Label
-var _aviso_t := 0.0
+var _notice: Label
+var _notice_t := 0.0
 var _consola: Label
-var _consola_texto := ""
+var _consola_text := ""
 var _consola_idx := 0
 var _consola_t := 0.0
 var _consola_lista := false
 
 func _ready() -> void:
 	layer = 10
-	_aviso = %Aviso
-	_aviso.visible = false
+	_notice = %Notice
+	_notice.visible = false
 	# Godot no auto-traduce el text de las escenas: las claves se resuelven
 	# aquí en runtime (bugfix cementerio-bugfix-playtest2 S1).
-	%Cabecera.text = tr("TITLE_HEADER")
-	%Titulo.text = tr("GAME_TITLE")
+	%Header.text = tr("TITLE_HEADER")
+	%Title.text = tr("GAME_TITLE")
 	%Copyright.text = tr("TITLE_COPYRIGHT")
-	%BotonJugar.text = tr("MENU_PLAY")
-	%BotonOpciones.text = tr("MENU_OPTIONS")
-	%BotonSalir.text = tr("MENU_QUIT")
+	%PlayButton.text = tr("MENU_PLAY")
+	%OptionsButton.text = tr("MENU_OPTIONS")
+	%QuitButton.text = tr("MENU_QUIT")
 	# Ventana de consola: las 4 líneas de arranque se escriben solas (S4).
-	_consola = %ConsolaTexto
+	_consola = %ConsoleText
 	_consola.text = ""
-	_consola_texto = "\n".join([
+	_consola_text = "\n".join([
 			tr("TITLE_CONSOLA_MEM"), tr("TITLE_CONSOLA_MONTAR"),
 			tr("TITLE_CONSOLA_PROCESOS"), tr("TITLE_CONSOLA_INFECTION")])
 	# SALIR en web: el navegador no permite close la pestaña, así que el
 	# botón queda deshabilitado con el motivo visible (mock: "< SALIR (WEB)").
 	if Platform.is_web():
-		%BotonSalir.disabled = true
-		%MotivoSalir.text = tr("MENU_SALIR_WEB")
-		%MotivoSalir.visible = true
+		%QuitButton.disabled = true
+		%QuitReason.text = tr("MENU_SALIR_WEB")
+		%QuitReason.visible = true
 	_refrescar_record()
 	UIManager.apply_safe_area($Margen)
-	%BotonJugar.pressed.connect(func() -> void:
+	%PlayButton.pressed.connect(func() -> void:
 		AudioManager.play_sfx("click", 3)
 		jugar_solicitado.emit())
-	%BotonOpciones.pressed.connect(func() -> void:
+	%OptionsButton.pressed.connect(func() -> void:
 		AudioManager.play_sfx("click", 3)
-		opciones_solicitado.emit()
-		# Placeholder: las opciones completas son fase 6.
-		_aviso.text = tr("MENU_OPCIONES_PROXIMO")
-		_aviso.visible = true
-		_aviso_t = 1.8)
-	%BotonSalir.pressed.connect(func() -> void:
+		options_solicitado.emit()
+		# Placeholder: las options completas son fase 6.
+		_notice.text = tr("MENU_OPCIONES_PROXIMO")
+		_notice.visible = true
+		_notice_t = 1.8)
+	%QuitButton.pressed.connect(func() -> void:
 		AudioManager.play_sfx("click", 3)
 		salir_solicitado.emit())
 
 ## Completa la consola al instante (salta el efecto de escritura; lo usan
 ## las pruebas headless y sirve de gancho para skip el efecto por toque).
 func completar_consola() -> void:
-	_consola_idx = _consola_texto.length()
+	_consola_idx = _consola_text.length()
 	_consola_lista = true
-	_consola.text = _consola_texto
+	_consola.text = _consola_text
 
 ## Línea RÉCORD / KILLS / N.MÁX: mejores results por stage (SaveManager):
-## mejor tiempo registrado, máximas kills y level máximo alcanzado.
+## mejor time registrado, máximas kills y level máximo alcanzado.
 func _refrescar_record() -> void:
-	var mejor_tiempo := -1.0
-	var max_bajas := 0
-	var max_nivel := 0
+	var best_time := -1.0
+	var max_kills := 0
+	var max_level := 0
 	for i in SaveManager.ETAPAS:
-		var r: Array = SaveManager.get_mejor_resultado(i)
+		var r: Array = SaveManager.get_best_result(i)
 		if r.is_empty():
 			continue
-		# Entrada: [kills, tiempo_seg, level, victoria, cripto].
-		max_bajas = maxi(max_bajas, int(r[0]))
-		max_nivel = maxi(max_nivel, int(r[2]))
+		# Entrada: [kills, time_seg, level, victoria, crypto].
+		max_kills = maxi(max_kills, int(r[0]))
+		max_level = maxi(max_level, int(r[2]))
 		var t := float(r[1])
-		if t > 0.0 and (mejor_tiempo < 0.0 or t < mejor_tiempo):
-			mejor_tiempo = t
-	var tiempo_txt := "--:--"
-	if mejor_tiempo >= 0.0:
-		tiempo_txt = "%02d:%02d" % [int(mejor_tiempo / 60.0), int(mejor_tiempo) % 60]
-	%Record.text = "%s %s · %s %04d · %s N.%d" % [tr("MENU_RECORD"), tiempo_txt, \
-			tr("RECORD_KILLS"), max_bajas, tr("MENU_NMAX"), max_nivel]
+		if t > 0.0 and (best_time < 0.0 or t < best_time):
+			best_time = t
+	var time_txt := "--:--"
+	if best_time >= 0.0:
+		time_txt = "%02d:%02d" % [int(best_time / 60.0), int(best_time) % 60]
+	%Record.text = "%s %s · %s %04d · %s N.%d" % [tr("MENU_RECORD"), time_txt, \
+			tr("RECORD_KILLS"), max_kills, tr("MENU_NMAX"), max_level]
 
 func _process(delta: float) -> void:
 	# Efecto de escritura: caracteres progresivos de la consola de arranque.
-	if not _consola_lista and _consola_idx < _consola_texto.length():
+	if not _consola_lista and _consola_idx < _consola_text.length():
 		_consola_t += delta
 		if _consola_t >= RETARSO_CONSOLA:
 			var objetivo := int((_consola_t - RETARSO_CONSOLA) * CPS_CONSOLA)
-			objetivo = mini(objetivo, _consola_texto.length())
+			objetivo = mini(objetivo, _consola_text.length())
 			if objetivo > _consola_idx:
 				_consola_idx = objetivo
-				_consola.text = _consola_texto.left(_consola_idx)
-				if _consola_idx >= _consola_texto.length():
+				_consola.text = _consola_text.left(_consola_idx)
+				if _consola_idx >= _consola_text.length():
 					_consola_lista = true
-	if _aviso_t > 0.0:
-		_aviso_t -= delta
-		if _aviso_t <= 0.0:
-			_aviso.visible = false
+	if _notice_t > 0.0:
+		_notice_t -= delta
+		if _notice_t <= 0.0:
+			_notice.visible = false

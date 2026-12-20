@@ -10,7 +10,7 @@ cadencia = 1.6
 projectiles = 1
 penetracion = 0
 speed = 190
-radio = 70
+radius = 70
 prob_critico = 0.12
 mult_critico = 2.0
 rango = 60
@@ -19,12 +19,12 @@ color = Color(1.000000, 0.231373, 0.188235, 1)
 
 [resource]
 script = ExtResource("1")
-nombre = "Great_Firewall"
-descripcion_clave = "DESC_GREAT_FIREWALL"
+name = "Great_Firewall"
+description_clave = "DESC_GREAT_FIREWALL"
 modo = 1
 levels = [SubResource("s1")]
-icono = "res://assets/ui/icono_arma_great_firewall.png"
-textura_proyectil = ""
+icono = "res://assets/ui/icon_weapon_great_firewall.png"
+texture_projectile = ""
 sfx = "disparo_firewall"
 evoluciona_a = ""
 passive_requerido = ""
