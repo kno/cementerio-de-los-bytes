@@ -151,6 +151,10 @@ func _build_ui() -> void:
 	get_tree().process_frame.connect(_reajustar_si_abierto)
 
 func _reajustar_si_abierto() -> void:
+	# S2 (advisor R3): la guarda vive sólo en el reencuadre por frame; el
+	# resize/open siguen reencuadrando para que los botones no queden fuera.
+	if _scroll != null and _scroll.scroll_vertical > 0:
+		return
 	if _abierto and _ventana != null:
 		_ajustar_ventana()
 
@@ -158,9 +162,6 @@ func _reajustar_si_abierto() -> void:
 ## Si el contenido supera la altura disponible, la ventana queda limitada y
 ## el ScrollContainer de options asume el desborde con scroll.
 func _ajustar_ventana() -> void:
-	# S2: durante un scroll manual la ventana no se reencuadra (los botones no se mueven).
-	if _scroll != null and _scroll.scroll_vertical > 0:
-		return
 	if _ventana == null:
 		return
 	var vp: Vector2 = get_viewport().get_visible_rect().size
