@@ -1,6 +1,6 @@
 class_name NodePool
 extends Node2D
-## Pool de nodes pre-instanciados: nada de instantiate/free en caliente.
+## Pool of pre-instanced nodes: no instantiate/free in hot paths.
 ## Antes de entrar al árbol asignar `escena` y `tamano` (exportados en .tscn);
 ## en _ready() se instancian all las copias, ocultas y sin procesar.
 

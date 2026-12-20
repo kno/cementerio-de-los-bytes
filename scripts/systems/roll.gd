@@ -1,23 +1,23 @@
 class_name Roll
 extends RefCounted
-## Roll determinista de las options del panel de subida de level (Fase 2,
-## S7): la misma seed + los mismos equipos + la misma quarantine producen
-## exactamente las mismas 3 options (Reintentar y pruebas lo apoyan).
+## Deterministic roll of the level-up panel options (Phase 2,
+## S7): the same seed + the same loadout + the same quarantine produce
+## exactly the same 3 options (Retry and tests rely on it).
 ##
-## `generate(options)` recibe un Dictionary con:
+## `generate(options)` receives a Dictionary with:
 ##   seed:int, reintentos:int,
 ##   weapons:Array[{path,level,max_level}], passives:Array[{path,level,max_level}],
 ##   quarantine:Array[String], evolucion:String (path o ""),
 ##   max_weapons:int, max_passives:int,
 ##   all_weapons:Array[String], all_passives:Array[String]
 ## y devuelve hasta 3 Diccionarios {id, type, path}. La evolución (si existe)
-## ocupa siempre el primer hueco; el resto se baraja con Fisher-Yates
-## sembrado con seed + reintentos + estado del arsenal (ver _seed).
+## always takes the first slot; the rest is shuffled with Fisher-Yates
+## seeded with seed + retries + arsenal state (see _seed).
 ##
-## Variedad (T5, S3): cuando hay al menos 3 categorías disponibles (weapon
-## nueva, mejora de weapon, passive nuevo, mejora de passive), las options salen
-## de categorías distintas; solo se rellena con repeticiones si no hay más
-## variedad. Sigue siendo determinista por seed + reintentos.
+## Variety (T5, S3): when at least 3 categories are available (new weapon,
+## weapon upgrade, new passive, passive upgrade), the options come from
+## distinct categories; it is only filled with repetitions if there is no more
+## variety. It stays deterministic by seed + retries.
 
 const MAX_OPCIONES := 3
 const SALTO_REINTENTO := 7919 # primo: separa las seeds de cada reintento
@@ -37,14 +37,14 @@ static func generate(options: Dictionary) -> Array[Dictionary]:
 		evolucion_cand = {"id": "evolucion:" + evo, "type": "evolucion", "path": evo}
 
 	var resto: Array[Dictionary] = []
-	# Armas nuevas (sólo si quedan huecos en el arsenal).
+	# New weapons (only if slots remain in the arsenal).
 	if weapons.size() < max_weapons:
 		for path in options.get("all_weapons", []):
 			var id := "weapon:" + str(path)
 			if _equipada(weapons, str(path)) or quarantine.has(id):
 				continue
 			resto.append({"id": id, "type": "weapon", "path": str(path)})
-	# Subidas de level de weapon equipada.
+	# Level-ups of an equipped weapon.
 	for a in weapons:
 		var path := str(a.get("path", ""))
 		var id := "weapon_level:" + path
@@ -57,14 +57,14 @@ static func generate(options: Dictionary) -> Array[Dictionary]:
 			if _equipado(passives, str(path)) or quarantine.has(id):
 				continue
 			resto.append({"id": id, "type": "passive", "path": str(path)})
-	# Subidas de level de passive equipado.
+	# Level-ups of an equipped passive.
 	for p in passives:
 		var path := str(p.get("path", ""))
 		var id := "passive_level:" + path
 		if int(p.get("level", 1)) < int(p.get("max_level", 5)) and not quarantine.has(id):
 			resto.append({"id": id, "type": "passive_level", "path": path})
 
-	# Barajado determinista (Fisher-Yates con el rng sembrado).
+	# Deterministic shuffle (Fisher-Yates with the seeded rng).
 	for i in range(resto.size() - 1, 0, -1):
 		var j := rng.randi() % (i + 1)
 		var tmp: Dictionary = resto[i]
@@ -75,9 +75,9 @@ static func generate(options: Dictionary) -> Array[Dictionary]:
 	if not evolucion_cand.is_empty():
 		result.append(evolucion_cand)
 	var slots: int = MAX_OPCIONES - result.size()
-	# Variedad de categorías (T5, S3): primera pasada con una opción por
-	# categoría (categorías distintas en cuanto haya variedad); segunda pasada
-	# rellena con los sobrantes (repeticiones solo si no hay más variedad).
+	# Category variety (T5, S3): first pass with one option per
+	# category (distinct categories whenever there is variety); second pass
+	# fills with the leftovers (repetitions only if there is no more variety).
 	var por_categoria: Dictionary = {}
 	var categorias: Array = []
 	for c in resto:
@@ -86,7 +86,7 @@ static func generate(options: Dictionary) -> Array[Dictionary]:
 			por_categoria[t] = []
 			categorias.append(t)
 		por_categoria[t].append(c)
-	# Orden determinista de las categorías (mismo rng sembrado).
+	# Deterministic order of the categories (same seeded rng).
 	for i in range(categorias.size() - 1, 0, -1):
 		var j := rng.randi() % (i + 1)
 		var tmp_c = categorias[i]
@@ -117,8 +117,8 @@ static func _equipada(lista: Array, path: String) -> bool:
 static func _equipado(lista: Array, path: String) -> bool:
 	return _equipada(lista, path)
 
-## Semilla determinista: seed de run + reintentos + estado del arsenal
-## (paths y levels de equipos). El arsenal entra en la mezcla para que dos
+## Deterministic seed: run seed + retries + arsenal state
+## (paths and levels of the loadout). The arsenal enters the mix so that two
 ## estados de equipo distintos diverjan: así una secuencia de elecciones
 ## repetidas no se estanca en la misma categoría. Se manhas el contrato de
 ## Fase 2: misma seed + mismos equipos + misma quarantine → mismas options.
