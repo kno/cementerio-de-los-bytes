@@ -343,8 +343,8 @@ func _t2_consola_completa() -> String:
 	# T14/T16); the check verifies the 4 messages, not their line layout.
 	return "\n".join([lineas[0] + " · " + lineas[1], lineas[2] + " · " + lineas[3]])
 
-## S5: rows TIME/KILLS/SCAN/DEF, HEALTH x/y y XP N.x e INFECTIÓN % con
-## bars segmentadas del kit, y ranuras de weapon/passive con level y name.
+## S5: rows TIME/KILLS/SCAN/DEF, HEALTH x/y and XP N.x and INFECTION % with
+## kit segmented bars, and weapon/passive slots with level and name.
 func _check_t2_hud() -> void:
 	_gs.call("new_run", SEMILLA_FIJA)
 	_gs.set("level", 4)
@@ -370,7 +370,7 @@ func _check_t2_hud() -> void:
 	var lbl_def: Label = hud.get_node_or_null("%DefLabel")
 	_exige(lbl_def != null and str(lbl_def.text) == tr("HUD_DEF"), \
 			"S5: falta 'DEF: /SECTOR-7' (%s)" % (str(lbl_def.text) if lbl_def != null else "sin node"))
-	# Barras segmentadas del kit (12 px segmento / 3 px hueco).
+	# Kit segmented bars (12 px segment / 3 px gap).
 	var bars: Dictionary = {}
 	for name in ["%HealthBar", "%XPBar", "%InfectionBar"]:
 		var b: Control = hud.get_node_or_null(name)
@@ -384,15 +384,15 @@ func _check_t2_hud() -> void:
 	var lbl_xp: Label = hud.get_node_or_null("%XPLabel")
 	_exige(lbl_xp != null and str(lbl_xp.text).contains(tr("HUD_XP")) and str(lbl_xp.text).contains("N.4"), \
 			"S5: XP no muestra 'XP N.4' (%s)" % (str(lbl_xp.text) if lbl_xp != null else "sin node"))
-	# El HUD solo se ve con run en curso (el arsenal se autoequipa con el
-	# player), así que las ranuras se comprueban sobre una run real más
-	# abajo; aquí solo las rows existen.
+	# The HUD is only seen with a run in course (the arsenal auto-equips with
+	# the player), so the slots are checked on a real run further
+	# down; here only the rows exist.
 	var weapons_row: HBoxContainer = hud.get_node_or_null("%WeaponsRow")
 	_exige(weapons_row != null and hud.get_node_or_null("%PassivesRow") != null, \
 			"S5: el HUD no has las rows de weapons/passives")
 	hud.queue_free()
 	await process_frame
-	# Con run real: la ranura de weapon lleva name y level (Ping.exe N.1).
+	# With real run: the weapon slot carries name and level (Ping.exe N.1).
 	_gs.call("set_state", 0)
 	_gs.set("stage_solicitada", -1)
 	var main = load("res://scenes/main.tscn").instantiate()
@@ -413,7 +413,7 @@ func _check_t2_hud() -> void:
 	_gs.call("set_state", 0)
 	await process_frame
 
-## Texto de all los Labels del subárbol (comprobaciones de ranuras).
+## Text of all Labels of the subtree (slot checks).
 func _t2_text_arbol(n: Node) -> String:
 	var out := ""
 	if n is Label:
@@ -423,7 +423,7 @@ func _t2_text_arbol(n: Node) -> String:
 	return out
 
 ## S6: cabecera 'SUBIDA DE LEVEL · N.x → N.y', ELIGE UNA MEJORA, TU BUILD,
-## cards con arrow (N.2 → N.3 / NUEVO), footer TOCA UNA MEJORA, buttons
+## cards with arrow (N.2 → N.3 / NEW), footer TOUCH AN UPGRADE, buttons
 ## REINTENTAR (n) táctiles y OMITIR · +50 XP otorgando +50 XP reales.
 func _check_t2_panel() -> void:
 	_gs.call("set_state", 0)
@@ -441,8 +441,8 @@ func _check_t2_panel() -> void:
 		_gs.call("set_state", 0)
 		await process_frame
 		return
-	# Nivel alto: +50 XP al skip NO provoca otra subida (la prueba mide el
-	# +50 exacto, no el encadenado de subidas).
+	# High level: +50 XP on skip does NOT cause another level-up (the test measures
+	# the exact +50, not the chaining of level-ups).
 	_gs.set("level", 20)
 	_gs.set("xp", 0)
 	_gs.call("gain_xp", int(_gs.call("xp_necesaria"))) # 20 -> 21, abre el panel
@@ -468,7 +468,7 @@ func _check_t2_panel() -> void:
 		if b != null:
 			_exige(b.get_combined_minimum_size().y >= 44.0, \
 					"S6: botón '%s' con táctil %.0f px < 44" % [b.name, b.get_combined_minimum_size().y])
-	# Tarjetas: cada una lleva arrow de level (N.x → N.y) o NUEVO.
+	# Cards: each carries a level arrow (N.x → N.y) or NEW.
 	var container: Node = panel.get("_container")
 	var cards := 0
 	if container != null:
@@ -494,14 +494,14 @@ func _check_t2_panel() -> void:
 # --- Fase 1, T2: estáticos ----------------------------------------------------
 
 func _check_fase1_t2() -> void:
-	# La escena principal debe ser la run (main.tscn), no el boot.
+	# The main scene must be the run (main.tscn), not the boot.
 	_exige(ResourceLoader.exists("res://scenes/main.tscn"), "falta scenes/main.tscn")
 	_exige(str(ProjectSettings.get_setting("application/run/main_scene")) == "res://scenes/main.tscn",
 			"run/main_scene no es res://scenes/main.tscn")
 	# Escenas modulares.
 	for r in ["scenes/player.tscn", "scenes/worm.tscn", "scenes/hud.tscn", "scenes/ping_projectile.tscn"]:
 		_exige(ResourceLoader.exists("res://" + r), "falta " + r)
-	# Scripts de los sistemas de T2.
+	# Scripts of the T2 systems.
 	for r in [
 		"scripts/main.gd",
 		"scripts/player/player.gd",
@@ -517,7 +517,7 @@ func _check_fase1_t2() -> void:
 		"scripts/ui/damage_numbers.gd",
 	]:
 		_exige(FileAccess.file_exists("res://" + r), "falta " + r)
-	# Datos del weapon Ping.exe (WeaponData .tres).
+	# Data of the Ping.exe weapon (WeaponData .tres).
 	var wd = load("res://resources/weapons/ping_exe.tres")
 	_exige(wd != null, "falta resources/weapons/ping_exe.tres")
 	if wd != null:
@@ -533,7 +533,7 @@ const ARMAS_FASE2: Array[String] = [
 const PASIVOS_FASE2: Array[String] = ["ram_extra", "cpu_overclock", "ssd", "fan", "cable_usb", "fuente_poder"]
 
 func _check_fase2() -> void:
-	# Armas (base + evoluciones) como .tres con WeaponData y levels de dato.
+	# Weapons (base + evolutions) as .tres with WeaponData and data levels.
 	for r in ARMAS_FASE2:
 		var path := "res://resources/weapons/%s.tres" % r
 		var wd = null
@@ -544,7 +544,7 @@ func _check_fase2() -> void:
 			var levels = wd.get("levels")
 			_exige(levels != null and levels.size() >= 1, path + " sin levels de WeaponStats")
 			_exige(wd.get("modo") != null, path + " sin modo de disparo")
-	# Pasivos como .tres con PassiveData.
+	# Passives as .tres with PassiveData.
 	for r in PASIVOS_FASE2:
 		var path := "res://resources/passives/%s.tres" % r
 		var pd = null
@@ -554,7 +554,7 @@ func _check_fase2() -> void:
 		if pd != null:
 			_exige(pd.get("id") != null and str(pd.get("id")) != "", path + " sin id")
 			_exige(int(pd.get("max_level")) >= 2, path + " sin max_level")
-	# Scripts y escenas del gameplay de Fase 2.
+	# Scripts and scenes of the Phase 2 gameplay.
 	for r in [
 		"scripts/weapons/arsenal.gd", "scripts/weapons/weapon_stats.gd",
 		"scripts/weapons/wave_effect.gd", "scripts/fx/spark.gd",
@@ -563,19 +563,19 @@ func _check_fase2() -> void:
 		"scenes/wave_effect.tscn", "scenes/spark.tscn",
 	]:
 		_exige(FileAccess.file_exists("res://" + r), "falta " + r)
-	# GameState guarda seed y quarantine (roll determinista por run).
+	# GameState stores seed and quarantine (deterministic roll per run).
 	if _gs != null:
 		_exige(_gs.get("seed") != null, "GameState sin seed")
 		_exige(_gs.get("quarantine") != null, "GameState sin quarantine")
 	# Roll determinista: misma seed -> mismas options; quarantine respetada.
 	_check_roll()
-	# Sfx de disparo por weapon nueva.
+	# Firing sfx per new weapon.
 	for n in ["disparo_firewall", "disparo_emp", "disparo_scan", "disparo_drone", "disparo_sudo"]:
 		_exige(_hay_audio("sfx", n + "_1"), "falta sfx " + n + "_1")
-	# Sprites provisionales: iconos de weapons/passives y projectiles nuevos.
+	# Provisional sprites: new weapon/passive icons and projectiles.
 	for r in _paths_sprites_fase2():
 		_exige(FileAccess.file_exists("res://assets/" + r), "falta assets/" + r)
-	# Textos nuevos es/en.
+	# New es/en texts.
 	_exige(tr("PANEL_TITLE") == "Actualización disponible", "tr(PANEL_TITLE) != mensaje es")
 	_exige(tr("BTN_RETRY") == "Reintentar", "tr(BTN_RETRY) != es")
 	_exige(tr("BTN_QUARANTINE") == "Poner en quarantine", "tr(BTN_QUARANTINE) != es")
@@ -636,7 +636,7 @@ func _check_roll() -> void:
 			duplicado = true
 		vistos[id] = true
 	_exige(not duplicado, "el roll devolvió options duplicadas")
-	# Cuarentena: la opción excluida no vuelve a salir.
+	# Quarantine: the excluded option does not come back.
 	if not a.is_empty():
 		var id_excluida: String = a[0].get("id")
 		var excluida: Array[String] = [id_excluida]
@@ -648,10 +648,10 @@ func _check_roll() -> void:
 				_exige(str(o.get("id")) != id_excluida,
 						"la opción en quarantine (%s) siguió saliendo en el roll" % id_excluida)
 
-# --- T5 (S1/S4): descripciones en los Resources --------------------------------
+# --- T5 (S1/S4): descriptions in the Resources ---------------------------------
 
-## Cada WeaponData/PassiveData lleva clave de descripción y genera text no
-## vacío en es y en, con números reales del recurso y sin claves sin resolver.
+## Each WeaponData/PassiveData carries a description key and generates non-
+## empty text in es and en, with real numbers of the resource and no unresolved keys.
 func _check_descripciones() -> void:
 	print("-- T5: descripciones de weapons y passives (S1/S4) --")
 	for r in ARMAS_FASE2:
@@ -716,7 +716,7 @@ func _clave_filtrada(s: String, prefijos: Array) -> bool:
 			return true
 	return false
 
-# --- T5 (S3): variedad de categorías en el roll --------------------------------
+# --- T5 (S3): category variety in the roll --------------------------------------
 
 ## Con arsenal mixto (>=3 categorías disponibles) las 3 options salen de
 ## categorías distintas (varias seeds). Con arsenal casi completo solo
@@ -739,8 +739,8 @@ func _check_roll_variedad() -> void:
 			types[str(o.get("type", ""))] = true
 		_exige(types.size() == 3, "roll mixto seed %d: %d categorías distintas (esperaba 3): %s" \
 				% [seed, types.size(), JSON.stringify(r)])
-	# (b2) Arsenal casi completo: 6 weapons equipadas (5 subibles, 1 al máximo)
-	# y 6 passives al máximo → sin huecos nuevos; solo categoría weapon_level.
+	# (b2) Nearly complete arsenal: 6 weapons equipped (5 upgradable, 1 at max)
+	# and 6 passives at max → no new slots; only weapon_level category.
 	var f2 := _fixture_roll()
 	f2["weapons"] = []
 	for i in range(6):
@@ -766,28 +766,28 @@ func _check_roll_variedad() -> void:
 
 # --- Bugfix orientación/panel (T4, S1-S5): encaje y encadenado ----------------
 
-## (a) El rectángulo del panel con 3 options debe caber dentro del viewport
-## vertical y estar centrado horizontalmente. (b) Subidas de level encadenadas
-## (>=5 seguidas) aceptando siempre la primera opción: level final >= 6, el
-## juego se reanuda tras cada cierre y GameState.panel_level vuelve a false.
+## (a) The panel rectangle with 3 options must fit inside the vertical
+## viewport and be centered horizontally. (b) Chained level-ups
+## (>=5 in a row) always accepting the first option: final level >= 6, the
+## game resumes after each close and GameState.panel_level returns to false.
 func _check_panel_level() -> void:
 	print("-- Panel de level: encaje en viewport 180x320 + encadenado --")
-	# El headless arranca con una ventana cuadrada; se fuerza el override de
-	# ventana del proyecto (540x960, múltiplo entero x3) para que el rect
-	# visible coincida con el viewport base 180x320 como en la ejecución real.
+	# Headless starts with a square window; the project window override
+	# (540x960, integer multiple x3) is forced so the visible rect
+	# matches the base viewport 180x320 as in the real execution.
 	root.size = Vector2i(540, 960)
 	await process_frame
 	var main = load("res://scenes/main.tscn").instantiate()
 	root.add_child(main)
 	await process_frame
 	await process_frame
-	# Aislamiento (T8): el panel es una prueba de UI/flujo; una run nueva
-	# garantiza level/XP/infección limpios (sin residuos de comprobaciones
-	# anteriores, p. ej. la infección residual que recortaría la XP exacta del
-	# primer gain_xp) y seed fija para el roll.
+	# Isolation (T8): the panel is a UI/flow test; a new run
+	# guarantees clean level/XP/infection (without residues of previous
+	# checks, e.g. residual infection that would cut the exact XP of the
+	# first gain_xp) and fixed seed for the roll.
 	_gs.call("new_run", SEMILLA_FIJA)
-	# Mundo congelado (time_scale 0): la prueba es de UI/flujo, no de
-	# gameplay; así ninguna kill suelta da XP y altera el encadenado.
+	# Frozen world (time_scale 0): the test is UI/flow, not
+	# gameplay; so no stray kill gives XP and alters the chaining.
 	Engine.time_scale = 0.0
 	var panel: Node = main.get_node_or_null("PanelNivel")
 	_exige(panel != null, "main.tscn sin node PanelNivel")
@@ -1247,7 +1247,7 @@ func _check_enemy(type: String, base, mult_elite: float, grid: Node, objetivo: N
 
 ## Popup: appears/disappears cyclically (visible + in grid / ghost +
 ## out of grid). Legibility (bugfix playtest2 S2): the hidden phase never
-## es invisible — es un fantasma semitransparente (alfa <= 0.5).
+## is invisible — it is a semitransparent ghost (alpha <= 0.5).
 func _check_cycle_popup(n: Node2D) -> void:
 	var sprite: AnimatedSprite2D = n.get("_sprite")
 	if sprite == null:
@@ -1267,7 +1267,7 @@ func _check_cycle_popup(n: Node2D) -> void:
 	_exige(visto and hidden, \
 			"popup: no alternó aparición/desaparición (visto=%s, hidden=%s)" % [visto, hidden])
 
-## Bug: zigzag errático — el camino recorrido debe ser más largo que la recta.
+## Bug: erratic zigzag — the travelled path must be longer than the straight line.
 func _check_zigzag_bug(n: Node2D, objetivo: Node2D) -> void:
 	n.global_position = objetivo.global_position + Vector2(120.0, 0.0)
 	Engine.time_scale = 5.0
@@ -1284,8 +1284,8 @@ func _check_zigzag_bug(n: Node2D, objetivo: Node2D) -> void:
 	_exige(camino >= recta * 1.15, \
 			"bug: sin zigzag perceptible (camino %.1f px, recta %.1f px)" % [camino, recta])
 
-## Jefe Kernel Corrupto: health/señales para la bar (T7), fases por % de health,
-## projectiles pooled (el pool no crece) y death con secuencia.
+## Corrupt Kernel boss: health/signals for the bar (T7), phases by % of health,
+## pooled projectiles (the pool does not grow) and death with sequence.
 func _check_fase3_boss() -> void:
 	if not ResourceLoader.exists("res://scenes/enemies/kernel_corrupt.tscn"):
 		return # ya reportado como falta
@@ -1293,7 +1293,7 @@ func _check_fase3_boss() -> void:
 	var boss: Node2D = escena.instantiate()
 	root.add_child(boss)
 	await process_frame
-	# Campos y señales para la bar de boss (los provee T7).
+	# Fields and signals for the boss bar (provided by T7).
 	_exige(boss.has_signal("health_changed"), "boss sin señal health_changed")
 	_exige(boss.has_signal("fase_cambiada"), "boss sin señal fase_cambiada")
 	_exige(boss.has_signal("boss_dead"), "boss sin señal boss_dead")
@@ -1305,7 +1305,7 @@ func _check_fase3_boss() -> void:
 		boss.queue_free()
 		await process_frame
 		return
-	# Pool propio de projectiles (sin instantiate en caliente).
+	# Own projectile pool (no instantiate in hot paths).
 	var pool_proj = boss.get_node_or_null("PoolProyectiles")
 	_exige(pool_proj != null, "boss sin node PoolProyectiles")
 	if pool_proj == null:
@@ -1321,7 +1321,7 @@ func _check_fase3_boss() -> void:
 	root.add_child(objetivo)
 	boss.call("reset", Vector2(90.0, 60.0), {"grid": grid, "player": objetivo})
 	_exige(int(boss.get("fase")) == 1, "boss: la fase inicial no es 1")
-	# Fases por % de health: daño simulado -> cambio de fase con señal.
+	# Phases by % of health: simulated damage -> phase change with signal.
 	var fases: Array = []
 	if boss.has_signal("fase_cambiada"):
 		boss.connect("fase_cambiada", func(f: int) -> void: fases.append(f))
@@ -1334,7 +1334,7 @@ func _check_fase3_boss() -> void:
 	_exige(int(boss.get("fase")) == 3, "boss: no cambió a fase 3 al pasar del umbral %.2f" % u3)
 	_exige(fases.size() == 2 and int(fases[0]) == 2 and int(fases[1]) == 3, \
 			"boss: fase_cambiada emitió %s (esperaba [2, 3])" % JSON.stringify(fases))
-	# Ataques en fase 3: los projectiles salen del pool interno y el pool no crece.
+	# Attacks in phase 3: projectiles come from the internal pool and the pool does not grow.
 	var boss_dead: Array = []
 	if boss.has_signal("boss_dead"):
 		boss.connect("boss_dead", func(p: Vector2) -> void: boss_dead.append(p))
@@ -1347,7 +1347,7 @@ func _check_fase3_boss() -> void:
 	_exige(max_active > 0, "boss: no disparó projectiles en fase 3")
 	_exige(int(pool_proj.get("total")) == total_antes, \
 			"el pool de projectiles del boss creció (%d != %d)" % [int(pool_proj.get("total")), total_antes])
-	# Muerte con secuencia: señal boss_muerto y estado muerto.
+	# Death with sequence: boss_dead signal and dead state.
 	boss.call("receive_dano", vm * 3.0)
 	Engine.time_scale = 40.0
 	for i in 60:
@@ -1370,7 +1370,7 @@ func _check_fase3_t6() -> void:
 	await _check_fase3_api()
 	await _check_fase3_boss()
 
-# --- Fase 3, T7: StageData, spawner por tabla, flujo y results (S6/S7/S8) --
+# --- Phase 3, T7: StageData, table spawner, flow and results (S6/S7/S8) --------
 
 const ETAPAS_RUTAS: Array[String] = [
 	"res://resources/stages/placa_base.tres",
@@ -1388,8 +1388,8 @@ func _check_fase3_t7() -> void:
 	_check_save_progreso()
 	await _check_bar_boss()
 
-## (S6) Los 5 .tres de stage: StageData válido, tramos que cubren la duración,
-## roster sólo con types existentes y boss Kernel Corrupto en núcleo.
+## (S6) The 5 stage .tres: valid StageData, segments covering the duration,
+## roster only with existing types and Corrupt Kernel boss in the core.
 func _check_stage_data() -> void:
 	var sd_script = null
 	if FileAccess.file_exists("res://scripts/systems/stage_data.gd"):
@@ -1417,7 +1417,7 @@ func _check_stage_data() -> void:
 		_exige(dur >= 480.0 and dur <= 600.0, "%s: duracion_segundos %f fuera de 480-600" % [path, dur])
 		var tileset := str(sd.get("path_tileset"))
 		_exige(tileset != "" and FileAccess.file_exists(tileset), "%s: path_tileset inexistente (%s)" % [path, tileset])
-		# Tramos: no vacíos, crecientes, con roster/densidad/intervalo válidos.
+		# Segments: not empty, increasing, with valid roster/density/interval.
 		var tramos: Array = sd.get("tramos")
 		_exige(tramos.size() >= 3, "%s: menos de 3 tramos (%d)" % [path, tramos.size()])
 		if tramos.is_empty():
@@ -1444,12 +1444,12 @@ func _check_stage_data() -> void:
 				if mb is Dictionary:
 					_exige(TODOS_ENEMIGOS_FASE3.has(str(mb.get("type", ""))), \
 							"%s: miniboss con type %s inválido" % [path, str(mb.get("type", ""))])
-		# Cobertura de la duración: el primer tramo starts en 0 y el último
-		# arranca antes de que termine la stage.
+		# Duration coverage: the first segment starts at 0 and the last
+		# begins before the stage ends.
 		_exige(int(tramos[0].get("minuto_desde", -1)) == 0, "%s: el primer tramo no starts en el minuto 0" % path)
 		_exige(float(tramos[tramos.size() - 1].get("minuto_desde", 0.0)) * 60.0 < dur, \
 				"%s: los tramos no cubren la duración (%.0f s)" % [path, dur])
-		# Jefe: sólo el núcleo (Kernel Corrupto al final).
+		# Boss: only the core (Corrupt Kernel at the end).
 		var boss = sd.get("boss")
 		if boss == null:
 			boss = {}
@@ -1462,13 +1462,13 @@ func _check_stage_data() -> void:
 			_exige(mmin > 0.0 and mmin * 60.0 < dur, "nucleo: minuto del boss fuera de la duración")
 		else:
 			_exige(boss.is_empty(), "%s: sólo el núcleo debe tener boss" % path)
-		# Validación propia del recurso.
+		# Resource's own validation.
 		if sd.has_method("validate"):
 			var problemas: Array = sd.call("validate")
 			_exige(problemas.is_empty(), "%s: validate() reportó %s" % [path, JSON.stringify(problemas)])
 		else:
 			_exige(false, path + ": StageData sin validate()")
-	# Nombres de stage con clave tr() resuelta en es y en.
+	# Stage names with tr() key resolved in es and en.
 	for name in claves_names:
 		TranslationServer.set_locale("es")
 		_exige(tr(name) != name and tr(name) != "", "falta traducción es de " + name)
@@ -1476,8 +1476,8 @@ func _check_stage_data() -> void:
 		_exige(tr(name) != name and tr(name) != "", "falta traducción en de " + name)
 	TranslationServer.set_locale("es")
 
-## (S7) El spawner respeta la tabla: seed fija, tramo por minuto, roster con
-## pesos, miniboss programado y densidad mínima; el pool cubre los 6 types y
+## (S7) The spawner respects the table: fixed seed, segment per minute, roster with
+## weights, scheduled miniboss and minimum density; the pool covers the 6 types and
 ## no crece.
 func _check_spawner_tabla() -> void:
 	var spawner_path := "res://scripts/systems/spawner.gd"
@@ -1516,7 +1516,7 @@ func _check_spawner_tabla() -> void:
 	if spawner.has_signal("miniboss_spawn"):
 		spawner.connect("miniboss_spawn", func(n: Node) -> void: mini.append(n))
 	var delta := 1.0 / 30.0
-	# (a) Primer minuto de placa_base: sólo worms (roster del tramo 0).
+	# (a) First minute of placa_base: only worms (roster of segment 0).
 	for i in range(int(60.0 / delta)):
 		_gs.set("time", float(i) * delta)
 		spawner.call("_process", delta)
@@ -1526,7 +1526,7 @@ func _check_spawner_tabla() -> void:
 	_exige(not vistos.is_empty(), "el spawner no spawnió nada en el primer minuto")
 	for t in vistos:
 		_exige(t == "worm", "el tramo 0 de placa_base spawnió %s (esperaba sólo worm)" % t)
-	# (b) Miniboss programado: ransomware élite en el minuto 4.
+	# (b) Scheduled miniboss: elite ransomware at minute 4.
 	var spawnado_mb := false
 	_gs.set("time", 4.0 * 60.0 + 0.5)
 	for i in 30:
@@ -1538,8 +1538,8 @@ func _check_spawner_tabla() -> void:
 	if not mini.is_empty():
 		_exige(str(mini[0].get("type")) == "ransomware", "miniboss inesperado: %s" % str(mini[0].get("type")))
 		_exige(bool(mini[0].get("es_elite")), "el miniboss no es élite")
-	# (c) Resto de la stage: densidad mínima, roster completo y sin types ajenos.
-	# (El ransomware del miniboss también es esperado: no está en ningún roster.)
+	# (c) Rest of the stage: minimum density, complete roster and no alien types.
+	# (The miniboss ransomware is also expected: it is in no roster.)
 	var union := {}
 	for t in stage.get("tramos"):
 		for r in t.get("roster", []):
@@ -1559,7 +1559,7 @@ func _check_spawner_tabla() -> void:
 	var total_pool := int(pools.get("total"))
 	_exige(active > 0 and active <= total_pool, "población fuera de rango (%d/%d)" % [active, total_pool])
 	_exige(active >= 30, "la densidad mínima no se respetó (active %d al final)" % active)
-	# (d) Jefe programado: núcleo, Kernel Corrupto en el minuto 7.
+	# (d) Scheduled boss: core, Corrupt Kernel at minute 7.
 	spawner.call("set_stage", load(ETAPAS_RUTAS[4]))
 	var bosses: Array = []
 	if spawner.has_signal("boss_spawn"):
@@ -1577,21 +1577,21 @@ func _check_spawner_tabla() -> void:
 	if not bosses.is_empty():
 		_exige(float(bosses[0].get("max_health")) > 0.0, "el boss spawnido no has max_health")
 		bosses[0].queue_free()
-	# Limfooterza del arnés.
+	# Harness cleanup.
 	_gs.call("set_state", 0)
 	for n in [spawner, pools, grid, player]:
 		n.queue_free()
 	await process_frame
 
 ## (S8) Flujo headless: menú → selección → run → results, instanciables
-## y navegables por señal; main.tscn arranca con menú salvo gancho de pruebas.
+## and navigable by signal; main.tscn starts with the menu unless a test hook.
 func _check_flujo_ui() -> void:
 	for r in ["scenes/ui/menu.tscn", "scenes/ui/stage_select.tscn", "scenes/ui/results.tscn",
 			"scripts/ui/menu.gd", "scripts/ui/stage_select.gd", "scripts/ui/results.gd"]:
 		_exige(ResourceLoader.exists("res://" + r), "falta " + r)
 	if not ResourceLoader.exists("res://scenes/ui/menu.tscn"):
 		return # ya reportado como falta
-	# (a) Menú: señales + buttons (no se pulsa Salir: cerraría el proceso).
+	# (a) Menu: signals + buttons (Quit is not pressed: it would close the process).
 	var menu = load("res://scenes/ui/menu.tscn").instantiate()
 	root.add_child(menu)
 	await process_frame
@@ -1612,7 +1612,7 @@ func _check_flujo_ui() -> void:
 		_exige(opts.size() == 1, "menú: Opciones no emitió options_solicitado")
 	menu.queue_free()
 	await process_frame
-	# (b) Selección de stage: 5 cards, bloqueo progresivo por SaveManager.
+	# (b) Stage selection: 5 cards, progressive blocking by SaveManager.
 	if ResourceLoader.exists("res://scenes/ui/stage_select.tscn"):
 		var sm: Node = root.get_node_or_null("SaveManager")
 		_exige(sm != null, "autoload SaveManager no accesible")
@@ -1641,7 +1641,7 @@ func _check_flujo_ui() -> void:
 				c0.emit_signal("pressed")
 				_exige(elegidas.size() == 1 and int(elegidas[0]) == 0, \
 						"la card desbloqueada no emitió stage_chosen(0) (%s)" % JSON.stringify(elegidas))
-		# Mejor result visible en la card.
+		# Best result visible on the card.
 		sm.call("register_result", 0, {"kills": 12, "time_sec": 100.0, "level": 3, "victoria": true, "crypto": 5})
 		var sel2 = load("res://scenes/ui/stage_select.tscn").instantiate()
 		root.add_child(sel2)
@@ -1655,7 +1655,7 @@ func _check_flujo_ui() -> void:
 		sm.set("data", save_snapshot)
 		sm.call("save_data")
 		await process_frame
-	# (c) Results: estadísticas y buttons por señal.
+	# (c) Results: statistics and buttons by signal.
 	if ResourceLoader.exists("res://scenes/ui/results.tscn"):
 		var res = load("res://scenes/ui/results.tscn").instantiate()
 		root.add_child(res)
@@ -1679,7 +1679,7 @@ func _check_flujo_ui() -> void:
 			bm.emit_signal("pressed")
 		_exige(sig_ui.size() == 2 and sig_ui[0] == "r" and sig_ui[1] == "m", \
 				"results: los buttons no emitieron sus señales (%s)" % JSON.stringify(sig_ui))
-		# Sin stage siguiente (última stage): el botón no debe quedar accionable.
+		# Without next stage (last stage): the button must not stay actionable.
 		res.call("configurar", {"gano": true, "stage": 4, "time": 300.0, "kills": 50,
 				"level": 7, "crypto": 200, "hay_siguiente": false})
 		var bs: Button = res.get_node_or_null("%BotonSiguiente")
@@ -1687,8 +1687,8 @@ func _check_flujo_ui() -> void:
 				"sin stage siguiente, el botón Siguiente no debe quedar accionable")
 		res.queue_free()
 		await process_frame
-	# (d) main.tscn como entrada: sin skip_menu muestra el menú y choose_stage
-	# inicia la run con su StageData.
+	# (d) main.tscn as entry: without skip_menu it shows the menu and choose_stage
+	# starts the run with its StageData.
 	_gs.call("set_state", 0)
 	var main = load("res://scenes/main.tscn").instantiate()
 	root.add_child(main)
