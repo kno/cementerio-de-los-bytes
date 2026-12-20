@@ -1,16 +1,16 @@
 extends Node
-## Gestor de audio: buses, volúmenes guardados, SFX con variantes/pitch,
-## pool de voces con prioridad, música por capas con crossfade y ducking.
+## Audio manager: buses, saved volumes, SFX with variants/pitch,
+## priority voice pool, layered music with crossfade and ducking.
 ##
-## Convención de names (carpetas en res://assets/audio/):
-##   sfx/<name>_<n>.ogg|wav   -> play_sfx("<name>")  (n = variante 1..N)
-##   ui/<name>_<n>.ogg|wav    -> play_sfx("<name>")  (bus UI)
-##   music/capa_1..3, menu      -> música del juego / menú
-## Los archivos ausentes se ignoran sin error.
+## Naming convention (folders under res://assets/audio/):
+##   sfx/<name>_<n>.ogg|wav   -> play_sfx("<name>")  (n = variant 1..N)
+##   ui/<name>_<n>.ogg|wav    -> play_sfx("<name>")  (UI bus)
+##   music/capa_1..3, menu      -> game / menu music
+## Missing files are ignored without error.
 
 signal unlocked
 
-const BUSES: Array[String] = ["Música", "SFX", "UI"] # además de Master
+const BUSES: Array[String] = ["Música", "SFX", "UI"] # in addition to Master
 const MAX_VOCES := 12
 const EXTENSIONES: Array[String] = ["ogg", "wav"]
 const CAPAS: Array[String] = ["capa_1", "capa_2", "capa_3"]
@@ -19,16 +19,16 @@ const CAPAS: Array[String] = ["capa_1", "capa_2", "capa_3"]
 var _catalogo: Dictionary = {}
 var _voces: Array[AudioStreamPlayer] = []
 var _prioridad: Array[int] = []
-var _inicio_voz: Array[int] = [] # ms de arranque, para robar la más antigua
+var _inicio_voz: Array[int] = [] # start ms, to steal the oldest voice
 var _musica: Dictionary = {} # name -> AudioStreamPlayer
-var _modo_musica := "" # "", "menu" o "juego"
+var _modo_musica := "" # "", "menu" or "game"
 var _capas_activas: Array[bool] = [true, false, false]
 var _duck_db := 0.0
 var _duck_tween: Tween
 var _desbloqueado := true
 var _pendiente_musica := ""
-## En headless el driver de audio es simulado: no hay nadie que oiga y los
-## playbacks active se reportan como fugas al terminar el proceso.
+## In headless the audio driver is simulated: nobody listens and active
+## playbacks are reported as leaks when the process exits.
 var _headless := false
 var _rng := RandomNumberGenerator.new()
 
@@ -52,14 +52,14 @@ func _ready() -> void:
 		mp.stream = _cargar("music", n)
 		add_child(mp)
 		_musica[n] = mp
-	# En web el navegador exige un gesto del usuario antes de reproducir audio.
+	# On web the browser requires a user gesture before playing audio.
 	_desbloqueado = not Platform.is_web()
-	# Nota: OS.has_feature("headless") da false; el servidor de pantalla sí lo indica.
+	# Note: OS.has_feature("headless") is false; the display server does report it.
 	_headless = DisplayServer.get_name() == "headless"
 
-# --- Buses y volúmenes -------------------------------------------------------
+# --- Buses and volumes --------------------------------------------------------
 
-## Crea los buses que falten (no hay layout por defecto).
+## Creates any missing buses (there is no default layout).
 func _crear_buses() -> void:
 	for b in BUSES:
 		if AudioServer.get_bus_index(b) == -1:
@@ -88,7 +88,7 @@ func _apply_bus(bus: String) -> void:
 		return
 	var db := linear_to_db(maxf(SaveManager.get_volume(bus), 0.0001))
 	if bus == "Música":
-		db += _duck_db # el ducking se suma al volumen del usuario
+		db += _duck_db # ducking adds to the user volume
 	AudioServer.set_bus_volume_db(idx, db)
 
 # --- SFX ---------------------------------------------------------------------
@@ -98,7 +98,7 @@ func _escanear(carpeta: String, bus: String) -> void:
 	if dir == null:
 		return
 	for f in dir.get_files():
-		# En builds exportadas aparecen como x.ogg.import / x.ogg.remap.
+		# In exported builds they appear as x.ogg.import / x.ogg.remap.
 		var name := f.trim_suffix(".import").trim_suffix(".remap")
 		if name.get_extension() not in EXTENSIONES:
 			continue
@@ -134,10 +134,10 @@ func _activar_bucle(s: AudioStream) -> void:
 func has_sfx(name: String) -> bool:
 	return _catalogo.has(name)
 
-## Reproduce un SFX con variante aleatoria y variación de tono.
-## prioridad mayor = más importante. tono_base multiplica el tono (el
-## encadenado de bytes lo usa para raise el pitch). Devuelve false si no suena
-## (inexistente, silenciado por falta de voces o audio bloqueado en web).
+## Plays an SFX with a random variant and pitch variation.
+## Higher priority = more important. tono_base multiplies the pitch (the
+## byte chain uses it to raise pitch). Returns false when it does not play
+## (missing, muted for lack of voices, or audio locked on web).
 func play_sfx(name: String, prioridad := 1, variacion_pitch := 0.08, volumen_db := 0.0, tono_base := 1.0) -> bool:
 	if _headless or not _desbloqueado or not _catalogo.has(name):
 		return false
@@ -156,8 +156,8 @@ func play_sfx(name: String, prioridad := 1, variacion_pitch := 0.08, volumen_db 
 	_inicio_voz[voz] = Time.get_ticks_msec()
 	return true
 
-## Voz libre; si no hay, roba la de menor prioridad (la más antigua en empate)
-## siempre que no sea más importante que la entrante.
+## Free voice; if none, steals the lowest-priority one (the oldest on tie)
+## as long as it is not more important than the incoming one.
 func _buscar_voz(prioridad: int) -> int:
 	var robar := -1
 	for i in MAX_VOCES:
@@ -169,21 +169,21 @@ func _buscar_voz(prioridad: int) -> int:
 				robar = i
 	return robar
 
-# --- Música ------------------------------------------------------------------
+# --- Music -------------------------------------------------------------------
 
-## Música del menú, con crossfade desde lo que suene.
+## Menu music, with crossfade from whatever is playing.
 func play_menu_music(duracion := 1.0) -> void:
 	_cambiar_musica("menu", duracion)
 
-## Música de run: capa_1 siempre, capa_2/3 según set_layer_active().
+## Run music: layer_1 always, layer_2/3 per set_layer_active().
 func play_game_music(duracion := 1.0) -> void:
 	_cambiar_musica("juego", duracion)
 
 func _cambiar_musica(modo: String, duracion: float) -> void:
 	if _headless:
-		return # sin salida de sonido real; evita playbacks colgados al salir
+		return # no real sound output; avoids playbacks hanging on exit
 	if not _desbloqueado:
-		_pendiente_musica = modo # se iniciará tras el primer gesto
+		_pendiente_musica = modo # starts after the first gesture
 		return
 	_modo_musica = modo
 	_pendiente_musica = ""
@@ -194,7 +194,7 @@ func _cambiar_musica(modo: String, duracion: float) -> void:
 		var objetivo := _volumen_objetivo(n)
 		if objetivo > -80.0 and not mp.playing:
 			mp.volume_db = -80.0
-			mp.play() # all las capas arrancan a la vez para quedar sincronizadas
+			mp.play() # all layers start at once to stay synchronized
 		_fundir(mp, objetivo, duracion)
 
 func _volumen_objetivo(name: String) -> float:
@@ -210,7 +210,7 @@ func _fundir(mp: AudioStreamPlayer, db: float, duracion: float) -> void:
 	if db <= -80.0:
 		t.tween_callback(func(): if mp.volume_db <= -79.0: mp.stop())
 
-## Activa/desactiva una capa (0..2) durante la run con fundido.
+## Activates/deactivates a layer (0..2) during the run with a fade.
 func set_layer_active(capa: int, activa: bool, duracion := 2.0) -> void:
 	if capa < 0 or capa >= CAPAS.size():
 		return
@@ -228,7 +228,7 @@ func stop_music(duracion := 1.0) -> void:
 	for n in _musica:
 		_fundir(_musica[n], -80.0, duracion)
 
-## Baja la música (ducking) durante un event y la devuelve después.
+## Ducks the music during an event and restores it afterwards.
 func duck(db := -10.0, entrada := 0.1, mantener := 0.4, salida := 0.6) -> void:
 	if _duck_tween and _duck_tween.is_valid():
 		_duck_tween.kill()
@@ -241,7 +241,7 @@ func _set_duck(valor: float) -> void:
 	_duck_db = valor
 	_apply_bus("Música")
 
-# --- Desbloqueo web ----------------------------------------------------------
+# --- Web unlock --------------------------------------------------------------
 
 func _input(event: InputEvent) -> void:
 	if _desbloqueado:
@@ -252,9 +252,9 @@ func _input(event: InputEvent) -> void:
 		if _pendiente_musica != "":
 			_cambiar_musica(_pendiente_musica, 1.0)
 
-## Al salir del árbol se dehas todo el audio: los reproductores active al
-## terminar el proceso dejan "playbacks" y streams colgados en el servidor
-## de audio (fugas reportadas al close).
+## On tree exit all audio is stopped: players active when the process ends
+## leave "playbacks" and streams hanging in the audio server
+## (leaks reported at close).
 func _exit_tree() -> void:
 	if _duck_tween and _duck_tween.is_valid():
 		_duck_tween.kill()
