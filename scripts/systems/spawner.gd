@@ -1,50 +1,50 @@
 extends Node
-## Spawner por tabla de oleadas (T7, S7): lee la StageData activa y sustituye
-## la lógica hardcoded de la Fase 1. Tramo por minuto del reloj de la stage,
-## roster con pesos, lotes (el Spam en grupos), densidad mínima, flags de élite
-## y miniboss/boss programados. Curva authored fija (consenso del género: sin
-## director adaptativo); la dificultad entre stages viene del multiplicador de
-## stats de la StageData + el roster de cada tramo.
+## Table-driven wave spawner (T7, S7): reads the active StageData and replaces
+## the Phase 1 hardcoded logic. Segment per minute of the stage clock,
+## weighted rosters, batches (Spam in groups), minimum density, elite flags
+## and scheduled miniboss/boss. Fixed authored curve (genre consensus: no
+## adaptive director); difficulty between stages comes from the StageData stat
+## multiplier + each segment's roster.
 ##
-## Usa los pools por type (EnemyPools): sin instantiate en caliente para
-## enemies; cuando un sub-pool se agota, ese type no aparece hasta que alguno
-## sea devuelto. El boss (una sola instancia por run) se instancia en su
+## Uses per-type pools (EnemyPools): no instantiate in hot paths for
+## enemies; when a sub-pool is exhausted, that type does not appear until one
+## is returned. The boss (a single instance per run) is instantiated at its
 ## minuto programado.
 
 signal miniboss_spawn(node: Node2D)
 signal boss_spawn(node: Node2D)
-## Cripto-bits ganados en la run (los acumula main.gd; los suelta el
-## Ransomware al morir y los élites comunes al morir).
+## Crypto-bits earned in the run (accumulated by main.gd; dropped by
+## Ransomware on death and by common elites on death).
 signal crypto_gained(cantidad: int)
-## Notice de event guionizado (T8, S3): main.gd lo lleva al HUD (banner
-## accesible) y al AudioManager (sfx + ducking).
+## Scripted event notice (T8, S3): main.gd forwards it to the HUD
+## (accessible banner) and to AudioManager (sfx + ducking).
 signal event_notice(clave: String)
 
 const RADIO_SPAWN := 210.0 # apenas fuera de la cámara vertical 180x320 (semidiagonal ≈ 184 px)
 const DANO_CONTACTO_DEFECTO := 10.0
-## Progresión intra-stage: los stats base del type se multiplican por esto.
+## Intra-stage progression: the type's base stats are multiplied by this.
 const PROGRESION_HEALTH := [1.0, 1.6] # lerpf en dificultad 0..1
 const PROGRESION_VELOCIDAD := [0.95, 1.1]
 const PROGRESION_DANO := [1.0, 1.25]
-## Cripto-bits por death (main.gd los guarda en SaveManager; tienda es fase 4).
+## Crypto-bits per death (main.gd stores them in SaveManager; shop is phase 4).
 const CRIPTO_RANSOMWARE := 20
 const CRIPTO_ELITE := 5
-## Tope de spawn forzado por densidad mínima (evita picos en un solo frame).
+## Forced spawn cap by minimum density (avoids spikes in a single frame).
 const MAX_FORZADO_POR_FRAME := 4
 ## Eventos guionizados (T8, S3): enfriamiento global entre events y ventana
-## de segundo aleatorio (dentro del tramo) en el que se dispara cada clave.
+## random second (inside the segment) at which each key fires.
 const EVENTO_ENFRIAMIENTO := 45.0
 const EVENTO_OFFSET_MIN := 12.0
 const EVENTO_OFFSET_MAX := 48.0
-## Infección (T8, S5): cada event sube +8 y cada death de élite +5; el
-## spawner spawnea más rápido con infección alta (hasta +50 % a 100).
+## Infection (T8, S5): each event raises +8 and each elite death +5; the
+## spawner spawns faster with high infection (up to +50 % at 100).
 const INFECTION_POR_EVENTO := 8.0
 const INFECTION_POR_MUERTA_ELITE := 5.0
 const INFECTION_DIV_SPAWN := 200.0
 
-## Etapa activa (la fija set_stage); null = spawner inerte.
+## Active stage (set by set_stage); null = inert spawner.
 var stage: StageData = null
-## Dificultad 0..1 a lo largo de la stage (la expone para depuración).
+## Difficulty 0..1 along the stage (exposed for debugging).
 var dificultad := 0.0
 
 var _pool: EnemyPools
@@ -52,15 +52,15 @@ var _grid: SpatialGrid
 var _player: Node2D
 var _acumulador := 0.0
 var _rng := RandomNumberGenerator.new()
-## Tipos spawnidos (recuento por type; lo usan depuración y el check).
+## Spawned types (count per type; used by debugging and the check).
 var _types_spawnidos := {}
-## Claves de miniboss ya spawnidos ("type@minuto") para no repetirlos.
+## Miniboss keys already spawned ("type@minute") to not repeat them.
 var _miniboss_spawnados := {}
 var _boss_spawnado := false
-## Estadísticas base por type (cache: script del enemy -> ESTADISTICAS).
+## Base stats per type (cache: enemy script -> ESTADISTICAS).
 var _estadisticas := {}
-## Eventos guionizados (T8, S3): instancia por clave, pendiente por
-## disparar y programación por tramo (una vez por tramo active).
+## Scripted events (T8, S3): instance per key, pending to fire and
+## scheduling per segment (once per active segment).
 var _events := {} # clave -> EventBase
 var _events_pending: Array = [] # [{"clave": String, "time": float}]
 var _events_programados := {} # minuto_desde -> true
@@ -70,8 +70,8 @@ func configurar(pool: EnemyPools, grid: SpatialGrid, player: Node2D) -> void:
 	_pool = pool
 	_grid = grid
 	_player = player
-	# Dependencias de los events (T8): el Pantallazo congela desde el pool;
-	# Lluvia y Overload spawnean a través del propio spawner.
+	# Event dependencies (T8): the Blue screen freezes from the pool;
+	# Rain and Overload spawn through the spawner itself.
 	if _events.has("pantallazo_azul"):
 		_events["pantallazo_azul"].call("configurar", pool)
 	if _events.has("lluvia_popups"):
@@ -84,8 +84,8 @@ func _ready() -> void:
 	_rng.randomize() # valor por defecto; la run lo siembra con seed()
 	_build_events()
 
-## Crea los tres events guionizados como hijos (Node "Eventos"), con su
-## clave de tabla y name propio (tools/check_project.gd los inspecciona).
+## Creates the three scripted events as children (Node "Eventos"), with
+## their table key and own name (tools/check_project.gd inspects them).
 func _build_events() -> void:
 	var container := Node.new()
 	container.name = "Eventos"
@@ -101,25 +101,25 @@ func _build_events() -> void:
 		event.name = str(clave)
 		container.add_child(event)
 
-## Lo llama GameState.new_run (grupo "world") con la seed de la
-## run: stream propio del spawner, determinista en la simulación del check.
+## Called by GameState.new_run (group "world") with the run seed:
+## spawner's own stream, deterministic in the check simulation.
 func reseed(seed: int) -> void:
 	_rng.seed = seed + 101
 
-## Fija la StageData de la run (llamado por main.gd al iniciar).
+## Sets the run's StageData (called by main.gd at start).
 func set_stage(new_stage: StageData) -> void:
 	stage = new_stage
 	_acumulador = 0.0
 	_miniboss_spawnados.clear()
 	_boss_spawnado = false
-	# Eventos (T8): la programación es por stage; nada debe heredarse.
+	# Events (T8): scheduling is per stage; nothing must be inherited.
 	_events_pending.clear()
 	_events_programados.clear()
 	_ultimo_event = -999.0
 	for clave in _events:
 		(_events[clave] as EventBase).cancelar()
 
-## Recuento de spawn por type (debug y tools/check_project.gd).
+## Spawn count per type (debug and tools/check_project.gd).
 func types_spawnidos() -> Dictionary:
 	return _types_spawnidos
 
@@ -134,14 +134,14 @@ func _process(delta: float) -> void:
 	_programar_especiales(minuto, tramo)
 	_programar_events(tramo)
 	_procesar_events()
-	# Spawn continuo: intervalo del tramo (ajustado por infección y events)
-	# y lotes del roster (pesos).
+	# Continuous spawn: segment interval (adjusted by infection and events)
+	# and roster batches (weights).
 	_acumulador += delta
 	var intervalo := maxf(0.05, float(tramo.get("intervalo_spawn", 1.0)))
 	# Infección (S5): a más infección, spawns más rápidos (hasta +50 % a 100).
 	intervalo /= 1.0 + GameState.infection / INFECTION_DIV_SPAWN
-	# Eventos (S3): efectos guionizados que alteran el spawn (p. ej. el
-	# Pantallazo azul lo reduce a la mitad mientras está active).
+	# Events (S3): scripted effects that alter spawning (e.g. the
+	# Blue screen halves it while active).
 	intervalo *= _modificador_spawn()
 	var iteraciones := 0
 	while _acumulador >= intervalo and iteraciones < 12:
@@ -150,7 +150,7 @@ func _process(delta: float) -> void:
 		_spawn_lote_roster(tramo)
 	if _acumulador > intervalo * 4.0:
 		_acumulador = intervalo * 4.0 # sin backlog tras una pausa
-	# Densidad mínima: rellena la población hasta el mínimo del tramo.
+	# Minimum density: fills the population up to the segment's minimum.
 	_rellenar_densidad(tramo)
 
 ## Entrada del roster elegida por peso (null si el roster es inválido).
