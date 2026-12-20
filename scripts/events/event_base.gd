@@ -1,24 +1,24 @@
 class_name EventBase
 extends Node
-## API común de los events guionizados (T8, S3). Cada event de la campaña
-## es un script propio (Pantallazo azul, Lluvia de popups, Overload) que
-## hereda de esta clase y expone el mismo contrato:
-##   iniciar(duracion)   -> activa el event durante `duracion` segundos
-##   active (getter)     -> true mientras el event está en curso
-##   finalizado(clave)   -> señal emitida una sola vez al terminar
-##   duracion            -> duración por defecto del event (la fija la subclass)
-##   modificador_spawn   -> multiplicador del intervalo del spawner mientras
-##                          está active (1.0 = sin cambio)
+## Common API of the scripted events (T8, S3). Each campaign event
+## is its own script (Blue screen, Popup rain, Overload) that
+## inherits this class and exposes the same contract:
+##   iniciar(duracion)   -> activates the event during `duracion` seconds
+##   active (getter)     -> true while the event is running
+##   finalizado(clave)   -> signal emitted once when it ends
+##   duracion            -> default duration of the event (set by the subclass)
+##   modificador_spawn   -> multiplier of the spawner interval while
+##                          active (1.0 = no change)
 ##
-## Las subclasses sobreescriben _al_iniciar/_al_procesar/_al_finalizar para
-## sus efectos. Los efectos visuales deben respetar el ajuste existente
-## "efectos_visual" (SaveManager); los mecánicos se manhasn siempre.
-## Lo dispara el spawner según la tabla de events de la stage activa
-## (scripts/systems/spawner.gd), que además emite el notice (banner + sfx).
+## Subclasses override _al_iniciar/_al_procesar/_al_finalizar for
+## their effects. Visual effects must respect the existing
+## "efectos_visual" setting (SaveManager); mechanical ones always apply.
+## It is triggered by the spawner according to the active stage's event
+## table (scripts/systems/spawner.gd), which also emits the notice (banner + sfx).
 
 signal finalizado(clave: String)
 
-## Clave de la tabla (y de tr(): el notice usa EVENTO_<CLAVE>).
+## Table key (and tr(): the notice uses EVENTO_<KEY>).
 var clave := ""
 ## Duración por defecto del event (cada subclass la fija en _init).
 var duracion := 0.0

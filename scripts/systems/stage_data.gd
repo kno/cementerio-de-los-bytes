@@ -1,50 +1,50 @@
 class_name StageData
 extends Resource
-## Datos de una stage de la campaña (T7, S6): name, background/tileset, duración,
-## multiplicador de stats de enemy y la tabla de oleadas authored.
+## Data of a campaign stage (T7, S6): name, background/tileset, duration,
+## enemy stat multiplier and the authored wave table.
 ##
-## La curva es fija y guionizada (consenso del género: tabla por tramos de
-## minuto, sin director adaptativo); la dificultad entre stages sube por el
-## multiplicador de stats + el roster de cada stage.
+## The curve is fixed and scripted (genre consensus: table per minute
+## segments, no adaptive director); difficulty between stages rises via the
+## stat multiplier + each stage's roster.
 ##
-## Estructura de `tramos` (Array de Dictionary, ordenados por minuto):
+## Structure of `tramos` (Array of Dictionary, ordered by minute):
 ##   {
-##     "minuto_desde": int,          # minuto de la stage en el que starts
-##     "roster": [                   # types que pueden aparecer en el tramo
+##     "minuto_desde": int,          # stage minute at which it starts
+##     "roster": [                   # types that may appear in the segment
 ##       {"type": String, "peso": float, "cantidad_lote": int, "elite": bool},
 ##       ...
 ##     ],
-##     "densidad_min": float,        # población mínima que el spawner manhas
-##     "intervalo_spawn": float,     # segundos entre lotes de spawn continuo
-##     "events": [String],          # claves de events guionizados (T8, S3)
+##     "densidad_min": float,        # minimum population the spawner keeps
+##     "intervalo_spawn": float,     # seconds between continuous spawn batches
+##     "events": [String],          # scripted event keys (T8, S3)
 ##     "miniboss": {"type": String, "minuto": float, "cantidad": int},  # optional
 ##   }
 ##
-## `boss` (optional): {"escena": String, "minuto": float} — sólo el núcleo.
-## Los .tres se generan/actualizan con `godot --headless --path . -s tools/gen_stages.gd`.
+## `boss` (optional): {"escena": String, "minuto": float} — only the core.
+## The .tres are generated/updated with `godot --headless --path . -s tools/gen_stages.gd`.
 
-## Claves de event válidas (T8, S3): el spawner sólo programa estas; cada
-## una es un script en scripts/events/ con la API común de EventBase.
+## Valid event keys (T8, S3): the spawner only schedules these; each
+## one is a script in scripts/events/ with the common EventBase API.
 const EVENTOS_VALIDOS: Array[String] = ["pantallazo_azul", "lluvia_popups", "sobrecarga"]
 
-## Clave tr() del name de la stage (es/en).
+## tr() key of the stage name (es/en).
 @export var name_clave := ""
-## Tileset del suelo (assets/tilesets/*.png, 32x32).
+## Ground tileset (assets/tilesets/*.png, 32x32).
 @export var path_tileset := ""
-## Fondo parallax optional (texture); vacío = color de la paleta fija.
+## Optional parallax background (texture); empty = fixed palette color.
 @export var background_path := ""
-## Duración de la stage en segundos (480-600: ~8-10 min por stage).
+## Stage duration in seconds (480-600: ~8-10 min per stage).
 @export_range(480, 600) var duracion_segundos := 480
-## Multiplicadores de stats de enemy de la stage (health/speed/daño).
+## Stage enemy stat multipliers (health/speed/damage).
 @export var mult_health := 1.0
 @export var mult_speed := 1.0
 @export var mult_dano := 1.0
-## Tabla de oleadas (ver estructura arriba).
+## Wave table (see structure above).
 @export var tramos: Array = []
 ## Jefe final programado (optional): {"escena": path, "minuto": minuto}.
 @export var boss: Dictionary = {}
 
-## Tramo active en un minuto dado (el de `minuto_desde` mayor que no lo supere).
+## Active segment at a given minute (the one with the greatest `minuto_desde` not exceeding it).
 func tramo_en(minuto: int) -> Dictionary:
 	var elegido: Dictionary = {}
 	for t in tramos:
@@ -52,12 +52,12 @@ func tramo_en(minuto: int) -> Dictionary:
 			elegido = t
 	return elegido
 
-## true si la stage termina con boss (victoria al derrotarlo).
+## true if the stage ends with a boss (victory on defeating it).
 func has_boss() -> bool:
 	return not boss.is_empty()
 
-## Problemas de validación de la tabla (vacío = válida). Lo usa
-## tools/check_project.gd y el generador de stages.
+## Table validation problems (empty = valid). Used by
+## tools/check_project.gd and the stage generator.
 func validate() -> Array[String]:
 	var problemas: Array[String] = []
 	if name_clave == "":
