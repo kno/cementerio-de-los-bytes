@@ -175,7 +175,7 @@ func _buscar_voz(prioridad: int) -> int:
 func play_menu_music(duracion := 1.0) -> void:
 	_cambiar_musica("menu", duracion)
 
-## Música de partida: capa_1 siempre, capa_2/3 según set_layer_active().
+## Música de run: capa_1 siempre, capa_2/3 según set_layer_active().
 func play_game_music(duracion := 1.0) -> void:
 	_cambiar_musica("juego", duracion)
 
@@ -210,7 +210,7 @@ func _fundir(mp: AudioStreamPlayer, db: float, duracion: float) -> void:
 	if db <= -80.0:
 		t.tween_callback(func(): if mp.volume_db <= -79.0: mp.stop())
 
-## Activa/desactiva una capa (0..2) durante la partida con fundido.
+## Activa/desactiva una capa (0..2) durante la run con fundido.
 func set_layer_active(capa: int, activa: bool, duracion := 2.0) -> void:
 	if capa < 0 or capa >= CAPAS.size():
 		return
@@ -254,7 +254,7 @@ func _input(event: InputEvent) -> void:
 
 ## Al salir del árbol se detiene todo el audio: los reproductores activos al
 ## terminar el proceso dejan "playbacks" y streams colgados en el servidor
-## de audio (fugas reportadas al cerrar).
+## de audio (fugas reportadas al close).
 func _exit_tree() -> void:
 	if _duck_tween and _duck_tween.is_valid():
 		_duck_tween.kill()

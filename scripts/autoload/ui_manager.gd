@@ -58,7 +58,7 @@ func _glitch(t: float) -> void:
 	_overlay.color = cols[randi() % cols.size()] if t < 0.9 else p.fondo
 	_overlay.modulate.a = t if randf() < 0.7 else minf(1.0, t + 0.3)
 
-## Márgenes seguros (notch/barras) en píxeles del viewport lógico.
+## Márgenes seguros (notch/bars) en píxeles del viewport lógico.
 ## Devuelve {left, top, right, bottom}; todo 0 si no hay recorte.
 func get_safe_margins() -> Dictionary:
 	var m := {"left": 0.0, "top": 0.0, "right": 0.0, "bottom": 0.0}
@@ -83,22 +83,22 @@ func get_safe_margins() -> Dictionary:
 ## liberan varias veces por sesión; sin esto quedarían lambdas con capturas
 ## liberadas en la señal del autoload).
 func apply_safe_area(contenedor: MarginContainer) -> void:
-	var aplicar := func(m: Dictionary):
+	var apply := func(m: Dictionary):
 		if not is_instance_valid(contenedor):
 			return
 		contenedor.add_theme_constant_override("margin_left", int(ceil(m["left"])))
 		contenedor.add_theme_constant_override("margin_top", int(ceil(m["top"])))
 		contenedor.add_theme_constant_override("margin_right", int(ceil(m["right"])))
 		contenedor.add_theme_constant_override("margin_bottom", int(ceil(m["bottom"])))
-	if not safe_area_changed.is_connected(aplicar):
-		safe_area_changed.connect(aplicar)
-	if not contenedor.tree_exited.is_connected(_desconectar_safe_area.bind(aplicar)):
-		contenedor.tree_exited.connect(_desconectar_safe_area.bind(aplicar))
-	aplicar.call(get_safe_margins())
+	if not safe_area_changed.is_connected(apply):
+		safe_area_changed.connect(apply)
+	if not contenedor.tree_exited.is_connected(_desconectar_safe_area.bind(apply)):
+		contenedor.tree_exited.connect(_desconectar_safe_area.bind(apply))
+	apply.call(get_safe_margins())
 
-func _desconectar_safe_area(aplicar: Callable) -> void:
-	if safe_area_changed.is_connected(aplicar):
-		safe_area_changed.disconnect(aplicar)
+func _desconectar_safe_area(apply: Callable) -> void:
+	if safe_area_changed.is_connected(apply):
+		safe_area_changed.disconnect(apply)
 
 ## Vibración háptica: sólo en móvil y si el ajuste está activo.
 func vibrate(ms := 40) -> void:

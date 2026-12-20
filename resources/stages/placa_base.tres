@@ -4,7 +4,7 @@
 
 [resource]
 script = ExtResource("1_sacwi")
-nombre_clave = "ETAPA_PLACA_BASE"
+nombre_clave = "STAGE_PLACA_BASE"
 ruta_tileset = "res://assets/tilesets/placa_base.png"
 duracion_segundos = 540
 tramos = [{
@@ -16,7 +16,7 @@ tramos = [{
 "cantidad_lote": 2,
 "elite": false,
 "peso": 10.0,
-"tipo": "gusano"
+"tipo": "worm"
 }]
 }, {
 "densidad_min": 16.0,
@@ -27,7 +27,7 @@ tramos = [{
 "cantidad_lote": 2,
 "elite": false,
 "peso": 8.0,
-"tipo": "gusano"
+"tipo": "worm"
 }, {
 "cantidad_lote": 1,
 "elite": false,
@@ -53,7 +53,7 @@ tramos = [{
 "cantidad_lote": 2,
 "elite": false,
 "peso": 8.0,
-"tipo": "gusano"
+"tipo": "worm"
 }, {
 "cantidad_lote": 3,
 "elite": false,
@@ -74,12 +74,12 @@ tramos = [{
 "cantidad_lote": 2,
 "elite": false,
 "peso": 7.0,
-"tipo": "gusano"
+"tipo": "worm"
 }, {
 "cantidad_lote": 1,
 "elite": false,
 "peso": 2.0,
-"tipo": "troyano"
+"tipo": "trojan"
 }, {
 "cantidad_lote": 2,
 "elite": false,
@@ -105,7 +105,7 @@ tramos = [{
 "cantidad_lote": 2,
 "elite": false,
 "peso": 6.0,
-"tipo": "gusano"
+"tipo": "worm"
 }, {
 "cantidad_lote": 5,
 "elite": false,
@@ -120,6 +120,6 @@ tramos = [{
 "cantidad_lote": 1,
 "elite": false,
 "peso": 2.0,
-"tipo": "troyano"
+"tipo": "trojan"
 }]
 }]

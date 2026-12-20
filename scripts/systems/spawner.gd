@@ -1,19 +1,19 @@
 extends Node
 ## Spawner por tabla de oleadas (T7, S7): lee la StageData activa y sustituye
-## la lógica hardcoded de la Fase 1. Tramo por minuto del reloj de la etapa,
+## la lógica hardcoded de la Fase 1. Tramo por minuto del reloj de la stage,
 ## roster con pesos, lotes (el Spam en grupos), densidad mínima, flags de élite
-## y miniboss/jefe programados. Curva authored fija (consenso del género: sin
-## director adaptativo); la dificultad entre etapas viene del multiplicador de
+## y miniboss/boss programados. Curva authored fija (consenso del género: sin
+## director adaptativo); la dificultad entre stages viene del multiplicador de
 ## stats de la StageData + el roster de cada tramo.
 ##
 ## Usa los pools por tipo (PoolsEnemigos): sin instantiate en caliente para
-## enemigos; cuando un sub-pool se agota, ese tipo no aparece hasta que alguno
-## sea devuelto. El jefe (una sola instancia por partida) se instancia en su
+## enemies; cuando un sub-pool se agota, ese tipo no aparece hasta que alguno
+## sea devuelto. El boss (una sola instancia por run) se instancia en su
 ## minuto programado.
 
 signal miniboss_spawn(nodo: Node2D)
-signal jefe_spawn(nodo: Node2D)
-## Cripto-bits ganados en la partida (los acumula main.gd; los suelta el
+signal boss_spawn(nodo: Node2D)
+## Cripto-bits ganados en la run (los acumula main.gd; los suelta el
 ## Ransomware al morir y los élites comunes al morir).
 signal cripto_ganado(cantidad: int)
 ## Aviso de evento guionizado (T8, S3): main.gd lo lleva al HUD (banner
@@ -22,11 +22,11 @@ signal evento_aviso(clave: String)
 
 const RADIO_SPAWN := 210.0 # apenas fuera de la cámara vertical 180x320 (semidiagonal ≈ 184 px)
 const DANO_CONTACTO_DEFECTO := 10.0
-## Progresión intra-etapa: los stats base del tipo se multiplican por esto.
-const PROGRESION_VIDA := [1.0, 1.6] # lerpf en dificultad 0..1
+## Progresión intra-stage: los stats base del tipo se multiplican por esto.
+const PROGRESION_HEALTH := [1.0, 1.6] # lerpf en dificultad 0..1
 const PROGRESION_VELOCIDAD := [0.95, 1.1]
 const PROGRESION_DANO := [1.0, 1.25]
-## Cripto-bits por muerte (main.gd los guarda en SaveManager; tienda es fase 4).
+## Cripto-bits por death (main.gd los guarda en SaveManager; tienda es fase 4).
 const CRIPTO_RANSOMWARE := 20
 const CRIPTO_ELITE := 5
 ## Tope de spawn forzado por densidad mínima (evita picos en un solo frame).
@@ -36,20 +36,20 @@ const MAX_FORZADO_POR_FRAME := 4
 const EVENTO_ENFRIAMIENTO := 45.0
 const EVENTO_OFFSET_MIN := 12.0
 const EVENTO_OFFSET_MAX := 48.0
-## Infección (T8, S5): cada evento sube +8 y cada muerte de élite +5; el
+## Infección (T8, S5): cada evento sube +8 y cada death de élite +5; el
 ## spawner spawnea más rápido con infección alta (hasta +50 % a 100).
-const INFECCION_POR_EVENTO := 8.0
-const INFECCION_POR_MUERTA_ELITE := 5.0
-const INFECCION_DIV_SPAWN := 200.0
+const INFECTION_POR_EVENTO := 8.0
+const INFECTION_POR_MUERTA_ELITE := 5.0
+const INFECTION_DIV_SPAWN := 200.0
 
 ## Etapa activa (la fija establecer_etapa); null = spawner inerte.
-var etapa: StageData = null
-## Dificultad 0..1 a lo largo de la etapa (la expone para depuración).
+var stage: StageData = null
+## Dificultad 0..1 a lo largo de la stage (la expone para depuración).
 var dificultad := 0.0
 
 var _pool: PoolsEnemigos
 var _grid: SpatialGrid
-var _jugador: Node2D
+var _player: Node2D
 var _acumulador := 0.0
 var _rng := RandomNumberGenerator.new()
 ## Tipos spawnidos (recuento por tipo; lo usan depuración y el check).
@@ -57,7 +57,7 @@ var _tipos_spawnidos := {}
 ## Claves de miniboss ya spawnidos ("tipo@minuto") para no repetirlos.
 var _miniboss_spawnados := {}
 var _jefe_spawnado := false
-## Estadísticas base por tipo (cache: script del enemigo -> ESTADISTICAS).
+## Estadísticas base por tipo (cache: script del enemy -> ESTADISTICAS).
 var _estadisticas := {}
 ## Eventos guionizados (T8, S3): instancia por clave, pendiente por
 ## disparar y programación por tramo (una vez por tramo activo).
@@ -66,10 +66,10 @@ var _eventos_pendientes: Array = [] # [{"clave": String, "tiempo": float}]
 var _eventos_programados := {} # minuto_desde -> true
 var _ultimo_evento := -999.0 # tiempo de juego del último disparo (enfriamiento)
 
-func configurar(pool: PoolsEnemigos, grid: SpatialGrid, jugador: Node2D) -> void:
+func configurar(pool: PoolsEnemigos, grid: SpatialGrid, player: Node2D) -> void:
 	_pool = pool
 	_grid = grid
-	_jugador = jugador
+	_player = player
 	# Dependencias de los eventos (T8): el Pantallazo congela desde el pool;
 	# Lluvia y Sobrecarga spawnean a través del propio spawner.
 	if _eventos.has("pantallazo_azul"):
@@ -80,8 +80,8 @@ func configurar(pool: PoolsEnemigos, grid: SpatialGrid, jugador: Node2D) -> void
 		_eventos["sobrecarga"].call("configurar", self)
 
 func _ready() -> void:
-	add_to_group("mundo")
-	_rng.randomize() # valor por defecto; la partida lo siembra con sembrar()
+	add_to_group("world")
+	_rng.randomize() # valor por defecto; la run lo siembra con seed()
 	_construir_eventos()
 
 ## Crea los tres eventos guionizados como hijos (Node "Eventos"), con su
@@ -101,18 +101,18 @@ func _construir_eventos() -> void:
 		evento.name = str(clave)
 		contenedor.add_child(evento)
 
-## Lo llama GameState.nueva_partida (grupo "mundo") con la semilla de la
-## partida: stream propio del spawner, determinista en la simulación del check.
-func sembrar(semilla: int) -> void:
+## Lo llama GameState.new_run (grupo "world") con la semilla de la
+## run: stream propio del spawner, determinista en la simulación del check.
+func reseed(semilla: int) -> void:
 	_rng.seed = semilla + 101
 
-## Fija la StageData de la partida (llamado por main.gd al iniciar).
+## Fija la StageData de la run (llamado por main.gd al iniciar).
 func establecer_etapa(nueva_etapa: StageData) -> void:
-	etapa = nueva_etapa
+	stage = nueva_etapa
 	_acumulador = 0.0
 	_miniboss_spawnados.clear()
 	_jefe_spawnado = false
-	# Eventos (T8): la programación es por etapa; nada debe heredarse.
+	# Eventos (T8): la programación es por stage; nada debe heredarse.
 	_eventos_pendientes.clear()
 	_eventos_programados.clear()
 	_ultimo_evento = -999.0
@@ -124,11 +124,11 @@ func tipos_spawnidos() -> Dictionary:
 	return _tipos_spawnidos
 
 func _process(delta: float) -> void:
-	if _pool == null or _jugador == null or etapa == null or not GameState.jugando():
+	if _pool == null or _player == null or stage == null or not GameState.jugando():
 		return
 	dificultad = GameState.dificultad()
 	var minuto := int(GameState.tiempo / 60.0)
-	var tramo: Dictionary = etapa.tramo_en(minuto)
+	var tramo: Dictionary = stage.tramo_en(minuto)
 	if tramo.is_empty():
 		return
 	_programar_especiales(minuto, tramo)
@@ -139,7 +139,7 @@ func _process(delta: float) -> void:
 	_acumulador += delta
 	var intervalo := maxf(0.05, float(tramo.get("intervalo_spawn", 1.0)))
 	# Infección (S5): a más infección, spawns más rápidos (hasta +50 % a 100).
-	intervalo /= 1.0 + GameState.infeccion / INFECCION_DIV_SPAWN
+	intervalo /= 1.0 + GameState.infection / INFECTION_DIV_SPAWN
 	# Eventos (S3): efectos guionizados que alteran el spawn (p. ej. el
 	# Pantallazo azul lo reduce a la mitad mientras está activo).
 	intervalo *= _modificador_spawn()
@@ -168,7 +168,7 @@ func _elegir_entrada_roster(roster: Array) -> Dictionary:
 			return r
 	return roster[roster.size() - 1]
 
-## Miniboss del tramo y jefe de la etapa, programados por minuto absoluto.
+## Miniboss del tramo y boss de la stage, programados por minuto absoluto.
 func _programar_especiales(minuto: int, tramo: Dictionary) -> void:
 	var mb = tramo.get("miniboss", null)
 	if mb is Dictionary and not mb.is_empty():
@@ -178,9 +178,9 @@ func _programar_especiales(minuto: int, tramo: Dictionary) -> void:
 		if GameState.tiempo >= mmin * 60.0 and not _miniboss_spawnados.has(clave):
 			_miniboss_spawnados[clave] = true
 			spawn_miniboss(tipo_mb, maxi(1, int(mb.get("cantidad", 1))))
-	var jefe: Dictionary = etapa.jefe
-	if not jefe.is_empty() and not _jefe_spawnado:
-		if GameState.tiempo >= float(jefe.get("minuto", 0.0)) * 60.0:
+	var boss: Dictionary = stage.boss
+	if not boss.is_empty() and not _jefe_spawnado:
+		if GameState.tiempo >= float(boss.get("minuto", 0.0)) * 60.0:
 			_jefe_spawnado = true
 			spawn_jefe()
 
@@ -188,8 +188,8 @@ func _programar_especiales(minuto: int, tramo: Dictionary) -> void:
 
 ## Programa los eventos del tramo activo (una vez por tramo): cada clave de
 ## `eventos` se dispara en un segundo aleatorio del tramo (determinista: usa
-## el rng sembrado de la partida). Las claves desconocidas se ignoran con
-## aviso (la tabla se valida en StageData.validar y tools/check_project.gd).
+## el rng sembrado de la run). Las claves desconocidas se ignoran con
+## aviso (la tabla se valida en StageData.validate y tools/check_project.gd).
 func _programar_eventos(tramo: Dictionary) -> void:
 	var claves: Array = tramo.get("eventos", [])
 	if claves.is_empty():
@@ -198,11 +198,11 @@ func _programar_eventos(tramo: Dictionary) -> void:
 	if _eventos_programados.has(mdesde):
 		return
 	_eventos_programados[mdesde] = true
-	# Largo del tramo (hasta el siguiente o el fin de la etapa) para no
+	# Largo del tramo (hasta el siguiente o el fin de la stage) para no
 	# pasarse de su ventana.
 	var limite := float(mdesde + 1) * 60.0
-	if etapa != null:
-		for t in etapa.tramos:
+	if stage != null:
+		for t in stage.tramos:
 			if t is Dictionary and int(t.get("minuto_desde", 0)) > mdesde:
 				limite = float(int(t.get("minuto_desde", 0))) * 60.0
 				break
@@ -232,7 +232,7 @@ func _procesar_eventos() -> void:
 			continue
 		_eventos_pendientes.remove_at(i)
 		_ultimo_evento = ahora
-		GameState.sumar_infeccion(INFECCION_POR_EVENTO)
+		GameState.sumar_infeccion(INFECTION_POR_EVENTO)
 		evento_aviso.emit(str(p["clave"]))
 		evento.iniciar(evento.duracion)
 
@@ -246,17 +246,17 @@ func _modificador_spawn() -> float:
 	return 1.0
 
 ## Spawn para eventos guionizados (T8): `cantidad` unidades de `tipo`.
-## Con `desde_arriba` caen sobre la cabeza del jugador (Lluvia de popups);
+## Con `desde_arriba` caen sobre la cabeza del player (Lluvia de popups);
 ## si no, en el anillo normal de cámara. Devuelve cuántos spawnearon
 ## (el sub-pool puede estar agotado).
 func spawn_por_evento(tipo: String, cantidad: int, desde_arriba := false) -> int:
 	var hechos := 0
 	for i in cantidad:
 		var pos := Vector2.INF
-		if desde_arriba and _jugador != null:
+		if desde_arriba and _player != null:
 			pos = Vector2(
-					_jugador.global_position.x + _rng.randf_range(-90.0, 90.0),
-					_jugador.global_position.y - RADIO_SPAWN - 40.0 + _rng.randf_range(0.0, 50.0))
+					_player.global_position.x + _rng.randf_range(-90.0, 90.0),
+					_player.global_position.y - RADIO_SPAWN - 40.0 + _rng.randf_range(0.0, 50.0))
 		if _spawnear(tipo, false, pos) != null:
 			hechos += 1
 	return hechos
@@ -273,23 +273,23 @@ func spawn_miniboss(tipo: String, cantidad: int) -> void:
 	if primero != null:
 		miniboss_spawn.emit(primero)
 
-## El jefe de la etapa (Kernel Corrupto en núcleo): instancia única por
-## partida, en su minuto programado.
+## El boss de la stage (Kernel Corrupto en núcleo): instancia única por
+## run, en su minuto programado.
 func spawn_jefe() -> void:
-	var ruta := str(etapa.jefe.get("escena", ""))
+	var ruta := str(stage.boss.get("escena", ""))
 	if ruta == "" or not ResourceLoader.exists(ruta):
-		push_warning("spawner: escena de jefe inválida: " + ruta)
+		push_warning("spawner: escena de boss inválida: " + ruta)
 		return
-	var jefe: Node2D = load(ruta).instantiate()
-	# Contenedor: Enemigos de la partida si existe; si no, el padre del spawner.
+	var boss: Node2D = load(ruta).instantiate()
+	# Contenedor: Enemigos de la run si existe; si no, el padre del spawner.
 	var contenedor: Node = get_parent().get_node_or_null("Enemigos")
 	if contenedor == null:
 		contenedor = get_parent()
-	contenedor.add_child(jefe)
+	contenedor.add_child(boss)
 	var ang := _rng.randf() * TAU
-	var pos := _jugador.global_position + Vector2.from_angle(ang) * (RADIO_SPAWN + 60.0)
-	jefe.call("reset", pos, {"grid": _grid, "jugador": _jugador})
-	jefe_spawn.emit(jefe)
+	var pos := _player.global_position + Vector2.from_angle(ang) * (RADIO_SPAWN + 60.0)
+	boss.call("reset", pos, {"grid": _grid, "player": _player})
+	boss_spawn.emit(boss)
 
 ## Un lote del roster del tramo: tipo por peso, cantidad_lote unidades.
 func _spawn_lote_roster(tramo: Dictionary) -> void:
@@ -316,27 +316,27 @@ func _rellenar_densidad(tramo: Dictionary) -> void:
 			return
 		forzado += 1
 
-## Spawn con las ESTADISTICAS del tipo + multiplicadores de la etapa +
-## progresión intra-etapa. `posicion` INF = anillo normal de cámara (los
+## Spawn con las ESTADISTICAS del tipo + multiplicadores de la stage +
+## progresión intra-stage. `posicion` INF = anillo normal de cámara (los
 ## eventos pueden forzar la posición, p. ej. la lluvia desde arriba).
 ## Devuelve el nodo (o null si el sub-pool está agotado).
 func _spawnear(tipo: String, elite: bool, posicion := Vector2.INF) -> Node2D:
 	if _pool == null:
 		return null
-	var n: Node2D = _pool.pedir(tipo)
+	var n: Node2D = _pool.request(tipo)
 	if n == null:
 		return null # sub-pool agotado: sin instantiate en caliente
 	var est := _estadisticas_de(tipo)
-	var factor_vida := lerpf(PROGRESION_VIDA[0], PROGRESION_VIDA[1], dificultad) * float(etapa.mult_vida)
-	var factor_vel := lerpf(PROGRESION_VELOCIDAD[0], PROGRESION_VELOCIDAD[1], dificultad) * float(etapa.mult_velocidad)
-	var factor_dano := lerpf(PROGRESION_DANO[0], PROGRESION_DANO[1], dificultad) * float(etapa.mult_dano)
+	var factor_vida := lerpf(PROGRESION_HEALTH[0], PROGRESION_HEALTH[1], dificultad) * float(stage.mult_vida)
+	var factor_vel := lerpf(PROGRESION_VELOCIDAD[0], PROGRESION_VELOCIDAD[1], dificultad) * float(stage.mult_velocidad)
+	var factor_dano := lerpf(PROGRESION_DANO[0], PROGRESION_DANO[1], dificultad) * float(stage.mult_dano)
 	var pos := _posicion_spawn() if posicion == Vector2.INF else posicion
 	n.call("reset", pos, {
-		"vida": float(est.get("vida", 20.0)) * factor_vida,
-		"velocidad": float(est.get("velocidad", 40.0)) * factor_vel,
+		"health": float(est.get("health", 20.0)) * factor_vida,
+		"speed": float(est.get("speed", 40.0)) * factor_vel,
 		"dano_contacto": float(est.get("dano_contacto", DANO_CONTACTO_DEFECTO)) * factor_dano,
 		"grid": _grid,
-		"jugador": _jugador,
+		"player": _player,
 		"pool": _pool_de(tipo),
 		"elite": elite,
 	})
@@ -344,7 +344,7 @@ func _spawnear(tipo: String, elite: bool, posicion := Vector2.INF) -> Node2D:
 	_tipos_spawnidos[tipo] = int(_tipos_spawnidos.get(tipo, 0)) + 1
 	return n
 
-## Sub-pool concreto del tipo (el enemigo se devuelve a él al morir).
+## Sub-pool concreto del tipo (el enemy se devuelve a él al morir).
 func _pool_de(tipo: String) -> PoolNodos:
 	for tipo_pool in _pool.tipos():
 		if str(tipo_pool) == tipo:
@@ -352,14 +352,14 @@ func _pool_de(tipo: String) -> PoolNodos:
 	return null
 
 ## Recompensas de cripto-bits: el Ransomware suelta bonus al morir (señal
-## propia de T6) y cualquier élite common cuenta al morir (señal muerta).
+## propia de T6) y cualquier élite common cuenta al morir (señal death).
 ## Conexiones persistentes (los nodos del pool se reutilizan): una sola vez.
 func _conectar_recompensas(n: Node2D, tipo: String, elite: bool) -> void:
 	if tipo == "ransomware" and n.has_signal("bonus_soltado") \
 			and not n.is_connected("bonus_soltado", _on_bonus_ransomware):
 		n.connect("bonus_soltado", _on_bonus_ransomware)
-	if elite and not n.is_connected("muerta", _on_muerta_elite):
-		n.connect("muerta", _on_muerta_elite)
+	if elite and not n.is_connected("death", _on_muerta_elite):
+		n.connect("death", _on_muerta_elite)
 
 func _on_bonus_ransomware(_posicion: Vector2) -> void:
 	cripto_ganado.emit(CRIPTO_RANSOMWARE)
@@ -368,13 +368,13 @@ func _on_muerta_elite(_tipo: String, _posicion: Vector2, es_elite: bool) -> void
 	if es_elite:
 		cripto_ganado.emit(CRIPTO_ELITE)
 		# Infección (T8, S5): cada élite que muere libera corrupción (+6).
-		GameState.sumar_infeccion(INFECCION_POR_MUERTA_ELITE)
+		GameState.sumar_infeccion(INFECTION_POR_MUERTA_ELITE)
 
 ## Estadísticas base del tipo (constante ESTADISTICAS de su script).
 func _estadisticas_de(tipo: String) -> Dictionary:
 	if _estadisticas.has(tipo):
 		return _estadisticas[tipo]
-	var ruta := "res://scenes/gusano.tscn" if tipo == "gusano" else "res://scenes/enemies/%s.tscn" % tipo
+	var ruta := "res://scenes/worm.tscn" if tipo == "worm" else "res://scenes/enemies/%s.tscn" % tipo
 	var est: Dictionary = {}
 	if ResourceLoader.exists(ruta):
 		var escena = load(ruta)
@@ -384,8 +384,8 @@ func _estadisticas_de(tipo: String) -> Dictionary:
 	_estadisticas[tipo] = est
 	return est
 
-## Posición fuera de la cámara, alrededor del jugador.
+## Posición fuera de la cámara, alrededor del player.
 func _posicion_spawn() -> Vector2:
 	var ang := _rng.randf() * TAU
 	var radio := RADIO_SPAWN + _rng.randf_range(0.0, 50.0)
-	return _jugador.global_position + Vector2.from_angle(ang) * radio
+	return _player.global_position + Vector2.from_angle(ang) * radio

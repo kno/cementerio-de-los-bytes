@@ -1,15 +1,15 @@
 class_name StageData
 extends Resource
-## Datos de una etapa de la campaña (T7, S6): nombre, fondo/tileset, duración,
-## multiplicador de stats de enemigo y la tabla de oleadas authored.
+## Datos de una stage de la campaña (T7, S6): nombre, fondo/tileset, duración,
+## multiplicador de stats de enemy y la tabla de oleadas authored.
 ##
 ## La curva es fija y guionizada (consenso del género: tabla por tramos de
-## minuto, sin director adaptativo); la dificultad entre etapas sube por el
-## multiplicador de stats + el roster de cada etapa.
+## minuto, sin director adaptativo); la dificultad entre stages sube por el
+## multiplicador de stats + el roster de cada stage.
 ##
 ## Estructura de `tramos` (Array de Dictionary, ordenados por minuto):
 ##   {
-##     "minuto_desde": int,          # minuto de la etapa en el que empieza
+##     "minuto_desde": int,          # minuto de la stage en el que empieza
 ##     "roster": [                   # tipos que pueden aparecer en el tramo
 ##       {"tipo": String, "peso": float, "cantidad_lote": int, "elite": bool},
 ##       ...
@@ -20,29 +20,29 @@ extends Resource
 ##     "miniboss": {"tipo": String, "minuto": float, "cantidad": int},  # opcional
 ##   }
 ##
-## `jefe` (opcional): {"escena": String, "minuto": float} — sólo el núcleo.
+## `boss` (opcional): {"escena": String, "minuto": float} — sólo el núcleo.
 ## Los .tres se generan/actualizan con `godot --headless --path . -s tools/gen_stages.gd`.
 
 ## Claves de evento válidas (T8, S3): el spawner sólo programa estas; cada
 ## una es un script en scripts/events/ con la API común de EventoBase.
 const EVENTOS_VALIDOS: Array[String] = ["pantallazo_azul", "lluvia_popups", "sobrecarga"]
 
-## Clave tr() del nombre de la etapa (es/en).
+## Clave tr() del nombre de la stage (es/en).
 @export var nombre_clave := ""
 ## Tileset del suelo (assets/tilesets/*.png, 32x32).
 @export var ruta_tileset := ""
 ## Fondo parallax opcional (textura); vacío = color de la paleta fija.
 @export var ruta_fondo := ""
-## Duración de la etapa en segundos (480-600: ~8-10 min por etapa).
+## Duración de la stage en segundos (480-600: ~8-10 min por stage).
 @export_range(480, 600) var duracion_segundos := 480
-## Multiplicadores de stats de enemigo de la etapa (vida/velocidad/daño).
+## Multiplicadores de stats de enemy de la stage (health/speed/daño).
 @export var mult_vida := 1.0
 @export var mult_velocidad := 1.0
 @export var mult_dano := 1.0
 ## Tabla de oleadas (ver estructura arriba).
 @export var tramos: Array = []
 ## Jefe final programado (opcional): {"escena": ruta, "minuto": minuto}.
-@export var jefe: Dictionary = {}
+@export var boss: Dictionary = {}
 
 ## Tramo activo en un minuto dado (el de `minuto_desde` mayor que no lo supere).
 func tramo_en(minuto: int) -> Dictionary:
@@ -52,13 +52,13 @@ func tramo_en(minuto: int) -> Dictionary:
 			elegido = t
 	return elegido
 
-## true si la etapa termina con jefe (victoria al derrotarlo).
+## true si la stage termina con boss (victoria al derrotarlo).
 func tiene_jefe() -> bool:
-	return not jefe.is_empty()
+	return not boss.is_empty()
 
 ## Problemas de validación de la tabla (vacío = válida). Lo usa
-## tools/check_project.gd y el generador de etapas.
-func validar() -> Array[String]:
+## tools/check_project.gd y el generador de stages.
+func validate() -> Array[String]:
 	var problemas: Array[String] = []
 	if nombre_clave == "":
 		problemas.append("nombre_clave vacío")
@@ -106,9 +106,9 @@ func validar() -> Array[String]:
 		problemas.append("el primer tramo no empieza en el minuto 0")
 	if float(ultimo) * 60.0 >= duracion_segundos:
 		problemas.append("los tramos no cubren la duración (%.0f s)" % duracion_segundos)
-	if not jefe.is_empty():
-		if str(jefe.get("escena", "")) == "":
-			problemas.append("jefe sin escena")
-		if float(jefe.get("minuto", 0.0)) <= 0.0 or float(jefe.get("minuto", 0.0)) * 60.0 >= duracion_segundos:
-			problemas.append("minuto del jefe fuera de la duración")
+	if not boss.is_empty():
+		if str(boss.get("escena", "")) == "":
+			problemas.append("boss sin escena")
+		if float(boss.get("minuto", 0.0)) <= 0.0 or float(boss.get("minuto", 0.0)) * 60.0 >= duracion_segundos:
+			problemas.append("minuto del boss fuera de la duración")
 	return problemas

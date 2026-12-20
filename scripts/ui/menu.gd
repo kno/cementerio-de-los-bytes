@@ -2,8 +2,8 @@ extends CanvasLayer
 ## Menú principal — UI Kit v2 "SENTINEL.EXE" (T2, S4, mock página 1):
 ## cabecera "SECTOR-7 · EN LÍNEA · V1.0" y "(C) 1994 BYTEWORKS · ANTIVIRUS",
 ## ventana de consola con efecto de escritura (MEM CHK / MONTAR / PROCESOS
-## PARÁSITOS / INFECCIÓN CRÍTICA), botones JUGAR (primario), OPCIONES y
-## SALIR (deshabilitado en web con motivo visible) y línea RÉCORD / BAJAS /
+## PARÁSITOS / INFECTIÓN CRÍTICA), botones JUGAR (primario), OPCIONES y
+## SALIR (deshabilitado en web con motivo visible) y línea RÉCORD / KILLS /
 ## N.MÁX desde SaveManager. Sólo emite señales: la navegación la cablea
 ## main.gd (flujo de campaña), así las pantallas son instanciables y
 ## navegables por señal en las pruebas headless.
@@ -42,8 +42,8 @@ func _ready() -> void:
 	_consola.text = ""
 	_consola_texto = "\n".join([
 			tr("TITLE_CONSOLA_MEM"), tr("TITLE_CONSOLA_MONTAR"),
-			tr("TITLE_CONSOLA_PROCESOS"), tr("TITLE_CONSOLA_INFECCION")])
-	# SALIR en web: el navegador no permite cerrar la pestaña, así que el
+			tr("TITLE_CONSOLA_PROCESOS"), tr("TITLE_CONSOLA_INFECTION")])
+	# SALIR en web: el navegador no permite close la pestaña, así que el
 	# botón queda deshabilitado con el motivo visible (mock: "< SALIR (WEB)").
 	if Platform.is_web():
 		%BotonSalir.disabled = true
@@ -66,23 +66,23 @@ func _ready() -> void:
 		salir_solicitado.emit())
 
 ## Completa la consola al instante (salta el efecto de escritura; lo usan
-## las pruebas headless y sirve de gancho para omitir el efecto por toque).
+## las pruebas headless y sirve de gancho para skip el efecto por toque).
 func completar_consola() -> void:
 	_consola_idx = _consola_texto.length()
 	_consola_lista = true
 	_consola.text = _consola_texto
 
-## Línea RÉCORD / BAJAS / N.MÁX: mejores resultados por etapa (SaveManager):
-## mejor tiempo registrado, máximas bajas y nivel máximo alcanzado.
+## Línea RÉCORD / KILLS / N.MÁX: mejores results por stage (SaveManager):
+## mejor tiempo registrado, máximas kills y level máximo alcanzado.
 func _refrescar_record() -> void:
 	var mejor_tiempo := -1.0
 	var max_bajas := 0
 	var max_nivel := 0
 	for i in SaveManager.ETAPAS:
-		var r: Array = SaveManager.obtener_mejor_resultado(i)
+		var r: Array = SaveManager.get_mejor_resultado(i)
 		if r.is_empty():
 			continue
-		# Entrada: [bajas, tiempo_seg, nivel, victoria, cripto].
+		# Entrada: [kills, tiempo_seg, level, victoria, cripto].
 		max_bajas = maxi(max_bajas, int(r[0]))
 		max_nivel = maxi(max_nivel, int(r[2]))
 		var t := float(r[1])
@@ -92,7 +92,7 @@ func _refrescar_record() -> void:
 	if mejor_tiempo >= 0.0:
 		tiempo_txt = "%02d:%02d" % [int(mejor_tiempo / 60.0), int(mejor_tiempo) % 60]
 	%Record.text = "%s %s · %s %04d · %s N.%d" % [tr("MENU_RECORD"), tiempo_txt, \
-			tr("RECORD_BAJAS"), max_bajas, tr("MENU_NMAX"), max_nivel]
+			tr("RECORD_KILLS"), max_bajas, tr("MENU_NMAX"), max_nivel]
 
 func _process(delta: float) -> void:
 	# Efecto de escritura: caracteres progresivos de la consola de arranque.

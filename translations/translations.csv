@@ -17,19 +17,19 @@ OPT_LANGUAGE,Idioma,Language
 OPT_VIBRATION,Vibración,Vibration
 GAME_OVER,Sistema comprometido,System compromised
 RESULT_WIN,¡Escaneo completo!,Scan complete
-LEVEL_UP,¡Subida de nivel!,Level up!
+LEVEL_UP,¡Subida de level!,Level up!
 PANEL_TITLE,Actualización disponible,Update available
 PANEL_SUBTITLE,Elige una mejora,Choose an upgrade
-BTN_REINTENTAR,Reintentar,Retry
-BTN_CUARENTENA,Poner en cuarentena,Quarantine
-BTN_OMITIR,Omitir,Skip
-BTN_INSTALAR,Instalar,Install
+BTN_RETRY,Reintentar,Retry
+BTN_QUARANTINE,Poner en quarantine,Quarantine
+BTN_SKIP,Omitir,Skip
+BTN_INSTALL,Instalar,Install
 CARD_ARMA_NUEVA,Arma nueva,New weapon
-CARD_ARMA_MEJORA,Mejora de arma,Weapon upgrade
+CARD_ARMA_MEJORA,Mejora de weapon,Weapon upgrade
 CARD_PASIVO_NUEVO,Pasivo nuevo,New passive
 CARD_PASIVO_MEJORA,Pasivo mejorado,Passive upgrade
 CARD_EVOLUCION,Evolución,Evolution
-CARD_NIVEL,Nivel %d,Level %d
+CARD_LEVEL,Nivel %d,Level %d
 PASIVO_RAM,RAM extra,RAM extra
 PASIVO_CPU,CPU Overclock,CPU Overclock
 PASIVO_SSD,SSD,SSD
@@ -37,9 +37,9 @@ PASIVO_VENTILADOR,Ventilador,Cooling Fan
 PASIVO_USB,Cable USB,USB Cable
 PASIVO_POWER,Fuente de poder,Power Supply
 DESC_PING_EXE,Dispara paquetes al virus más cercano.,Fires packets at the nearest virus.
-DESC_FIREWALL_DLL,Aura que quema a los enemigos cercanos.,Aura that burns nearby enemies.
+DESC_FIREWALL_DLL,Aura que quema a los enemies cercanos.,Aura that burns nearby enemies.
 DESC_PULSO_EMP,Onda expansiva que daña y aturde.,Shockwave that damages and stuns.
-DESC_SCAN_BEAM,Rayo que perfora varios enemigos.,Beam that pierces several enemies.
+DESC_SCAN_BEAM,Rayo que perfora varios enemies.,Beam that pierces several enemies.
 DESC_ANTIVIRUS_DRON,Un dron orbital dispara por ti.,An orbital drone shoots for you.
 DESC_SUDO_STRIKE,Impacto pesado con críticos altos.,Heavy impact with high crits.
 DESC_PING_OF_DEATH,Evolución: enjambre de paquetes letales.,Evolution: a swarm of lethal packets.
@@ -51,42 +51,42 @@ DESC_CPU_OVERCLOCK,El procesador lleva al límite.,The processor pushed to its l
 DESC_SSD,Las gemas vuelan hacia ti.,Gems fly toward you.
 DESC_VENTILADOR,Refrigeración para disparar más.,Cooling to fire more.
 DESC_CABLE_USB,Conexión directa al núcleo.,Direct connection to the core.
-DESC_FUENTE_PODER,Energía extra para tus armas.,Extra energy for your weapons.
+DESC_FUENTE_PODER,Energía extra para tus weapons.,Extra energy for your weapons.
 STAT_DANO,Daño %s,Damage %s
 STAT_CADENCIA,Cadencia %s/s,Rate %s/s
 STAT_PROYECTILES,Proy. %s,Proj. %s
 STAT_PENETRACION,Pen. %s,Pierce %s
 STAT_RADIO,Radio %s,Radius %s
 STAT_ATURDIR,Aturde %s s,Stun %s s
-EF_VIDA_MAX,Vida máx %s,Max HP %s
+EF_HEALTH_MAX,Vida máx %s,Max HP %s
 EF_CADENCIA,Cadencia %s,Fire rate %s
-EF_VEL_PROYECTIL,Vel. de proyectil %s,Proj. speed %s
+EF_VEL_PROYECTIL,Vel. de projectile %s,Proj. speed %s
 EF_RADIO_IMAN,Radio de recog. %s,Pickup radius %s
-EF_PROYECTILES,Proyectiles %s por nivel,Projectiles %s per level
-EF_PENETRACION,Penetración %s por nivel,Piercing %s per level
+EF_PROYECTILES,Proyectiles %s por level,Projectiles %s per level
+EF_PENETRACION,Penetración %s por level,Piercing %s per level
 EF_DANO,Daño %s,Damage %s
-ENEMIGO_GUSANO,Gusano,Worm
-ENEMIGO_TROYANO,Troyano,Trojan
-ENEMIGO_POPUP,Popup,Popup
-ENEMIGO_SPAM,Spam,Spam
-ENEMIGO_BUG,Bug,Bug
-ENEMIGO_RANSOMWARE,Ransomware,Ransomware
-JEFE_KERNEL_CORRUPTO,Kernel Corrupto,Corrupt Kernel
-ENEMIGO_ELITE,Élite,Elite
-ETAPA_PLACA_BASE,Placa Base,Mainboard
-ETAPA_DISCO_DURO,Disco Duro,Hard Disk
-ETAPA_NUBE,Nube,Cloud
-ETAPA_PLACA_CORRUPTA,Sector corrupto,Corrupt sector
-ETAPA_NUCLEO,Núcleo del Sistema,System Core
-SELECCION_TITULO,Selecciona etapa,Select stage
+ENEMY_WORM,Gusano,Worm
+ENEMY_TROJAN,Troyano,Trojan
+ENEMY_POPUP,Popup,Popup
+ENEMY_SPAM,Spam,Spam
+ENEMY_BUG,Bug,Bug
+ENEMY_RANSOMWARE,Ransomware,Ransomware
+BOSS_KERNEL_CORRUPT,Kernel Corrupto,Corrupt Kernel
+ENEMY_ELITE,Élite,Elite
+STAGE_PLACA_BASE,Placa Base,Mainboard
+STAGE_DISCO_DURO,Disco Duro,Hard Disk
+STAGE_NUBE,Nube,Cloud
+STAGE_PLACA_CORRUPTA,Sector corrupto,Corrupt sector
+STAGE_NUCLEO,Núcleo del Sistema,System Core
+STAGE_SELECT_TITLE,Selecciona stage,Select stage
 SELECCION_BLOQUEADA,Bloqueada,Locked
-SELECCION_MEJOR,"Mejor: %d bajas · %s","Best: %d kills · %s"
-BTN_VOLVER,Volver,Back
-BTN_SIGUIENTE,Siguiente etapa,Next stage
+SELECCION_MEJOR,"Mejor: %d kills · %s","Best: %d kills · %s"
+BTN_BACK,Volver,Back
+BTN_NEXT,Siguiente stage,Next stage
 BTN_MENU,Menú,Menu
 MENU_OPCIONES_PROXIMO,Opciones próximamente,Options coming soon
 RESULT_ETAPA,Etapa,Stage
-RESULT_TIEMPO,Tiempo,Time
+RESULT_TIME,Tiempo,Time
 RESULT_CRIPTO,Cripto-bits ganados,Crypto-bits earned
 EVENTO_PANTALLAZO_AZUL,¡Pantallazo azul!,Blue screen!
 EVENTO_LLUVIA_POPUPS,¡Lluvia de popups!,Popup rain!
@@ -94,22 +94,22 @@ EVENTO_SOBRECARGA,¡Sobrecarga!,Overload!
 OBJETO_BACKUP,Backup,Backup
 OBJETO_DEFRAG,Defrag,Defrag
 OBJETO_FORMATEAR,Formatear,Format
-HUD_INFECCION,Infección,Infection
+HUD_INFECTION,Infección,Infection
 TITLE_HEADER,SECTOR-7 · EN LÍNEA · V1.0,SECTOR-7 · ONLINE · V1.0
 TITLE_COPYRIGHT,(C) 1994 BYTEWORKS · ANTIVIRUS,(C) 1994 BYTEWORKS · ANTIVIRUS
 TITLE_CONSOLA_MEM,> MEM CHK 640K · FÓSFORO OK,> MEM CHK 640K · PHOSPHOR OK
 TITLE_CONSOLA_MONTAR,> MONTAR /dev/SECTOR-7 OK,> MOUNT /dev/SECTOR-7 OK
 TITLE_CONSOLA_PROCESOS,! 128 PROCESOS PARÁSITOS EN /SYS,! 128 PARASITE PROCESSES IN /SYS
-TITLE_CONSOLA_INFECCION,!! INFECCIÓN CRÍTICA · ESCANEO REQUERIDO,!! CRITICAL INFECTION · SCAN REQUIRED
+TITLE_CONSOLA_INFECTION,!! INFECTIÓN CRÍTICA · SCAN REQUERIDO,!! CRITICAL INFECTION · SCAN REQUIRED
 MENU_SALIR_WEB,SALIR NO DISPONIBLE EN WEB,QUIT NOT AVAILABLE ON WEB
 MENU_RECORD,RÉCORD,RECORD
-RECORD_BAJAS,BAJAS,KILLS
+RECORD_KILLS,KILLS,KILLS
 MENU_NMAX,N.MÁX,N.MAX
-HUD_TIEMPO,TIEMPO,TIME
+HUD_TIME,TIME,TIME
 HUD_DEF,DEF: /SECTOR-7,DEF: /SECTOR-7
-HUD_VACIO,VACÍO,EMPTY
-PANEL_NIVEL_TITULO,SUBIDA DE NIVEL · N.%d → N.%d,LEVEL UP · N.%d → N.%d
+HUD_EMPTY,VACÍO,EMPTY
+PANEL_LEVEL_TITULO,SUBIDA DE LEVEL · N.%d → N.%d,LEVEL UP · N.%d → N.%d
 PANEL_BUILD,TU BUILD,YOUR BUILD
 PANEL_PIE,TOCA UNA MEJORA PARA INSTALARLA,TOUCH AN UPGRADE TO INSTALL
-BTN_OMITIR_XP,OMITIR · +50 XP,SKIP · +50 XP
+BTN_SKIP_XP,OMITIR · +50 XP,SKIP · +50 XP
 CARD_NUEVO,NUEVO,NEW

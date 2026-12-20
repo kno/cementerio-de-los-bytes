@@ -19,8 +19,8 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_radio = _calcular_radio()
 	# player.gd busca el stick por este grupo: sin él la dirección no llega
-	# al jugador (bugfix táctil web T9/S1).
-	add_to_group("joystick_tactil")
+	# al player (bugfix táctil web T9/S1).
+	add_to_group("touch_joystick")
 
 ## >= 48 px en escala de pantalla: radio lógico = 48 / escala de pantalla
 ## (con la escala real el nodo nunca queda por debajo de 48 px físicos).
@@ -52,7 +52,7 @@ func _pos_en_canvas(pos_ventana: Vector2) -> Vector2:
 	return ventana_a_canvas(pos_ventana, vp.get_canvas_transform())
 
 func _input(event: InputEvent) -> void:
-	# Sólo durante la partida (el gate jugando() deja fuera el panel de nivel
+	# Sólo durante la run (el gate jugando() deja fuera el panel de level
 	# pausado) y sólo con entrada válida para esta plataforma.
 	if not GameState.jugando():
 		return
@@ -129,10 +129,10 @@ func _draw() -> void:
 	draw_circle(_origen + _palo, _radio * 0.45, Color(palette.verde.r, palette.verde.g, palette.verde.b, 0.85))
 
 ## Resetea el stick a "sin tocar" (táctil y ratón-web): dirección a cero y
-## ningún arrastre activo. Lo llama el panel de nivel al abrirse (bugfix
+## ningún arrastre activo. Lo llama el panel de level al abrirse (bugfix
 ## cementerio S1): el soltado ocurrido durante la pausa no llega a este nodo
 ## (pausable), así que sin este reseteo la última dirección quedaba pegada y
-## el jugador seguía avanzando al reanudar. Exige un toque nuevo para moverse.
+## el player seguía avanzando al reanudar. Exige un toque nuevo para moverse.
 func reiniciar() -> void:
 	_activo = false
 	_activo_ratón = false

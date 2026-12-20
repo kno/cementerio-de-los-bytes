@@ -1,7 +1,7 @@
 class_name Etapas
 extends RefCounted
-## Catálogo de etapas de la campaña (T7, S6): orden fijo de la campaña.
-## El desbloqueo progresivo y los mejores resultados viven en SaveManager.
+## Catálogo de stages de la campaña (T7, S6): orden fijo de la campaña.
+## El desbloqueo progresivo y los mejores results viven en SaveManager.
 ## Los .tres se generan con `godot --headless --path . -s tools/gen_stages.gd`.
 
 const RUTAS: Array[String] = [
@@ -15,8 +15,8 @@ const RUTAS: Array[String] = [
 static func cantidad() -> int:
 	return RUTAS.size()
 
-## StageData de la etapa `indice`, o null si el índice es inválido.
-static func obtener(indice: int) -> StageData:
+## StageData de la stage `indice`, o null si el índice es inválido.
+static func fetch(indice: int) -> StageData:
 	if indice < 0 or indice >= RUTAS.size():
 		return null
 	var res = load(RUTAS[indice])

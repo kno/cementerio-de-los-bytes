@@ -1,5 +1,5 @@
 extends Node2D
-## Bytes: gemas de XP que sueltan los gusanos. Recogida con imán (radio),
+## Bytes: gemas de XP que sueltan los worms. Recogida con imán (radio),
 ## encadenado que sube el tono del sfx de byte y XP con curva en GameState
 ## (señal level_up; la pantalla de mejoras es fase 2).
 
@@ -12,7 +12,7 @@ const CADENA_VENTANA := 1.6
 const TONO_PASO := 0.05
 const TONO_MAX := 1.55
 
-var _jugador: Node2D
+var _player: Node2D
 var _textura: Texture2D
 var _gemas: Array[Node2D] = [] # gemas activas
 var _libres: Array[Node2D] = []
@@ -21,12 +21,12 @@ var _cadena := 0
 var _tiempo_cadena := 0.0
 var _rng := RandomNumberGenerator.new()
 
-func configurar(jugador: Node2D) -> void:
-	_jugador = jugador
+func configurar(player: Node2D) -> void:
+	_player = player
 
 func _ready() -> void:
-	add_to_group("mundo")
-	_rng.randomize() # valor por defecto; la partida lo siembra con sembrar()
+	add_to_group("world")
+	_rng.randomize() # valor por defecto; la run lo siembra con seed()
 	add_to_group("gemas")
 	_textura = load("res://assets/sprites/byte_gema.png")
 	# Pool pre-instanciado de gemas (sin instantiate en caliente).
@@ -39,12 +39,12 @@ func _ready() -> void:
 		add_child(g)
 		_libres.append(g)
 
-## Lo llama GameState.nueva_partida (grupo "mundo") con la semilla de la
-## partida: variación de la suelta de gemas determinista en el check.
-func sembrar(semilla: int) -> void:
+## Lo llama GameState.new_run (grupo "world") con la semilla de la
+## run: variación de la suelta de gemas determinista en el check.
+func reseed(semilla: int) -> void:
 	_rng.seed = semilla + 303
 
-## Suelta una gema en pos (lo llama el gusano al morir).
+## Suelta una gema en pos (lo llama el worm al morir).
 func soltar(pos: Vector2) -> void:
 	if _libres.is_empty():
 		return
@@ -59,12 +59,12 @@ func _process(delta: float) -> void:
 		_tiempo_cadena -= delta
 		if _tiempo_cadena <= 0.0:
 			_cadena = 0 # el encadenado se rompe si pasan demasiado tiempo
-	if _jugador == null or not is_instance_valid(_jugador):
+	if _player == null or not is_instance_valid(_player):
 		return
-	# El radio de imán lo amplía el pasivo SSD (iman_mult del jugador).
-	var iman = _jugador.get("iman_mult")
+	# El radio de imán lo amplía el passive SSD (iman_mult del player).
+	var iman = _player.get("iman_mult")
 	var radio_iman := RADIO_IMAN_BASE * (float(iman) if iman != null else 1.0)
-	var objetivo := _jugador.global_position
+	var objetivo := _player.global_position
 	for i in range(_gemas.size() - 1, -1, -1):
 		var g: Node2D = _gemas[i]
 		var hacia := objetivo - g.global_position
@@ -95,4 +95,4 @@ func _recoger(g: Node2D, indice: int) -> void:
 	# El tono del sfx sube con la cadena (se limita para no chillar).
 	var tono := minf(1.0 + (_cadena - 1) * TONO_PASO, TONO_MAX)
 	AudioManager.play_sfx("byte", 2, 0.02, 0.0, tono)
-	GameState.ganar_xp(1) # la curva de XP y level_up viven en GameState
+	GameState.gain_xp(1) # la curva de XP y level_up viven en GameState

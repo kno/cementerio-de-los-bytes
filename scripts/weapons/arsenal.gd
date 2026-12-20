@@ -1,18 +1,18 @@
 class_name Arsenal
 extends Node2D
-## Arsenal equipado (Fase 2): armas y pasivos del jugador.
-## - Dispara todas las armas con sus propios enfriamientos, usando la rejilla
-##   espacial para TODAS las consultas arma<->enemigo y los pools de
-##   proyectiles/ondas/chispas (nada de instantiate/free en caliente).
-## - Agrega los efectos acumulativos de los pasivos sobre las estadísticas
-##   (daño, cadencia, velocidad de proyectil, penetración, proyectiles extra,
-##   radio de imán y vida máxima).
-## - Aplica evoluciones (arma base + pasivo requerido al nivel máximo).
+## Arsenal equipado (Fase 2): weapons y passives del player.
+## - Dispara todas las weapons con sus propios enfriamientos, usando la rejilla
+##   espacial para TODAS las consultas weapon<->enemy y los pools de
+##   projectiles/waves/sparks (nada de instantiate/free en caliente).
+## - Agrega los efectos acumulativos de los passives sobre las estadísticas
+##   (daño, cadencia, speed de projectile, penetración, projectiles extra,
+##   radio de imán y health máxima).
+## - Aplica evoluciones (weapon base + passive requerido al level máximo).
 ## Se autoequipa Ping.exe al entrar al árbol.
 
 signal arsenal_cambiado
 signal stats_cambiados
-signal vida_ganada(cantidad: float)
+signal health_ganada(cantidad: float)
 
 const MAX_ARMAS := 6
 const MAX_PASIVOS := 6
@@ -20,17 +20,17 @@ const RUTA_PING := "res://resources/weapons/ping_exe.tres"
 const VELOCIDAD_DRON := 2.4 # rad/s de órbita del Antivirus_Drone
 const DURACION_RAYO := 0.12 # s que se ve el beam de Scan_Beam
 
-var armas: Array = [] # [{data: WeaponData, ruta: String, nivel: int, cooldown: float}]
-var pasivos: Array = [] # [{data: PassiveData, ruta: String, nivel: int}]
+var weapons: Array = [] # [{data: WeaponData, ruta: String, level: int, cooldown: float}]
+var passives: Array = [] # [{data: PassiveData, ruta: String, level: int}]
 
-# Estadísticas agregadas de los pasivos (se recalculan al cambiar el arsenal).
+# Estadísticas agregadas de los passives (se recalculan al cambiar el arsenal).
 var dano_mult := 1.0
 var cadencia_mult := 1.0
 var vel_proj_mult := 1.0
-var proyectiles_bonus := 0
+var projectiles_bonus := 0
 var penetracion_bonus := 0
 var iman_mult := 1.0
-var vida_max_bonus := 0.0
+var max_health_bonus := 0.0
 
 var _grid: SpatialGrid
 var _proyectiles: PoolNodos
@@ -40,7 +40,7 @@ var _dron: Sprite2D
 var _rayo: Line2D
 var _rayo_t := 0.0
 ## Dirección y alcance del rayo activo: mientras _rayo_t > 0 el origen del
-## beam se re-escribe cada tick desde la posición actual del jugador
+## beam se re-escribe cada tick desde la posición actual del player
 ## (bugfix cementerio S2: antes el origen se fijaba al disparar).
 var _rayo_dir := Vector2.ZERO
 var _rayo_rango := 0.0
@@ -50,122 +50,122 @@ var _rng := RandomNumberGenerator.new()
 
 func _ready() -> void:
 	add_to_group("arsenal")
-	add_to_group("mundo")
-	_rng.randomize() # valor por defecto; la partida lo siembra con sembrar()
+	add_to_group("world")
+	_rng.randomize() # valor por defecto; la run lo siembra con seed()
 	# Visuales persistentes creados aquí una sola vez (no en caliente).
 	_dron = Sprite2D.new()
 	_dron.visible = false
-	_dron.texture = load("res://assets/sprites/proyectil_dron.png")
+	_dron.texture = load("res://assets/sprites/projectile_dron.png")
 	add_child(_dron)
 	_rayo = Line2D.new()
-	_rayo.top_level = true # los puntos van en coordenadas de mundo
+	_rayo.top_level = true # los puntos van en coordenadas de world
 	_rayo.width = 2.0
 	_rayo.visible = false
 	add_child(_rayo)
 	# Arsenal inicial: Ping.exe.
 	_agregar_arma(load(RUTA_PING))
 
-## Lo llama GameState.nueva_partida (grupo "mundo") con la semilla de la
-## partida: las tiradas de crítico de anillo/rayo son deterministas en el check.
-func sembrar(semilla: int) -> void:
+## Lo llama GameState.new_run (grupo "world") con la semilla de la
+## run: las tiradas de crítico de anillo/rayo son deterministas en el check.
+func reseed(semilla: int) -> void:
 	_rng.seed = semilla + 505
 
-## Lo llama player.gd al configurar la partida.
-func configurar(grid: SpatialGrid, proyectiles: PoolNodos, ondas: PoolNodos, chispas: PoolNodos) -> void:
+## Lo llama player.gd al configurar la run.
+func configurar(grid: SpatialGrid, projectiles: PoolNodos, waves: PoolNodos, sparks: PoolNodos) -> void:
 	_grid = grid
-	_proyectiles = proyectiles
-	_ondas = ondas
-	_chispas = chispas
+	_proyectiles = projectiles
+	_ondas = waves
+	_chispas = sparks
 
 # --- Equipado ------------------------------------------------------------------
 
 func _tiene_arma(ruta: String) -> bool:
-	for a in armas:
+	for a in weapons:
 		if str(a.get("ruta", "")) == ruta:
 			return true
 	return false
 
-func agregar_arma(data: WeaponData) -> bool:
-	if data == null or _tiene_arma(data.resource_path) or armas.size() >= MAX_ARMAS:
+func add_arma(data: WeaponData) -> bool:
+	if data == null or _tiene_arma(data.resource_path) or weapons.size() >= MAX_ARMAS:
 		return false
 	_agregar_arma(data)
 	return true
 
 func _agregar_arma(data: WeaponData) -> void:
-	armas.append({"data": data, "ruta": data.resource_path, "nivel": 1, "cooldown": 0.0})
+	weapons.append({"data": data, "ruta": data.resource_path, "level": 1, "cooldown": 0.0})
 	_recalcular()
 	arsenal_cambiado.emit()
 
 func subir_arma(data: WeaponData) -> bool:
-	for a in armas:
-		if a.data == data and int(a.nivel) < data.nivel_max():
-			a.nivel = int(a.nivel) + 1
+	for a in weapons:
+		if a.data == data and int(a.level) < data.max_level():
+			a.level = int(a.level) + 1
 			arsenal_cambiado.emit()
 			return true
 	return false
 
-func agregar_pasivo(data: PassiveData) -> bool:
-	if data == null or pasivos.size() >= MAX_PASIVOS:
+func add_pasivo(data: PassiveData) -> bool:
+	if data == null or passives.size() >= MAX_PASIVOS:
 		return false
-	for p in pasivos:
+	for p in passives:
 		if p.data == data:
-			return false # ya equipado: usar subir_pasivo
-	pasivos.append({"data": data, "ruta": data.resource_path, "nivel": 1})
+			return false # ya equipado: use subir_pasivo
+	passives.append({"data": data, "ruta": data.resource_path, "level": 1})
 	_recalcular()
 	arsenal_cambiado.emit()
 	return true
 
 func subir_pasivo(data: PassiveData) -> bool:
-	for p in pasivos:
-		if p.data == data and int(p.nivel) < data.nivel_max:
-			p.nivel = int(p.nivel) + 1
+	for p in passives:
+		if p.data == data and int(p.level) < data.max_level:
+			p.level = int(p.level) + 1
 			_recalcular()
 			arsenal_cambiado.emit()
 			return true
 	return false
 
-## Evolución: reemplaza el arma base por su evolución (mantiene el hueco).
-func aplicar_evolucion(evo: WeaponData) -> bool:
+## Evolución: reemplaza el weapon base por su evolución (mantiene el hueco).
+func apply_evolucion(evo: WeaponData) -> bool:
 	if evo == null:
 		return false
-	for i in armas.size():
-		var a: Dictionary = armas[i]
+	for i in weapons.size():
+		var a: Dictionary = weapons[i]
 		if str(a.data.evoluciona_a) == evo.resource_path:
-			armas[i] = {"data": evo, "ruta": evo.resource_path, "nivel": 1, "cooldown": 0.0}
+			weapons[i] = {"data": evo, "ruta": evo.resource_path, "level": 1, "cooldown": 0.0}
 			_recalcular()
 			arsenal_cambiado.emit()
 			return true
 	return false
 
-## Resumen para el sorteo: [{ruta, nivel, nivel_max}, ...].
-func armas_resumen() -> Array:
+## Resumen para el roll: [{ruta, level, max_level}, ...].
+func weapons_resumen() -> Array:
 	var out: Array = []
-	for a in armas:
-		out.append({"ruta": a.ruta, "nivel": a.nivel, "nivel_max": a.data.nivel_max()})
+	for a in weapons:
+		out.append({"ruta": a.ruta, "level": a.level, "max_level": a.data.max_level()})
 	return out
 
-func pasivos_resumen() -> Array:
+func passives_resumen() -> Array:
 	var out: Array = []
-	for p in pasivos:
-		out.append({"ruta": p.ruta, "nivel": p.nivel, "nivel_max": p.data.nivel_max})
+	for p in passives:
+		out.append({"ruta": p.ruta, "level": p.level, "max_level": p.data.max_level})
 	return out
 
-## Evolución lista para ofrecerse (arma base + pasivo al máximo); null si no.
+## Evolución lista para ofrecerse (weapon base + passive al máximo); null si no.
 func evolucion_lista():
-	for a in armas:
+	for a in weapons:
 		var d: WeaponData = a.data
-		if str(d.evoluciona_a) == "" or int(a.nivel) < d.nivel_max():
+		if str(d.evoluciona_a) == "" or int(a.level) < d.max_level():
 			continue
-		if _pasivo_al_max(str(d.pasivo_requerido)):
+		if _pasivo_al_max(str(d.passive_requerido)):
 			return load(d.evoluciona_a)
 	return null
 
 func _pasivo_al_max(id: String) -> bool:
 	if id == "":
 		return false
-	for p in pasivos:
+	for p in passives:
 		var pd: PassiveData = p.data
-		if pd.id == id and int(p.nivel) >= pd.nivel_max:
+		if pd.id == id and int(p.level) >= pd.max_level:
 			return true
 	return false
 
@@ -175,23 +175,23 @@ func _recalcular() -> void:
 	dano_mult = 1.0
 	cadencia_mult = 1.0
 	vel_proj_mult = 1.0
-	proyectiles_bonus = 0
+	projectiles_bonus = 0
 	penetracion_bonus = 0
 	iman_mult = 1.0
-	var vida_nuevo := 0.0
-	for p in pasivos:
+	var health_nuevo := 0.0
+	for p in passives:
 		var pd: PassiveData = p.data
-		var nivel := int(p.nivel)
-		_aplicar_efecto(pd.efecto, pd.valor * nivel)
-		if pd.efecto == PassiveData.Efecto.VIDA_MAX:
-			vida_nuevo += pd.valor * nivel
-		_aplicar_efecto(pd.efecto_secundario, pd.valor_secundario * nivel)
-		if pd.efecto_secundario == PassiveData.Efecto.VIDA_MAX:
-			vida_nuevo += pd.valor_secundario * nivel
-	var delta_vida := vida_nuevo - vida_max_bonus
-	vida_max_bonus = vida_nuevo
+		var level := int(p.level)
+		_aplicar_efecto(pd.efecto, pd.valor * level)
+		if pd.efecto == PassiveData.Efecto.HEALTH_MAX:
+			health_nuevo += pd.valor * level
+		_aplicar_efecto(pd.efecto_secundario, pd.valor_secundario * level)
+		if pd.efecto_secundario == PassiveData.Efecto.HEALTH_MAX:
+			health_nuevo += pd.valor_secundario * level
+	var delta_vida := health_nuevo - max_health_bonus
+	max_health_bonus = health_nuevo
 	if delta_vida > 0.0:
-		vida_ganada.emit(delta_vida)
+		health_ganada.emit(delta_vida)
 	stats_cambiados.emit()
 
 func _aplicar_efecto(efecto: int, valor: float) -> void:
@@ -203,18 +203,18 @@ func _aplicar_efecto(efecto: int, valor: float) -> void:
 		PassiveData.Efecto.RADIO_IMAN:
 			iman_mult += valor
 		PassiveData.Efecto.PROYECTILES:
-			proyectiles_bonus += int(valor)
+			projectiles_bonus += int(valor)
 		PassiveData.Efecto.PENETRACION:
 			penetracion_bonus += int(valor)
 		PassiveData.Efecto.DANO:
 			dano_mult += valor
 		_:
-			pass # NINGUNO y VIDA_MAX (la vida se agrega aparte)
+			pass # NINGUNO y HEALTH_MAX (la health se agrega aparte)
 
 # --- Disparo ---------------------------------------------------------------------
 
 func _physics_process(delta: float) -> void:
-	if not GameState.jugando() or _grid == null or armas.is_empty():
+	if not GameState.jugando() or _grid == null or weapons.is_empty():
 		return
 	_drone_ang += delta * VELOCIDAD_DRON
 	if _rayo_t > 0.0:
@@ -222,17 +222,17 @@ func _physics_process(delta: float) -> void:
 		if _rayo_t <= 0.0:
 			_rayo.visible = false
 		else:
-			# Bugfix cementerio S2: el origen del rayo sigue al jugador
+			# Bugfix cementerio S2: el origen del rayo sigue al player
 			# mientras el rayo está activo (antes quedaba fijo al disparo).
 			_rayo.points = PackedVector2Array([global_position, \
 					global_position + _rayo_dir * _rayo_rango])
-	for i in armas.size():
-		var entry: Dictionary = armas[i]
+	for i in weapons.size():
+		var entry: Dictionary = weapons[i]
 		var data: WeaponData = entry.data
 		entry.cooldown = float(entry.cooldown) - delta * cadencia_mult
 		if float(entry.cooldown) > 0.0:
 			continue
-		var st := data.stats_de(int(entry.nivel)).duplicate() as WeaponStats
+		var st := data.stats_de(int(entry.level)).duplicate() as WeaponStats
 		match data.modo:
 			WeaponData.Modo.PROYECTIL:
 				if _disparo_proyectil(entry, st):
@@ -250,7 +250,7 @@ func _physics_process(delta: float) -> void:
 				if _disparo_dron(entry, st):
 					entry.cooldown = 1.0 / maxf(0.05, st.cadencia)
 
-## PROYECTIL: vuelo recto al enemigo más cercano (Ping.exe, Sudo_Strike).
+## PROYECTIL: vuelo recto al enemy más cercano (Ping.exe, Sudo_Strike).
 func _disparo_proyectil(entry: Dictionary, st: WeaponStats) -> bool:
 	if _proyectiles == null:
 		return false
@@ -258,12 +258,12 @@ func _disparo_proyectil(entry: Dictionary, st: WeaponStats) -> bool:
 	if objetivo == null:
 		return false
 	var data: WeaponData = entry.data
-	var n := maxi(1, int(st.proyectiles) + proyectiles_bonus)
+	var n := maxi(1, int(st.projectiles) + projectiles_bonus)
 	var base_ang := (objetivo.global_position - global_position).angle()
 	var textura := _textura_proyectil(data)
 	for i in n:
 		var ang := base_ang + (float(i) - float(n - 1) / 2.0) * 0.14
-		var p = _proyectiles.pedir() # Variant: el tipo real lo conoce el arma
+		var p = _proyectiles.request() # Variant: el tipo real lo conoce el weapon
 		if p == null:
 			break
 		p.iniciar(global_position, Vector2.from_angle(ang), st, dano_mult, \
@@ -271,34 +271,34 @@ func _disparo_proyectil(entry: Dictionary, st: WeaponStats) -> bool:
 	AudioManager.play_sfx(data.sfx, 3)
 	return true
 
-## ANILLO: daño de aura alrededor del jugador + anillo visual.
+## ANILLO: daño de aura alrededor del player + anillo visual.
 func _disparo_anillo(entry: Dictionary, st: WeaponStats) -> bool:
 	var cerca: Array[Node2D] = _grid.consultar_circulo(global_position, st.radio)
 	if cerca.is_empty():
 		return false
 	var dano := st.dano * dano_mult
 	for e in cerca:
-		if not e.has_method("recibir_dano"):
+		if not e.has_method("receive_dano"):
 			continue
 		var critico := _rng.randf() < st.prob_critico
-		e.recibir_dano(dano * (st.mult_critico if critico else 1.0), critico)
+		e.receive_dano(dano * (st.mult_critico if critico else 1.0), critico)
 		_mostrar_numero(e.global_position, dano * (st.mult_critico if critico else 1.0), critico)
 		_pedir_chispa(e.global_position, st.color)
 	_pedir_onda(global_position, st.color, st.radio, 260.0, 0.0, 0.0, st)
 	AudioManager.play_sfx(entry.data.sfx, 3)
 	return true
 
-## ONDA: onda expansiva que daña y aturde (el daño lo aplica OndaEfecto).
+## ONDA: wave expansiva que daña y aturde (el daño lo aplica OndaEfecto).
 func _disparo_onda(entry: Dictionary, st: WeaponStats) -> bool:
 	if _ondas == null:
 		return false
 	if _grid.mas_cercano(global_position, st.rango * 1.3) == null:
-		return false # sin enemigos cerca: no se desperdicia la onda
+		return false # sin enemies cerca: no se desperdicia la wave
 	_pedir_onda(global_position, st.color, st.radio, 140.0, st.dano * dano_mult, st.aturdir, st)
 	AudioManager.play_sfx(entry.data.sfx, 3)
 	return true
 
-## RAYO: beam al enemigo más cercano; atraviesa hasta penetración enemigos.
+## RAYO: beam al enemy más cercano; atraviesa hasta penetración enemies.
 func _disparo_rayo(entry: Dictionary, st: WeaponStats) -> bool:
 	var objetivo := _grid.mas_cercano(global_position, st.rango)
 	if objetivo == null:
@@ -312,19 +312,19 @@ func _disparo_rayo(entry: Dictionary, st: WeaponStats) -> bool:
 		var p := global_position + dir * float(k) * 8.0
 		var cerca: Array[Node2D] = _grid.consultar_circulo(p, 5.0)
 		for e in cerca:
-			if e in _acertados_tmp or not e.has_method("recibir_dano"):
+			if e in _acertados_tmp or not e.has_method("receive_dano"):
 				continue
 			_acertados_tmp.append(e)
 			var critico := _rng.randf() < st.prob_critico
 			var dano := st.dano * dano_mult * (st.mult_critico if critico else 1.0)
-			e.recibir_dano(dano, critico)
+			e.receive_dano(dano, critico)
 			_mostrar_numero(e.global_position, dano, critico)
 			hits += 1
 			if hits >= max_hits:
 				break
 		if hits >= max_hits:
 			break
-	# Visual: beam corto hacia la dirección; el origen seguirá al jugador
+	# Visual: beam corto hacia la dirección; el origen seguirá al player
 	# cada tick mientras el beam esté activo (bloque _physics_process).
 	_rayo_dir = dir
 	_rayo_rango = st.rango
@@ -335,7 +335,7 @@ func _disparo_rayo(entry: Dictionary, st: WeaponStats) -> bool:
 	AudioManager.play_sfx(entry.data.sfx, 3)
 	return true
 
-## DRON: dron orbital que dispara al enemigo más cercano.
+## DRON: dron orbital que dispara al enemy más cercano.
 func _disparo_dron(entry: Dictionary, st: WeaponStats) -> bool:
 	if _proyectiles == null:
 		return false
@@ -347,12 +347,12 @@ func _disparo_dron(entry: Dictionary, st: WeaponStats) -> bool:
 	var objetivo := _grid.mas_cercano(pos_dron, st.rango)
 	if objetivo == null:
 		return false
-	var n := maxi(1, int(st.proyectiles) + proyectiles_bonus)
+	var n := maxi(1, int(st.projectiles) + projectiles_bonus)
 	var base_ang := (objetivo.global_position - pos_dron).angle()
 	var textura := _textura_proyectil(data)
 	for i in n:
 		var ang := base_ang + (float(i) - float(n - 1) / 2.0) * 0.14
-		var p = _proyectiles.pedir() # Variant: el tipo real lo conoce el arma
+		var p = _proyectiles.request() # Variant: el tipo real lo conoce el weapon
 		if p == null:
 			break
 		p.iniciar(pos_dron, Vector2.from_angle(ang), st, dano_mult, \
@@ -371,7 +371,7 @@ func _pedir_onda(pos: Vector2, color: Color, radio_max: float, vel: float, \
 		dano: float, aturdir: float, st: WeaponStats) -> void:
 	if _ondas == null:
 		return
-	var o = _ondas.pedir() # Variant: el tipo real lo conoce OndaEfecto
+	var o = _ondas.request() # Variant: el tipo real lo conoce OndaEfecto
 	if o == null:
 		return
 	o.iniciar(pos, _grid, _ondas, radio_max, vel, dano, aturdir, color, \
@@ -380,7 +380,7 @@ func _pedir_onda(pos: Vector2, color: Color, radio_max: float, vel: float, \
 func _pedir_chispa(pos: Vector2, color: Color) -> void:
 	if _chispas == null:
 		return
-	var c = _chispas.pedir() # Variant: el tipo real lo conoce Chispa
+	var c = _chispas.request() # Variant: el tipo real lo conoce Chispa
 	if c == null:
 		return
 	c.iniciar(pos, color)
@@ -388,4 +388,4 @@ func _pedir_chispa(pos: Vector2, color: Color) -> void:
 func _mostrar_numero(pos_mundo: Vector2, dano: float, critico: bool) -> void:
 	var numeros := get_tree().get_first_node_in_group("numeros")
 	if numeros != null:
-		numeros.mostrar(pos_mundo, str(int(round(dano))), "critico" if critico else "normal")
+		numeros.display(pos_mundo, str(int(round(dano))), "critico" if critico else "normal")

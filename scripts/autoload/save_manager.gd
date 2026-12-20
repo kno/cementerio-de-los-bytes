@@ -1,13 +1,13 @@
 extends Node
 ## Guardado en user://save.json con FileAccess: volúmenes, ajustes y progreso
-## de campaña (T7): cripto-bits, etapas desbloqueadas y mejor resultado por
-## etapa. La tienda (Panel de Control) es fase 4.
+## de campaña (T7): cripto-bits, stages desbloqueadas y mejor result por
+## stage. La tienda (Panel de Control) es fase 4.
 
 signal loaded
 signal saved
 
 const RUTA := "user://save.json"
-## Cantidad de etapas de la campaña (ver scripts/systems/etapas.gd).
+## Cantidad de stages de la campaña (ver scripts/systems/stages.gd).
 const ETAPAS := 5
 
 ## Valores por defecto; load_data() los fusiona con lo guardado.
@@ -15,7 +15,7 @@ var data := {
 	"volumes": {"Master": 1.0, "Música": 0.8, "SFX": 0.8, "UI": 0.8},
 	"settings": {"locale": "es", "vibration": true, "efectos_visual": true},
 	"cripto_bits": 0,
-	"etapa_desbloqueada": [true, false, false, false, false],
+	"stage_desbloqueada": [true, false, false, false, false],
 	"mejor_resultado": [[], [], [], [], []],
 }
 
@@ -73,41 +73,41 @@ func sumar_cripto_bits(cantidad: int) -> void:
 	data["cripto_bits"] = maxi(0, get_cripto_bits() + cantidad)
 	save_data()
 
-## true si la etapa `indice` está desbloqueada (desbloqueo progresivo).
-func etapa_desbloqueada(indice: int) -> bool:
-	var arr: Array = data.get("etapa_desbloqueada", [])
+## true si la stage `indice` está desbloqueada (desbloqueo progresivo).
+func stage_desbloqueada(indice: int) -> bool:
+	var arr: Array = data.get("stage_desbloqueada", [])
 	if indice < 0 or indice >= arr.size():
 		return false
 	return bool(arr[indice])
 
 func desbloquear_etapa(indice: int) -> void:
-	var arr: Array = data.get("etapa_desbloqueada", [])
+	var arr: Array = data.get("stage_desbloqueada", [])
 	if indice < 0 or indice >= arr.size() or bool(arr[indice]):
 		return
 	arr[indice] = true
 	save_data()
 
-## Mejor resultado de la etapa `indice`: [bajas, tiempo_seg, nivel, victoria,
+## Mejor result de la stage `indice`: [kills, tiempo_seg, level, victoria,
 ## cripto] o Array vacío si nunca se ha jugado.
-func obtener_mejor_resultado(indice: int) -> Array:
+func get_mejor_resultado(indice: int) -> Array:
 	var arr: Array = data.get("mejor_resultado", [])
 	if indice < 0 or indice >= arr.size():
 		return []
 	var entrada: Array = arr[indice]
 	return entrada if not entrada.is_empty() else []
 
-## Guarda el resultado si es mejor que el anterior: primero victoria, después
-## más bajas (empate: el más rápido).
-func registrar_resultado(indice: int, resultado: Dictionary) -> void:
+## Guarda el result si es mejor que el anterior: primero victoria, después
+## más kills (empate: el más rápido).
+func register_resultado(indice: int, result: Dictionary) -> void:
 	var arr: Array = data.get("mejor_resultado", [])
 	if indice < 0 or indice >= arr.size():
 		return
 	var nueva := [
-		int(resultado.get("bajas", 0)),
-		float(resultado.get("tiempo_seg", 0.0)),
-		int(resultado.get("nivel", 1)),
-		bool(resultado.get("victoria", false)),
-		int(resultado.get("cripto", 0)),
+		int(result.get("kills", 0)),
+		float(result.get("tiempo_seg", 0.0)),
+		int(result.get("level", 1)),
+		bool(result.get("victoria", false)),
+		int(result.get("cripto", 0)),
 	]
 	var anterior: Array = arr[indice]
 	if anterior.is_empty() or _es_mejor(nueva, anterior):

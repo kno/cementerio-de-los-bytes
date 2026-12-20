@@ -4,7 +4,7 @@
 
 [resource]
 script = ExtResource("1_ysut5")
-nombre_clave = "ETAPA_NUCLEO"
+nombre_clave = "STAGE_NUCLEO"
 ruta_tileset = "res://assets/tilesets/nucleo.png"
 duracion_segundos = 600
 mult_vida = 1.5
@@ -19,7 +19,7 @@ tramos = [{
 "cantidad_lote": 2,
 "elite": false,
 "peso": 8.0,
-"tipo": "gusano"
+"tipo": "worm"
 }, {
 "cantidad_lote": 3,
 "elite": false,
@@ -35,7 +35,7 @@ tramos = [{
 "cantidad_lote": 2,
 "elite": false,
 "peso": 7.0,
-"tipo": "gusano"
+"tipo": "worm"
 }, {
 "cantidad_lote": 2,
 "elite": false,
@@ -61,12 +61,12 @@ tramos = [{
 "cantidad_lote": 2,
 "elite": false,
 "peso": 7.0,
-"tipo": "gusano"
+"tipo": "worm"
 }, {
 "cantidad_lote": 2,
 "elite": false,
 "peso": 4.0,
-"tipo": "troyano"
+"tipo": "trojan"
 }, {
 "cantidad_lote": 4,
 "elite": false,
@@ -87,12 +87,12 @@ tramos = [{
 "cantidad_lote": 2,
 "elite": false,
 "peso": 6.0,
-"tipo": "gusano"
+"tipo": "worm"
 }, {
 "cantidad_lote": 2,
 "elite": false,
 "peso": 5.0,
-"tipo": "troyano"
+"tipo": "trojan"
 }, {
 "cantidad_lote": 2,
 "elite": false,
@@ -118,7 +118,7 @@ tramos = [{
 "cantidad_lote": 3,
 "elite": false,
 "peso": 6.0,
-"tipo": "gusano"
+"tipo": "worm"
 }, {
 "cantidad_lote": 5,
 "elite": false,
@@ -139,12 +139,12 @@ tramos = [{
 "cantidad_lote": 3,
 "elite": false,
 "peso": 6.0,
-"tipo": "gusano"
+"tipo": "worm"
 }, {
 "cantidad_lote": 2,
 "elite": false,
 "peso": 5.0,
-"tipo": "troyano"
+"tipo": "trojan"
 }, {
 "cantidad_lote": 5,
 "elite": false,
@@ -162,7 +162,7 @@ tramos = [{
 "tipo": "popup"
 }]
 }]
-jefe = {
-"escena": "res://scenes/enemies/kernel_corrupto.tscn",
+boss = {
+"escena": "res://scenes/enemies/kernel_corrupt.tscn",
 "minuto": 7.0
 }

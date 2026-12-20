@@ -1,23 +1,23 @@
 extends CharacterBody2D
-## SENTINEL.exe: personaje del jugador. Movimiento unificado (teclado, mando y
+## SENTINEL.exe: personaje del player. Movimiento unificado (teclado, mando y
 ## joystick táctil flotante -> un único Vector2), daño por contacto con
-## invulnerabilidad breve, flash/glitch al recibir daño (efecto desactivable
+## invulnerabilidad breve, flash/glitch al receive daño (efecto desactivable
 ## con el ajuste "efectos_visual"). El disparo lo gestiona el Arsenal hijo
-## (Fase 2): armas, pasivos y evoluciones; aquí sólo vida, movimiento y
+## (Fase 2): weapons, passives y evoluciones; aquí sólo health, movimiento y
 ## contacto, más el radio de imán que exponen las gemas (bytes.gd).
 
-signal vida_cambiada(vida: float, vida_max: float)
-signal jugador_muerto
+signal health_changed(health: float, max_health: float)
+signal player_muerto
 
 const VELOCIDAD := 92.0
-const VIDA_MAX := 100.0
+const HEALTH_MAX := 100.0
 const INVULNERABLE_D := 0.8
 const RADIO_CONTACTO := 11.0
 const DANO_CONTACTO := 10.0
 const DURACION_FLASH := 0.3
 
-var vida := VIDA_MAX
-var vida_max := VIDA_MAX
+var health := HEALTH_MAX
+var max_health := HEALTH_MAX
 ## Multiplicador del radio de imán de gemas (lo fija el arsenal con SSD).
 var iman_mult := 1.0
 ## Gancho de prueba usado por tools/check_project.gd para simular partidas.
@@ -34,27 +34,27 @@ var _rng := RandomNumberGenerator.new()
 
 func _ready() -> void:
 	_rng.randomize()
-	vida_max = VIDA_MAX
-	vida = VIDA_MAX
+	max_health = HEALTH_MAX
+	health = HEALTH_MAX
 	_efectos = bool(SaveManager.get_setting("efectos_visual", true))
 	_sprite = $Sprite
 	_sprite.sprite_frames = _construir_frames()
 	_reproducir("idle")
-	add_to_group("jugador")
+	add_to_group("player")
 	_arsenal = $Arsenal
-	# La RAM extra (pasivo) aumenta la vida máxima; se cura el mismo delta.
-	_arsenal.vida_ganada.connect(_vida_ganada)
-	vida_cambiada.emit(vida, vida_max)
+	# La RAM extra (passive) aumenta la health máxima; se cura el mismo delta.
+	_arsenal.health_ganada.connect(_vida_ganada)
+	health_changed.emit(health, max_health)
 
-## Lo llama main.gd al configurar la partida.
-func configurar(grid: SpatialGrid, proyectiles: PoolNodos, ondas: PoolNodos, chispas: PoolNodos) -> void:
+## Lo llama main.gd al configurar la run.
+func configurar(grid: SpatialGrid, projectiles: PoolNodos, waves: PoolNodos, sparks: PoolNodos) -> void:
 	_grid = grid
-	_arsenal.configurar(grid, proyectiles, ondas, chispas)
+	_arsenal.configurar(grid, projectiles, waves, sparks)
 
 func _vida_ganada(cantidad: float) -> void:
-	vida_max += cantidad
-	vida = minf(vida + cantidad, vida_max)
-	vida_cambiada.emit(vida, vida_max)
+	max_health += cantidad
+	health = minf(health + cantidad, max_health)
+	health_changed.emit(health, max_health)
 
 func _construir_frames() -> SpriteFrames:
 	var sf := SpriteFrames.new()
@@ -83,13 +83,13 @@ func _physics_process(delta: float) -> void:
 	# Daño por contacto vía rejilla espacial (sin física).
 	if _grid != null and _invocacion <= 0.0 and not invulnerable:
 		if not _grid.consultar_circulo(global_position, RADIO_CONTACTO).is_empty():
-			recibir_dano(DANO_CONTACTO)
+			receive_dano(DANO_CONTACTO)
 	_animar(dir)
 
 ## Dirección unificada: acciones move_* (teclado y mando) + joystick táctil.
 func _direccion() -> Vector2:
 	var dir := Input.get_vector("move_left", "move_right", "move_up", "move_down")
-	var joystick := get_tree().get_first_node_in_group("joystick_tactil")
+	var joystick := get_tree().get_first_node_in_group("touch_joystick")
 	if joystick != null:
 		dir += joystick.direccion
 	return dir.limit_length(1.0)
@@ -110,7 +110,7 @@ func _reproducir(estado: String) -> void:
 	_sprite.play(estado)
 
 func _process(delta: float) -> void:
-	# Flash/glitch al recibir daño (efecto simple desactivable).
+	# Flash/glitch al receive daño (efecto simple desactivable).
 	if _flash > 0.0:
 		_flash -= delta
 		if _efectos:
@@ -123,29 +123,29 @@ func _process(delta: float) -> void:
 		_sprite.modulate.a = 1.0
 		_sprite.position = Vector2.ZERO
 
-## Cura (objeto Backup, T8/S4): restaura vida hasta el máximo y notifica.
+## Cura (item Backup, T8/S4): restaura health hasta el máximo y notifica.
 func curar(cantidad: float) -> void:
-	if vida <= 0.0:
+	if health <= 0.0:
 		return
-	vida = minf(vida_max, vida + cantidad)
-	vida_cambiada.emit(vida, vida_max)
+	health = minf(max_health, health + cantidad)
+	health_changed.emit(health, max_health)
 
-func recibir_dano(cantidad: float) -> void:
-	if invulnerable or _invocacion > 0.0 or vida <= 0.0:
+func receive_dano(cantidad: float) -> void:
+	if invulnerable or _invocacion > 0.0 or health <= 0.0:
 		return
-	vida = maxf(0.0, vida - cantidad)
-	vida_cambiada.emit(vida, vida_max)
+	health = maxf(0.0, health - cantidad)
+	health_changed.emit(health, max_health)
 	_invocacion = INVULNERABLE_D
 	_flash = DURACION_FLASH
 	AudioManager.play_sfx("dano", 4)
 	UIManager.vibrate(60)
 	_reproducir("hurt")
 	_mostrar_numero(global_position + Vector2.UP * 8.0, str(int(round(cantidad))), "normal")
-	if vida <= 0.0:
+	if health <= 0.0:
 		set_physics_process(false)
-		jugador_muerto.emit()
+		player_muerto.emit()
 
 func _mostrar_numero(pos_mundo: Vector2, texto: String, tipo: String) -> void:
 	var numeros := get_tree().get_first_node_in_group("numeros")
 	if numeros != null:
-		numeros.mostrar(pos_mundo, texto, tipo)
+		numeros.display(pos_mundo, texto, tipo)

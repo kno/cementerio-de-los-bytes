@@ -4,7 +4,7 @@
 
 [resource]
 script = ExtResource("1_dkmqw")
-nombre_clave = "ETAPA_NUBE"
+nombre_clave = "STAGE_NUBE"
 ruta_tileset = "res://assets/tilesets/nube.png"
 duracion_segundos = 600
 mult_vida = 1.25
@@ -24,7 +24,7 @@ tramos = [{
 "cantidad_lote": 2,
 "elite": false,
 "peso": 6.0,
-"tipo": "gusano"
+"tipo": "worm"
 }]
 }, {
 "densidad_min": 18.0,
@@ -45,7 +45,7 @@ tramos = [{
 "cantidad_lote": 2,
 "elite": false,
 "peso": 5.0,
-"tipo": "gusano"
+"tipo": "worm"
 }]
 }, {
 "densidad_min": 26.0,
@@ -92,12 +92,12 @@ tramos = [{
 "cantidad_lote": 3,
 "elite": false,
 "peso": 5.0,
-"tipo": "gusano"
+"tipo": "worm"
 }, {
 "cantidad_lote": 1,
 "elite": false,
 "peso": 3.0,
-"tipo": "troyano"
+"tipo": "trojan"
 }]
 }, {
 "densidad_min": 42.0,

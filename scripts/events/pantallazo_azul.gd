@@ -1,13 +1,13 @@
 class_name PantallazoAzul
 extends EventoBase
 ## Pantallazo azul (T8, S3): pantalla azul breve con glitch y efecto
-## mecánico — todos los enemigos activos se congelan 2 s y el spawn se
+## mecánico — todos los enemies activos se congelan 2 s y el spawn se
 ## reduce a la mitad mientras el evento está activo. Ambos efectos son
 ## reversibles (el aturdimiento expira solo; modificador_spawn vuelve a 1.0
 ## al finalizar). La parte visual respeta el ajuste existente "efectos_visual"
 ## (el efecto mecánico se mantiene siempre).
 
-const DURACION_CONGELACION := 2.0 # segundos que se congelan los enemigos
+const DURACION_CONGELACION := 2.0 # segundos que se congelan los enemies
 const DURACION_GLITCH := 0.6 # parpadeo/jitter de la pantalla azul
 const MULT_SPAWN := 2.0 # intervalo de spawn x2 mientras esté activo
 const ALFA_AZUL := 0.55
@@ -22,17 +22,17 @@ func _init() -> void:
 	duracion = 5.0
 	clave = "pantallazo_azul"
 
-## Recibe el pool de enemigos (para congelarlos); null tolerado (el API
+## Recibe el pool de enemies (para congelarlos); null tolerado (el API
 ## check lo instancia sin dependencias).
 func configurar(pool: PoolsEnemigos) -> void:
 	_pool = pool
 
 func _al_iniciar() -> void:
-	_rng.randomize() # sólo variación visual (no afecta la determinidad de la partida)
-	# Efecto mecánico: congela todos los enemigos activos (reversible: el
+	_rng.randomize() # sólo variación visual (no afecta la determinidad de la run)
+	# Efecto mecánico: congela todos los enemies activos (reversible: el
 	# aturdimiento de EnemyBase expira solo).
 	if _pool != null:
-		for e in _pool.enemigos_activos():
+		for e in _pool.enemies_activos():
 			if e.has_method("aturdir"):
 				e.call("aturdir", DURACION_CONGELACION)
 	modificador_spawn = MULT_SPAWN

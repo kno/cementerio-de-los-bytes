@@ -13,7 +13,7 @@ extends Node
 ## Las subclasses sobreescriben _al_iniciar/_al_procesar/_al_finalizar para
 ## sus efectos. Los efectos visuales deben respetar el ajuste existente
 ## "efectos_visual" (SaveManager); los mecánicos se mantienen siempre.
-## Lo dispara el spawner según la tabla de eventos de la etapa activa
+## Lo dispara el spawner según la tabla de eventos de la stage activa
 ## (scripts/systems/spawner.gd), que además emite el aviso (banner + sfx).
 
 signal finalizado(clave: String)
@@ -41,7 +41,7 @@ func iniciar(duracion_segundos: float) -> void:
 	_activo = true
 	_al_iniciar()
 
-## Cancela un evento activo sin emitir finalizado (cambio de etapa).
+## Cancela un evento activo sin emitir finalizado (cambio de stage).
 func cancelar() -> void:
 	if not _activo:
 		return
@@ -52,7 +52,7 @@ func _process(delta: float) -> void:
 	if not _activo:
 		return
 	if not GameState.jugando():
-		_terminar() # la partida terminó: el evento no se prolonga a resultados
+		_terminar() # la run terminó: el evento no se prolonga a results
 		return
 	_restante -= delta
 	if _restante > 0.0:
@@ -75,6 +75,6 @@ func _al_iniciar() -> void:
 func _al_procesar(_delta: float) -> void:
 	pass
 
-## Al terminar (limpieza reversible: restaurar modificadores, quitar overlay...).
+## Al terminar (limpieza reversible: restaurar modificadores, remove overlay...).
 func _al_finalizar() -> void:
 	pass

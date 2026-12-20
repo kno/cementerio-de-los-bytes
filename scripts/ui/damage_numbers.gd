@@ -1,7 +1,7 @@
 extends CanvasLayer
 ## Números de daño flotantes con las cifras del UI Kit v2 (Press Start 2P).
 ## Tipos según el kit: "critico" (CRÍTICO #FF4D5E, más grande),
-## "normal" (TEXTO #E6EEFF) y "curacion" (VIDA #7CFF5B).
+## "normal" (TEXTO #E6EEFF) y "curacion" (HEALTH #7CFF5B).
 ## Pool de etiquetas; suben y se desvanecen.
 
 const POOL := 20
@@ -29,8 +29,8 @@ func _ready() -> void:
 		add_child(l)
 		_pool.append(l)
 
-## pos_mundo en coordenadas de mundo; tipo según los constantes de arriba.
-func mostrar(pos_mundo: Vector2, texto: String, tipo := "normal") -> void:
+## pos_mundo en coordenadas de world; tipo según los constantes de arriba.
+func display(pos_mundo: Vector2, texto: String, tipo := "normal") -> void:
 	var l: Label
 	if _pool.is_empty():
 		if _activos.is_empty():

@@ -1,7 +1,7 @@
 class_name Sobrecarga
 extends EventoBase
 ## Sobrecarga (T8, S3): oleada rápida de Bug/Spam con aviso. Dos tandas
-## caen en poco tiempo alrededor del jugador (las spawnea el spawner en el
+## caen en poco tiempo alrededor del player (las spawnea el spawner en el
 ## anillo normal de cámara). El aviso (banner + sfx) lo gestiona main.gd/HUD.
 
 const RETARDO_SEGUNDA_OLEADA := 3.0 # segundos entre la primera y la segunda tanda

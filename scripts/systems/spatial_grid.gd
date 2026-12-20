@@ -1,7 +1,7 @@
 class_name SpatialGrid
 extends Node
-## Rejilla espacial (broad phase) para las consultas jugador<->enemigo y
-## proyectil<->enemigo, sin depender del motor de física. Las entradas son
+## Rejilla espacial (broad phase) para las consultas player<->enemy y
+## projectile<->enemy, sin depender del motor de física. Las entradas son
 ## nodos Node2D (Gusano). Las celdas miden tamano_celda px y se actualizan de
 ## forma incremental con mover() cuando la entrada se desplaza.
 
@@ -17,7 +17,7 @@ func limpiar() -> void:
 	_celda_de.clear()
 
 ## Da de alta una entrada en su celda (ignora duplicados).
-func registrar(e: Node2D) -> void:
+func register(e: Node2D) -> void:
 	if _pos.has(e):
 		return
 	var c := _coord(e.global_position)
@@ -25,7 +25,7 @@ func registrar(e: Node2D) -> void:
 	_celda_de[e] = c
 	_obtener(c).append(e)
 
-func quitar(e: Node2D) -> void:
+func remove(e: Node2D) -> void:
 	if not _celda_de.has(e):
 		return
 	var c: Vector2i = _celda_de[e]
@@ -45,12 +45,12 @@ func mover(e: Node2D) -> void:
 	if _celda_de[e] == c:
 		_pos[e] = p
 		return
-	quitar(e)
-	registrar(e)
+	remove(e)
+	register(e)
 
 ## Entradas cuyo centro está a <= radio del punto center.
 func consultar_circulo(center: Vector2, radio: float) -> Array[Node2D]:
-	var resultado: Array[Node2D] = []
+	var result: Array[Node2D] = []
 	var r2 := radio * radio
 	var c0 := _coord(center - Vector2(radio, radio))
 	var c1 := _coord(center + Vector2(radio, radio))
@@ -59,8 +59,8 @@ func consultar_circulo(center: Vector2, radio: float) -> Array[Node2D]:
 			var lista: Array = _celdas.get(Vector2i(x, y), [])
 			for e in lista:
 				if _pos[e].distance_squared_to(center) <= r2:
-					resultado.append(e)
-	return resultado
+					result.append(e)
+	return result
 
 ## La entrada más cercana a center dentro de radio (null si no hay ninguna).
 func mas_cercano(center: Vector2, radio: float) -> Node2D:

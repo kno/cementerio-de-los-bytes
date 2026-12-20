@@ -2,7 +2,7 @@
 
 [ext_resource type="Script" path="res://scripts/ui/hud.gd" id="1"]
 [ext_resource type="Texture2D" path="res://assets/ui/icono_vida.png" id="2"]
-[ext_resource type="Script" path="res://scripts/ui/barra_segmentada.gd" id="3"]
+[ext_resource type="Script" path="res://scripts/ui/segmented_bar.gd" id="3"]
 [ext_resource type="Texture2D" path="res://assets/sprites/icono_infeccion.png" id="4"]
 
 [node name="HUD" type="CanvasLayer"]

@@ -2,8 +2,8 @@ extends CanvasLayer
 ## Panel "Actualización disponible" (Fase 2, S1): estética de ventana de
 ## sistema retro. Ofrece exactamente 3 opciones de mejora sorteadas de forma
 ## determinista (Sorteo), con tarjetas que entran escalonadas (Tween).
-## Botones: Reintentar (nuevas 3 opciones), Poner en cuarentena (excluye esa
-## opción de los sorteos futuros de ESTA partida) y Omitir (sube nivel sin
+## Botones: Reintentar (nuevas 3 opciones), Poner en quarantine (excluye esa
+## opción de los sorteos futuros de ESTA run) y Omitir (sube level sin
 ## mejora). El juego está pausado mientras el panel está abierto.
 ##
 ## Orientación vertical (180x320, bugfix cementerio-bugfix-orientacion S1/S4):
@@ -57,11 +57,11 @@ func rectangulo_panel() -> Rect2:
 func _on_level_up(_nivel: int) -> void:
 	if _abierto:
 		# Subida adicional mientras el panel ya está abierto: se encadena
-		# (_pendientes) y se atenderá al cerrar el panel actual.
+		# (_pendientes) y se atenderá al close el panel actual.
 		_pendientes += 1
 	else:
 		# Primera subida: abre el panel. No se cuenta como pendiente:
-		# al aceptar, el panel debe cerrarse (un nivel = una elección).
+		# al aceptar, el panel debe cerrarse (un level = una elección).
 		_abrir()
 
 # --- Construcción de la ventana retro ------------------------------------------
@@ -87,7 +87,7 @@ func _construir() -> void:
 	_titulo = Label.new()
 	_titulo.text = tr("PANEL_TITLE")
 	_titulo.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	# Autowrap: la cabecera "SUBIDA DE NIVEL · N.x → N.y" es larga y la
+	# Autowrap: la cabecera "SUBIDA DE LEVEL · N.x → N.y" es larga y la
 	# ventana no puede exigir más ancho del que cabe en 180 px (S6).
 	_titulo.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_titulo.add_theme_font_size_override("font_size", 12)
@@ -134,12 +134,12 @@ func _construir() -> void:
 	# lado en la ventana de 168 px sin exigir más ancho del viewport (S6).
 	# El tamaño táctil (>= 44 px) lo garantizan los márgenes del theme.
 	_boton_reintentar = Button.new()
-	_boton_reintentar.text = tr("BTN_REINTENTAR")
+	_boton_reintentar.text = tr("BTN_RETRY")
 	_boton_reintentar.add_theme_font_size_override("font_size", 8)
 	_boton_reintentar.pressed.connect(_reintentar)
 	pie.add_child(_boton_reintentar)
 	_boton_omitir = Button.new()
-	_boton_omitir.text = tr("BTN_OMITIR_XP")
+	_boton_omitir.text = tr("BTN_SKIP_XP")
 	_boton_omitir.add_theme_font_size_override("font_size", 8)
 	_boton_omitir.pressed.connect(_omitir)
 	pie.add_child(_boton_omitir)
@@ -179,45 +179,45 @@ func _ajustar_ventana() -> void:
 func _abrir() -> void:
 	# Bugfix cementerio S1: el soltado del toque/ratón que ocurre mientras el
 	# juego está pausado no llega al joystick (nodo pausable), así que la
-	# última dirección quedaba pegada y el jugador seguía avanzando al
+	# última dirección quedaba pegada y el player seguía avanzando al
 	# reanudar. Se resetea aquí (idempotente): hacer un toque nuevo exige
-	# volver a tocar tras cerrar el panel.
-	var joystick := get_tree().get_first_node_in_group("joystick_tactil")
+	# volver a tocar tras close el panel.
+	var joystick := get_tree().get_first_node_in_group("touch_joystick")
 	if joystick != null and joystick.has_method("reiniciar"):
 		joystick.call("reiniciar")
 	# Garantía (T5, S2): nunca hay más de una ventana visible; si ya hay una
-	# abierta, la subida se encadena y se atenderá al cerrar la actual.
+	# abierta, la subida se encadena y se atenderá al close la actual.
 	if _abierto:
 		_pendientes += 1
 		return
 	_abierto = true
-	GameState.abrir_panel_nivel()
+	GameState.open_panel_nivel()
 	visible = true
-	# Cabecera "SUBIDA DE NIVEL · N.x → N.y" y línea TU BUILD (S6).
-	_titulo.text = tr("PANEL_NIVEL_TITULO") % [maxi(1, GameState.nivel - 1), GameState.nivel]
+	# Cabecera "SUBIDA DE LEVEL · N.x → N.y" y línea TU BUILD (S6).
+	_titulo.text = tr("PANEL_LEVEL_TITULO") % [maxi(1, GameState.level - 1), GameState.level]
 	_build.text = _texto_build()
 	_actualizar_botones()
 	_generar_opciones()
 	_mostrar_tarjetas()
 	_ajustar_ventana()
 
-## Línea "TU BUILD" con el arsenal actual (armas y pasivos con su nivel).
+## Línea "TU BUILD" con el arsenal actual (weapons y passives con su level).
 func _texto_build() -> String:
 	var partes: Array[String] = []
 	var arsenal := get_tree().get_first_node_in_group("arsenal")
 	if arsenal != null:
-		for a in arsenal.armas:
-			partes.append("%s N.%d" % [str(a.data.nombre), int(a.nivel)])
-		for p in arsenal.pasivos:
-			partes.append("%s N.%d" % [tr(str(p.data.nombre_clave)), int(p.nivel)])
+		for a in arsenal.weapons:
+			partes.append("%s N.%d" % [str(a.data.nombre), int(a.level)])
+		for p in arsenal.passives:
+			partes.append("%s N.%d" % [tr(str(p.data.nombre_clave)), int(p.level)])
 	if partes.is_empty():
 		return tr("PANEL_BUILD")
 	return "%s   %s" % [tr("PANEL_BUILD"), "  ".join(partes)]
 
 ## Botones del pie: REINTENTAR muestra el nº de reintentos usados (S6).
 func _actualizar_botones() -> void:
-	_boton_reintentar.text = "%s (%d)" % [tr("BTN_REINTENTAR"), GameState.reintentos]
-	_boton_omitir.text = tr("BTN_OMITIR_XP")
+	_boton_reintentar.text = "%s (%d)" % [tr("BTN_RETRY"), GameState.reintentos]
+	_boton_omitir.text = tr("BTN_SKIP_XP")
 
 func _generar_opciones() -> void:
 	_opciones.clear()
@@ -231,12 +231,12 @@ func _generar_opciones() -> void:
 	var todos_pasivos: Array = []
 	for ruta in ArsenalRutas.TODOS:
 		todos_pasivos.append(ruta)
-	_opciones = Sorteo.generar({
+	_opciones = Sorteo.generate({
 		"semilla": GameState.semilla,
 		"reintentos": GameState.reintentos,
-		"armas": arsenal.armas_resumen(),
-		"pasivos": arsenal.pasivos_resumen(),
-		"cuarentena": GameState.cuarentena,
+		"weapons": arsenal.weapons_resumen(),
+		"passives": arsenal.passives_resumen(),
+		"quarantine": GameState.quarantine,
 		"evolucion": evo.resource_path if evo != null else "",
 		"max_armas": Arsenal.MAX_ARMAS,
 		"max_pasivos": Arsenal.MAX_PASIVOS,
@@ -289,7 +289,7 @@ func _construir_tarjeta(op: Dictionary) -> Control:
 	if ruta_icono != "" and ResourceLoader.exists(ruta_icono):
 		icono.texture = load(ruta_icono)
 	fila.add_child(icono)
-	# Textos: tipo de mejora + nombre + nivel.
+	# Textos: tipo de mejora + nombre + level.
 	var textos := VBoxContainer.new()
 	textos.add_theme_constant_override("separation", 0)
 	textos.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -309,7 +309,7 @@ func _construir_tarjeta(op: Dictionary) -> Control:
 	etiqueta_nombre.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	etiqueta_nombre.add_theme_font_size_override("font_size", 10)
 	textos.add_child(etiqueta_nombre)
-	# Flecha de nivel (S6): "N.2 → N.3" en mejoras y "NUEVO" en opciones
+	# Flecha de level (S6): "N.2 → N.3" en mejoras y "NUEVO" en opciones
 	# nuevas/evolución; va a la derecha del nombre.
 	var flecha := Label.new()
 	flecha.text = _texto_flecha(tipo, data)
@@ -324,7 +324,7 @@ func _construir_tarjeta(op: Dictionary) -> Control:
 	etiqueta_desc.add_theme_color_override("font_color", palette.gris)
 	etiqueta_desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	columna_tarjeta.add_child(etiqueta_desc)
-	# Botones: instalar y cuarentena (fila propia, centrada). Cuerpo 8 px y
+	# Botones: install y quarantine (fila propia, centrada). Cuerpo 8 px y
 	# separación 2: la fila no debe exigir más ancho del que cabe en la
 	# ventana de 168 px (el táctil >= 44 px lo garantizan los márgenes).
 	var acciones := HBoxContainer.new()
@@ -332,12 +332,12 @@ func _construir_tarjeta(op: Dictionary) -> Control:
 	acciones.alignment = BoxContainer.ALIGNMENT_CENTER
 	columna_tarjeta.add_child(acciones)
 	var boton := Button.new()
-	boton.text = tr("BTN_INSTALAR")
+	boton.text = tr("BTN_INSTALL")
 	boton.add_theme_font_size_override("font_size", 8)
 	boton.pressed.connect(_elegir.bind(op))
 	acciones.add_child(boton)
 	var boton_cuarentena := Button.new()
-	boton_cuarentena.text = tr("BTN_CUARENTENA")
+	boton_cuarentena.text = tr("BTN_QUARANTINE")
 	boton_cuarentena.add_theme_font_size_override("font_size", 8)
 	boton_cuarentena.pressed.connect(_cuarentena.bind(op))
 	acciones.add_child(boton_cuarentena)
@@ -345,76 +345,76 @@ func _construir_tarjeta(op: Dictionary) -> Control:
 
 func _texto_tipo(tipo: String, data) -> String:
 	match tipo:
-		"arma":
+		"weapon":
 			return tr("CARD_ARMA_NUEVA")
-		"arma_nivel":
+		"weapon_level":
 			return "%s · %s" % [tr("CARD_ARMA_MEJORA"), \
-					tr("CARD_NIVEL") % [int(data.nivel_max())]]
-		"pasivo":
+					tr("CARD_LEVEL") % [int(data.max_level())]]
+		"passive":
 			return tr("CARD_PASIVO_NUEVO")
-		"pasivo_nivel":
-			return "%s · %s" % [tr("CARD_PASIVO_MEJORA"), tr("CARD_NIVEL") % [int(data.nivel_max)]]
+		"passive_nivel":
+			return "%s · %s" % [tr("CARD_PASIVO_MEJORA"), tr("CARD_LEVEL") % [int(data.max_level)]]
 		"evolucion":
 			return tr("CARD_EVOLUCION")
 	return tipo
 
 func _nombre_op(tipo: String, data) -> String:
-	if tipo == "arma_nivel":
-		# Nombre del próximo nivel (el arsenal aún no lo ha subido).
+	if tipo == "weapon_level":
+		# Nombre del próximo level (el arsenal aún no lo ha subido).
 		return data.nombre_para_nivel(_nivel_siguiente_arma(data))
-	if tipo == "pasivo":
+	if tipo == "passive":
 		return tr(str(data.nombre_clave))
-	if tipo == "pasivo_nivel":
+	if tipo == "passive_nivel":
 		return tr(str(data.nombre_clave))
 	return str(data.nombre)
 
 func _nivel_siguiente_arma(data) -> int:
 	var arsenal := get_tree().get_first_node_in_group("arsenal")
 	if arsenal != null:
-		for a in arsenal.armas:
+		for a in arsenal.weapons:
 			if a.data == data:
-				return int(a.nivel) + 1
+				return int(a.level) + 1
 	return 2
 
 func _nivel_actual_pasivo(data) -> int:
 	var arsenal := get_tree().get_first_node_in_group("arsenal")
 	if arsenal != null:
-		for p in arsenal.pasivos:
+		for p in arsenal.passives:
 			if p.data == data:
-				return int(p.nivel)
+				return int(p.level)
 	return 1
 
 func _nivel_actual_arma(data) -> int:
 	var arsenal := get_tree().get_first_node_in_group("arsenal")
 	if arsenal != null:
-		for a in arsenal.armas:
+		for a in arsenal.weapons:
 			if a.data == data:
-				return int(a.nivel)
+				return int(a.level)
 	return 1
 
 ## Flecha de la tarjeta (S6): salto actual → siguiente en mejoras; NUEVO en
 ## opciones nuevas y evoluciones.
 func _texto_flecha(tipo: String, data) -> String:
 	match tipo:
-		"arma_nivel":
+		"weapon_level":
 			return "N.%d → N.%d" % [_nivel_actual_arma(data), _nivel_siguiente_arma(data)]
-		"pasivo_nivel":
+		"passive_nivel":
 			var actual := _nivel_actual_pasivo(data)
 			return "N.%d → N.%d" % [actual, actual + 1]
 	return tr("CARD_NUEVO")
 
-## Descripción de la tarjeta según el tipo de opción (niveles reales del
-## arsenal para mostrar el salto actual → siguiente en las mejoras).
+## Descripción de la tarjeta según el tipo de opción (levels reales del
+## arsenal para show el salto actual → siguiente en las mejoras).
 func _texto_descripcion(tipo: String, data) -> String:
 	match tipo:
-		"arma":
+		"weapon":
 			return str(data.descripcion(1))
-		"arma_nivel":
+		"weapon_level":
 			var siguiente := _nivel_siguiente_arma(data)
 			return str(data.descripcion(siguiente - 1, siguiente))
-		"pasivo":
+		"passive":
 			return str(data.descripcion(1))
-		"pasivo_nivel":
+		"passive_nivel":
 			var actual := _nivel_actual_pasivo(data)
 			return str(data.descripcion(actual, actual + 1))
 		"evolucion":
@@ -431,16 +431,16 @@ func _elegir(op: Dictionary) -> void:
 	var tipo: String = op.get("tipo", "")
 	var data = load(op.get("ruta", ""))
 	match tipo:
-		"arma":
-			arsenal.agregar_arma(data)
-		"arma_nivel":
+		"weapon":
+			arsenal.add_arma(data)
+		"weapon_level":
 			arsenal.subir_arma(data)
-		"pasivo":
-			arsenal.agregar_pasivo(data)
-		"pasivo_nivel":
+		"passive":
+			arsenal.add_pasivo(data)
+		"passive_nivel":
 			arsenal.subir_pasivo(data)
 		"evolucion":
-			arsenal.aplicar_evolucion(data)
+			arsenal.apply_evolucion(data)
 			AudioManager.play_sfx("evoluciona", 5)
 	if tipo != "evolucion":
 		AudioManager.play_sfx("confirm", 4)
@@ -448,8 +448,8 @@ func _elegir(op: Dictionary) -> void:
 
 func _cuarentena(op: Dictionary) -> void:
 	var id := str(op.get("id", ""))
-	if id != "" and not GameState.cuarentena.has(id):
-		GameState.cuarentena.append(id)
+	if id != "" and not GameState.quarantine.has(id):
+		GameState.quarantine.append(id)
 	GameState.reintentos += 1
 	AudioManager.play_sfx("click", 3)
 	_actualizar_botones()
@@ -464,18 +464,18 @@ func _reintentar() -> void:
 	_mostrar_tarjetas()
 
 ## Omitir (S6): cierra el panel sin mejora y otorga +50 XP reales. Si el XP
-## provoca otra subida, el nivel se atiende como subida encadenada.
+## provoca otra subida, el level se atiende como subida encadenada.
 func _omitir() -> void:
 	AudioManager.play_sfx("click", 3)
 	_cerrar()
-	GameState.ganar_xp(OMITIR_XP)
+	GameState.gain_xp(OMITIR_XP)
 
 func _cerrar() -> void:
 	_abierto = false
 	visible = false
 	cerrado.emit()
-	GameState.cerrar_panel_nivel()
+	GameState.close_panel_nivel()
 	if _pendientes > 0:
-		# Subidas de nivel encadenadas mientras el panel estaba abierto.
+		# Subidas de level encadenadas mientras el panel estaba abierto.
 		_pendientes -= 1
 		_abrir()

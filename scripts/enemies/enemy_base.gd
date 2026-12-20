@@ -1,59 +1,59 @@
 class_name EnemyBase
 extends Node2D
-## Base común de todos los enemigos (T6, Fase 3). Extrae del Gusano lo común:
-## vida, velocidad, daño por contacto (vía rejilla espacial), animación walk y
-## muerte con desintegración, registro en el grupo "mundo" y soporte de flags
+## Base común de todos los enemies (T6, Fase 3). Extrae del Gusano lo común:
+## health, speed, daño por contacto (vía rejilla espacial), animación walk y
+## death con desintegración, registro en el grupo "world" y soporte de flags
 ## de élite (minibosses de T7).
 ##
 ## Lo gestiona un pool (PoolNodos): nunca se instancia ni libera en caliente.
 ## Interfaz de pool / API común para el spawner (T7):
 ##   reset(pos, stats)  -> configura la instancia y la activa (ACTIVO)
-##   morir()            -> fuerza la muerte (secuencia de desintegración)
+##   morir()            -> fuerza la death (secuencia de desintegración)
 ##   esta_muerto()      -> true si la instancia está muriendo o ya murió
-##   recibir_dano(cantidad, critico) -> bool (true si esta vez murió)
-##   aturdir(duracion)  -> el enemigo no se mueve ese tiempo (Pulso EMP)
-##   sembrar(semilla)   -> semilla determinista (grupo "mundo")
+##   receive_dano(cantidad, critico) -> bool (true si esta vez murió)
+##   aturdir(duracion)  -> el enemy no se mueve ese tiempo (Pulso EMP)
+##   seed(semilla)   -> semilla determinista (grupo "world")
 ##   iniciar(...)       -> forma legacy (la usa el spawner de la Fase 1)
 ##
 ## Claves de `stats` (Dictionary de reset):
-##   "vida" (float), "velocidad" (float), "dano_contacto" (float),
-##   "grid" (SpatialGrid), "jugador" (Node2D), "pool" (PoolNodos, opcional),
-##   "elite" (bool, opcional: vida xELITE_VIDA_MULT, daño xELITE_DANO_MULT,
+##   "health" (float), "speed" (float), "dano_contacto" (float),
+##   "grid" (SpatialGrid), "player" (Node2D), "pool" (PoolNodos, opcional),
+##   "elite" (bool, opcional: health xELITE_HEALTH_MULT, daño xELITE_DANO_MULT,
 ##            escala ELITE_ESCALA y brillo).
 ##
-## Señal: muerta(tipo, posicion, es_elite) — se emite al morir.
+## Señal: death(tipo, posicion, es_elite) — se emite al morir.
 ## Hooks para subclasses: _actuar(delta), _mover(delta), _morir_extra(),
 ## _durante_muerte(delta), _muerte_completada().
 
-signal muerta(tipo: String, posicion: Vector2, es_elite: bool)
+signal death(tipo: String, posicion: Vector2, es_elite: bool)
 
 enum Estado { LIBRE, ACTIVO, MRIENDO }
 
 const RADIO_SEPARACION := 10.0
 const MAX_VECINOS := 6
-## Flags de élite (minibosses por etapa, T7/S2): vida x8, daño x1.5,
-## escala 1.5x y brillo. Se activan con stats["elite"] o aplicar_elite().
-const ELITE_VIDA_MULT := 8.0
+## Flags de élite (minibosses por stage, T7/S2): health x8, daño x1.5,
+## escala 1.5x y brillo. Se activan con stats["elite"] o apply_elite().
+const ELITE_HEALTH_MULT := 8.0
 const ELITE_DANO_MULT := 1.5
 const ELITE_ESCALA := 1.5
 
 ## Identidad (la fija cada subclass en _init).
-var tipo := "enemigo"
+var tipo := "enemy"
 ## Clave tr() del nombre (es/en); la usan el HUD y los rótulos de T7.
 var nombre_clave := ""
 ## Prefijo de los sprites: assets/sprites/<id_sprites>_{walk,death}_<n>.png.
-var id_sprites := "gusano"
+var id_sprites := "worm"
 ## Estadísticas por defecto del tipo (las lee el spawner de T7).
-var vida := 20.0
-var vida_max := 20.0
-var velocidad := 40.0
+var health := 20.0
+var max_health := 20.0
+var speed := 40.0
 var dano_contacto := 10.0
 var estado := Estado.LIBRE
 var es_elite := false
-## Duración de la secuencia de muerte (el jefe la alarga).
+## Duración de la secuencia de death (el boss la alarga).
 var duracion_muerte := 0.45
-## Sfx de muerte (nombre sin sufijo _<n>; el AudioManager elige variante).
-var sfx_muerte := "muerte"
+## Sfx de death (nombre sin sufijo _<n>; el AudioManager elige variante).
+var sfx_muerte := "death"
 var sfx_muerte_prioridad := 2
 ## Color de las partículas de desintegración.
 var color_particulas := Color.WHITE
@@ -61,21 +61,21 @@ var color_particulas := Color.WHITE
 var _sprite: AnimatedSprite2D
 var _particulas: CPUParticles2D
 var _grid: SpatialGrid
-var _jugador: Node2D
+var _player: Node2D
 var _pool: PoolNodos
 var _temporizador_muerte := 0.0
 var _aturdir := 0.0 # segundos restantes de aturdimiento (Pulso EMP)
 var _rng := RandomNumberGenerator.new()
 
 func _ready() -> void:
-	add_to_group("mundo")
-	_rng.randomize() # valor por defecto; la partida lo siembra con sembrar()
+	add_to_group("world")
+	_rng.randomize() # valor por defecto; la run lo siembra con seed()
 	_sprite = $Sprite
 	_sprite.sprite_frames = _construir_frames()
 	_particulas = _construir_particulas()
 	add_child(_particulas)
 	estado = Estado.LIBRE
-	set_process(false) # el pool (o reset) lo activa al pedir el nodo
+	set_process(false) # el pool (o reset) lo activa al request el nodo
 
 ## Frames walk/death desde assets/sprites/<id_sprites>_<anim>_<n>.png.
 func _construir_frames() -> SpriteFrames:
@@ -91,7 +91,7 @@ func _construir_frames() -> SpriteFrames:
 		sf.add_frame("death", load("res://assets/sprites/%s_death_%d.png" % [id_sprites, i]))
 	return sf
 
-## Desintegración en píxeles: ráfaga de partículas del color del enemigo.
+## Desintegración en píxeles: ráfaga de partículas del color del enemy.
 func _construir_particulas() -> CPUParticles2D:
 	var p := CPUParticles2D.new()
 	var palette: Palette = GameState.PALETTE
@@ -109,26 +109,26 @@ func _construir_particulas() -> CPUParticles2D:
 	p.emitting = false
 	return p
 
-## Lo llama GameState.nueva_partida (grupo "mundo") con la semilla de la
-## partida. Cada instancia del pool tiene su propio rng: con la misma semilla
+## Lo llama GameState.new_run (grupo "world") con la semilla de la
+## run. Cada instancia del pool tiene su propio rng: con la misma semilla
 ## la secuencia de variaciones por nodo es determinista.
-func sembrar(semilla: int) -> void:
+func reseed(semilla: int) -> void:
 	_rng.seed = semilla + 202
 
 ## API común de pool: configura y activa la instancia (ver claves arriba).
 func reset(pos: Vector2, stats: Dictionary) -> void:
 	global_position = pos
-	vida = float(stats.get("vida", 20.0))
-	velocidad = float(stats.get("velocidad", 40.0)) * _rng.randf_range(0.85, 1.15)
+	health = float(stats.get("health", 20.0))
+	speed = float(stats.get("speed", 40.0)) * _rng.randf_range(0.85, 1.15)
 	dano_contacto = float(stats.get("dano_contacto", 10.0))
 	_grid = stats.get("grid")
-	_jugador = stats.get("jugador")
+	_player = stats.get("player")
 	_pool = stats.get("pool")
 	es_elite = bool(stats.get("elite", false))
 	if es_elite:
-		vida *= ELITE_VIDA_MULT
+		health *= ELITE_HEALTH_MULT
 		dano_contacto *= ELITE_DANO_MULT
-	vida_max = vida
+	max_health = health
 	_aplicar_visual_elite()
 	_sprite.modulate = Color.WHITE
 	_sprite.self_modulate = Color.WHITE
@@ -138,34 +138,34 @@ func reset(pos: Vector2, stats: Dictionary) -> void:
 	show()
 	set_process(true)
 	if _grid != null:
-		_grid.registrar(self)
+		_grid.register(self)
 
 ## Forma legacy de reset (la llama el spawner de la Fase 1/2 con positional).
-func iniciar(pos: Vector2, vida_inicial: float, velocidad_inicial: float, dano: float,
-		grid: SpatialGrid, jugador: Node2D, pool: PoolNodos) -> void:
+func iniciar(pos: Vector2, health_inicial: float, speed_inicial: float, dano: float,
+		grid: SpatialGrid, player: Node2D, pool: PoolNodos) -> void:
 	reset(pos, {
-		"vida": vida_inicial, "velocidad": velocidad_inicial, "dano_contacto": dano,
-		"grid": grid, "jugador": jugador, "pool": pool,
+		"health": health_inicial, "speed": speed_inicial, "dano_contacto": dano,
+		"grid": grid, "player": player, "pool": pool,
 	})
 
-## Convierte la instancia en élite (miniboss) tras el reset: vida x8,
+## Convierte la instancia en élite (miniboss) tras el reset: health x8,
 ## daño x1.5, escala 1.5x y brillo. Idempotente.
-func aplicar_elite() -> void:
+func apply_elite() -> void:
 	if es_elite:
 		return
 	es_elite = true
-	vida *= ELITE_VIDA_MULT
-	vida_max = vida
+	health *= ELITE_HEALTH_MULT
+	max_health = health
 	dano_contacto *= ELITE_DANO_MULT
 	_aplicar_visual_elite()
 
 func _aplicar_visual_elite() -> void:
 	scale = Vector2(ELITE_ESCALA, ELITE_ESCALA) if es_elite else Vector2.ONE
-	# Brillo: self_modulate (independiente del tinte de muerte/aturdimiento).
+	# Brillo: self_modulate (independiente del tinte de death/aturdimiento).
 	if _sprite != null:
 		_sprite.self_modulate = Color(1.45, 1.35, 1.0) if es_elite else Color.WHITE
 
-## Lo llama la onda del Pulso EMP: el enemigo no se mueve este tiempo.
+## Lo llama la wave del Pulso EMP: el enemy no se mueve este tiempo.
 func aturdir(duracion: float) -> void:
 	if estado != Estado.ACTIVO:
 		return
@@ -178,7 +178,7 @@ func _process(delta: float) -> void:
 	match estado:
 		Estado.ACTIVO:
 			if not GameState.jugando():
-				return # congelado al terminar la partida
+				return # congelado al terminar la run
 			if _aturdir > 0.0:
 				_aturdir -= delta
 				if _aturdir <= 0.0:
@@ -194,23 +194,23 @@ func _process(delta: float) -> void:
 				estado = Estado.LIBRE
 				_muerte_completada()
 				if _pool != null:
-					_pool.devolver(self)
+					_pool.return_(self)
 
-## Movimiento por persecución del jugador + separación de vecinos (rejilla).
+## Movimiento por persecución del player + separación de vecinos (rejilla).
 func _mover(delta: float) -> void:
 	var dir := _direccion_persecucion()
 	if dir.length_squared() > 1.0:
 		dir = dir.normalized()
-	global_position += dir * velocidad * delta
+	global_position += dir * speed * delta
 	_sprite.flip_h = dir.x < 0.0
 	if _grid != null:
 		_grid.mover(self)
 
-## Dirección hacia el jugador con separación de enemigos vecinos.
+## Dirección hacia el player con separación de enemies vecinos.
 func _direccion_persecucion() -> Vector2:
 	var dir := Vector2.ZERO
-	if _jugador != null and is_instance_valid(_jugador):
-		dir = _jugador.global_position - global_position
+	if _player != null and is_instance_valid(_player):
+		dir = _player.global_position - global_position
 		if dir.length_squared() > 0.0001:
 			dir = dir.normalized()
 	if _grid != null:
@@ -228,37 +228,37 @@ func _direccion_persecucion() -> Vector2:
 	return dir
 
 ## Aplica daño; devuelve true si esta vez murió.
-func recibir_dano(cantidad: float, _critico := false) -> bool:
+func receive_dano(cantidad: float, _critico := false) -> bool:
 	if estado != Estado.ACTIVO:
 		return false
-	vida -= cantidad
-	if vida > 0.0:
+	health -= cantidad
+	if health > 0.0:
 		return false
 	morir()
 	return true
 
-## Fuerza la muerte: secuencia de desintegración + señales y efectos comunes.
+## Fuerza la death: secuencia de desintegración + señales y efectos comunes.
 func morir() -> void:
 	if estado != Estado.ACTIVO:
 		return
 	estado = Estado.MRIENDO
 	_temporizador_muerte = duracion_muerte
 	if _grid != null:
-		_grid.quitar(self)
+		_grid.remove(self)
 	_sprite.play("death")
-	_sprite.modulate = Color(1.0, 0.55, 0.55) # tinte glitch durante la muerte
+	_sprite.modulate = Color(1.0, 0.55, 0.55) # tinte glitch durante la death
 	_particulas.restart() # desintegración en píxeles
 	AudioManager.play_sfx(sfx_muerte, sfx_muerte_prioridad)
-	GameState.registrar_baja()
+	GameState.register_baja()
 	get_tree().call_group("gemas", "soltar", global_position)
 	_morir_extra()
-	muerta.emit(tipo, global_position, es_elite)
+	death.emit(tipo, global_position, es_elite)
 
-## true si la instancia está muriendo o ya murió (vida <= 0).
+## true si la instancia está muriendo o ya murió (health <= 0).
 func esta_muerto() -> bool:
-	return estado == Estado.MRIENDO or vida <= 0.0
+	return estado == Estado.MRIENDO or health <= 0.0
 
-# --- Hooks para subclasses (T6: popup, ransomware, jefe...) -------------------
+# --- Hooks para subclasses (T6: popup, ransomware, boss...) -------------------
 
 ## Extra por frame en estado ACTIVO (fases, ciclos de aparición, timers).
 func _actuar(_delta: float) -> void:
@@ -268,10 +268,10 @@ func _actuar(_delta: float) -> void:
 func _morir_extra() -> void:
 	pass
 
-## Extra por frame durante la muerte (secuencias escalonadas del jefe).
+## Extra por frame durante la death (secuencias escalonadas del boss).
 func _durante_muerte(_delta: float) -> void:
 	pass
 
-## Cuando termina la secuencia de muerte (antes de volver al pool).
+## Cuando termina la secuencia de death (antes de volver al pool).
 func _muerte_completada() -> void:
 	pass

@@ -4,7 +4,7 @@
 
 [resource]
 script = ExtResource("1_xvvje")
-nombre_clave = "ETAPA_DISCO_DURO"
+nombre_clave = "STAGE_DISCO_DURO"
 ruta_tileset = "res://assets/tilesets/disco_duro.png"
 duracion_segundos = 540
 mult_vida = 1.15
@@ -19,12 +19,12 @@ tramos = [{
 "cantidad_lote": 2,
 "elite": false,
 "peso": 8.0,
-"tipo": "gusano"
+"tipo": "worm"
 }, {
 "cantidad_lote": 1,
 "elite": false,
 "peso": 4.0,
-"tipo": "troyano"
+"tipo": "trojan"
 }]
 }, {
 "densidad_min": 18.0,
@@ -35,12 +35,12 @@ tramos = [{
 "cantidad_lote": 2,
 "elite": false,
 "peso": 7.0,
-"tipo": "gusano"
+"tipo": "worm"
 }, {
 "cantidad_lote": 2,
 "elite": false,
 "peso": 5.0,
-"tipo": "troyano"
+"tipo": "trojan"
 }, {
 "cantidad_lote": 1,
 "elite": false,
@@ -54,19 +54,19 @@ tramos = [{
 "miniboss": {
 "cantidad": 3,
 "minuto": 4.0,
-"tipo": "troyano"
+"tipo": "trojan"
 },
 "minuto_desde": 4,
 "roster": [{
 "cantidad_lote": 2,
 "elite": false,
 "peso": 7.0,
-"tipo": "gusano"
+"tipo": "worm"
 }, {
 "cantidad_lote": 2,
 "elite": false,
 "peso": 6.0,
-"tipo": "troyano"
+"tipo": "trojan"
 }, {
 "cantidad_lote": 3,
 "elite": false,
@@ -82,12 +82,12 @@ tramos = [{
 "cantidad_lote": 2,
 "elite": false,
 "peso": 6.0,
-"tipo": "gusano"
+"tipo": "worm"
 }, {
 "cantidad_lote": 2,
 "elite": false,
 "peso": 7.0,
-"tipo": "troyano"
+"tipo": "trojan"
 }, {
 "cantidad_lote": 2,
 "elite": false,
@@ -108,12 +108,12 @@ tramos = [{
 "cantidad_lote": 3,
 "elite": false,
 "peso": 8.0,
-"tipo": "troyano"
+"tipo": "trojan"
 }, {
 "cantidad_lote": 3,
 "elite": false,
 "peso": 6.0,
-"tipo": "gusano"
+"tipo": "worm"
 }, {
 "cantidad_lote": 5,
 "elite": false,

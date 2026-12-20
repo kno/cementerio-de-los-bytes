@@ -85,8 +85,8 @@ func _initialize() -> void:
 	t.set_stylebox("panel", "PanelContainer", _caja(p.panel, p.linea))
 	t.set_stylebox("panel", "Panel", _caja(p.panel, p.linea))
 
-	# --- Barras (vida/XP/escaneo); el color de relleno se puede sobreescribir
-	# por barra (o sustituir por scripts/ui/barra_segmentada.gd, kit S3).
+	# --- Barras (health/XP/scan); el color de relleno se puede sobreescribir
+	# por bar (o sustituir por scripts/ui/segmented_bar.gd, kit S3).
 	t.set_stylebox("background", "ProgressBar", _caja(p.fondo, p.linea, 4))
 	t.set_stylebox("fill", "ProgressBar", _caja(p.verde, p.verde, 0))
 	t.set_color("font_color", "ProgressBar", p.texto)

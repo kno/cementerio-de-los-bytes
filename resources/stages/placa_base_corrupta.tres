@@ -4,7 +4,7 @@
 
 [resource]
 script = ExtResource("1_wgsra")
-nombre_clave = "ETAPA_PLACA_CORRUPTA"
+nombre_clave = "STAGE_PLACA_CORRUPTA"
 ruta_tileset = "res://assets/tilesets/placa_base.png"
 duracion_segundos = 600
 mult_vida = 1.35
@@ -19,7 +19,7 @@ tramos = [{
 "cantidad_lote": 2,
 "elite": false,
 "peso": 7.0,
-"tipo": "gusano"
+"tipo": "worm"
 }, {
 "cantidad_lote": 2,
 "elite": false,
@@ -35,7 +35,7 @@ tramos = [{
 "cantidad_lote": 2,
 "elite": false,
 "peso": 6.0,
-"tipo": "gusano"
+"tipo": "worm"
 }, {
 "cantidad_lote": 2,
 "elite": false,
@@ -66,7 +66,7 @@ tramos = [{
 "cantidad_lote": 2,
 "elite": false,
 "peso": 6.0,
-"tipo": "gusano"
+"tipo": "worm"
 }, {
 "cantidad_lote": 2,
 "elite": false,
@@ -92,12 +92,12 @@ tramos = [{
 "cantidad_lote": 2,
 "elite": false,
 "peso": 4.0,
-"tipo": "troyano"
+"tipo": "trojan"
 }, {
 "cantidad_lote": 3,
 "elite": false,
 "peso": 5.0,
-"tipo": "gusano"
+"tipo": "worm"
 }]
 }, {
 "densidad_min": 42.0,
@@ -123,6 +123,6 @@ tramos = [{
 "cantidad_lote": 3,
 "elite": false,
 "peso": 5.0,
-"tipo": "gusano"
+"tipo": "worm"
 }]
 }]
