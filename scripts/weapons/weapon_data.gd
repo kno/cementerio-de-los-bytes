@@ -1,10 +1,10 @@
 class_name WeaponData
 extends Resource
-## Datos de un weapon. Ping.exe vive en resources/weapons/ping_exe.tres.
-## Fase 2: cada weapon base lleva sus 5 levels de data en `levels`
-## (WeaponStats); las evoluciones llevan 1 level. Los campos planos legacy
-## (dano, cadencia, ...) se manhasn como los stats del level 1 para
-## compatibilidad con ping_exe.tres de la Fase 1.
+## Data of a weapon. Ping.exe lives in resources/weapons/ping_exe.tres.
+## Phase 2: each base weapon carries its 5 levels of data in `levels`
+## (WeaponStats); evolutions carry 1 level. Legacy flat fields
+## (damage, rate, ...) are kept as the level-1 stats for compatibility
+## with the Phase 1 ping_exe.tres.
 
 enum Modo {
 	PROYECTIL,  # vuelo recto to el enemy más cercano (Ping.exe, Sudo_Strike)
@@ -15,57 +15,57 @@ enum Modo {
 }
 
 @export var name := "Ping.exe"
-## Modo de disparo (ver enum arriba).
+## Firing mode (see enum above).
 @export var modo: Modo = Modo.PROYECTIL
-## Niveles de WeaponStats (5 en weapons base; 1 en evoluciones).
+## WeaponStats levels (5 in base weapons; 1 in evolutions).
 @export var levels: Array[WeaponStats] = []
-## Ruta del icono 16x16 (HUD y panel de level).
+## Path of the 16x16 icon (HUD and level panel).
 @export var icono := ""
-## Ruta de la texture del projectile (vacía = la de Ping.exe).
+## Path of the projectile texture (empty = Ping.exe's).
 @export var texture_projectile := ""
-## Nombre del sfx de disparo (assets/audio/sfx/<name>_<n>.ogg).
+## Name of the firing sfx (assets/audio/sfx/<name>_<n>.ogg).
 @export var sfx := "disparo_ping"
-## Ruta de la evolución (weapon+passive a level máximo la ofrecen); "" si no hay.
+## Path of the evolution (weapon+passive at max level offers it); "" if none.
 @export var evoluciona_a := ""
-## Id del passive requerido (PassiveData.id) para que la evolución salga.
+## Id of the required passive (PassiveData.id) so the evolution shows up.
 @export var passive_requerido := ""
-## (Evoluciones) path del weapon base que reemplaza.
+## (Evolutions) path of the base weapon it replaces.
 @export var base := ""
-## Clave de traducción (tr()) de la línea que explica qué hace el weapon.
-## El panel de level la muestra junto a los stats reales del recurso.
+## Translation key (tr()) of the line explaining what the weapon does.
+## The level panel shows it next to the resource's real stats.
 @export var description_clave := ""
 
-# --- Campos legacy (Fase 1): stats del level 1 de Ping.exe -------------------
+# --- Legacy fields (Phase 1): level-1 stats of Ping.exe -----------------------
 
-## Daño base por impacto.
+## Base damage per hit.
 @export_range(0.1, 200.0) var dano := 10.0
-## Disparos por segundo.
+## Shots per second.
 @export_range(0.1, 20.0) var cadencia := 2.0
-## Proyectiles por disparo.
+## Projectiles per shot.
 @export_range(1, 8) var projectiles := 1
-## Enemigos adicionales que atraviesa el projectile.
+## Extra enemies the projectile pierces.
 @export_range(0, 8) var penetracion := 0
-## Velocidad del projectile en px/s.
+## Projectile speed in px/s.
 @export_range(10.0, 1000.0) var speed := 190.0
 @export_range(0.0, 1.0) var prob_critico := 0.15
 @export_range(1.0, 5.0) var mult_critico := 2.0
-## Radio de auto-apuntado al enemy más cercano.
+## Auto-aim radius to the nearest enemy.
 @export_range(20.0, 800.0) var rango := 160.0
-## Color de la estela/brillo del projectile.
+## Color of the projectile trail/glow.
 @export var color_estela := Color("00E5FF")
 
 const ROMANOS := ["", " Mk II", " Mk III", " Mk IV", " Mk V"]
 
-## Nombre visible del weapon en un level dado (escalado con "Mk II..V").
+## Visible name of the weapon at a given level (scaled with "Mk II..V").
 func name_for_level(level: int) -> String:
 	return name + ROMANOS[clampi(level - 1, 0, ROMANOS.size() - 1)]
 
-## Cuántos levels de dato has el weapon.
+## How many data levels the weapon has.
 func max_level() -> int:
 	return maxi(1, levels.size())
 
-## Stats del weapon en un level dado (1..levels.size()). Si el recurso no trae
-## levels (compatibilidad Fase 1), sintetiza uno con los campos planos.
+## Weapon stats at a given level (1..levels.size()). If the resource has no
+## levels (Phase 1 compatibility), synthesizes one from the flat fields.
 func stats_de(level: int) -> WeaponStats:
 	if levels.is_empty():
 		var st := WeaponStats.new()
@@ -81,12 +81,12 @@ func stats_de(level: int) -> WeaponStats:
 		return st
 	return levels[clampi(level - 1, 0, levels.size() - 1)]
 
-# --- Descripción para el panel de level (T5, S1/S4) -----------------------------
+# --- Description for the level panel (T5, S1/S4) -------------------------------
 
-## Descripción de la opción del panel: línea de context (description_clave) +
-## stats con los números reales del recurso (nada hardcodeado en la UI). Con
-## next_level > level (mejora de weapon equipada), cada stat que cambia
-## muestra el salto actual → siguiente; si ninguno cambia, los valores actuales.
+## Description of the panel option: context line (description_clave) +
+## stats with the resource's real numbers (nothing hardcoded in the UI). With
+## next_level > level (upgrade of an equipped weapon), each stat that changes
+## shows the current → next jump; if none changes, the current values.
 func description(level: int = 1, next_level: int = 0) -> String:
 	var lineas: Array[String] = []
 	if description_clave != "":
@@ -103,12 +103,12 @@ func description(level: int = 1, next_level: int = 0) -> String:
 	for c in _campos_stats():
 		var v_act := _stat(st_actual, c)
 		if st_siguiente == null:
-			# Opción nueva/evolución: valor actual del recurso.
+			# New option/evolution: current value of the resource.
 			if _es_optional(c) and v_act == 0.0:
 				continue
 			lineas.append(_linea_stat(c, v_act, -1.0))
 		else:
-			# Mejora: solo stats que cambian (o all, si ninguno cambia).
+			# Upgrade: only stats that change (or all, if none changes).
 			var v_sig := _stat(st_siguiente, c)
 			if v_sig != v_act:
 				lineas.append(_linea_stat(c, v_act, v_sig))
@@ -116,7 +116,7 @@ func description(level: int = 1, next_level: int = 0) -> String:
 				lineas.append(_linea_stat(c, v_act, -1.0))
 	return "\n".join(lineas)
 
-## Stats relevantes según el modo de disparo (los que explican el weapon).
+## Relevant stats per firing mode (the ones that explain the weapon).
 func _campos_stats() -> Array[String]:
 	match modo:
 		Modo.ANILLO:
@@ -126,10 +126,10 @@ func _campos_stats() -> Array[String]:
 		Modo.RAYO:
 			return ["dano", "cadencia", "penetracion"]
 		_:
-			# PROYECTIL y DRON (la penetración del drone es 0 en all sus levels).
+			# PROJECTILE and DRONE (the drone's penetration is 0 at all its levels).
 			return ["dano", "cadencia", "projectiles"]
 
-## Stats que solo se muestran cuando aplican (valor > 0).
+## Stats only shown when they apply (value > 0).
 func _es_optional(campo: String) -> bool:
 	return campo in ["radius", "aturdir", "penetracion"]
 
@@ -142,7 +142,7 @@ func _linea_stat(campo: String, actual: float, siguiente: float) -> String:
 		return text % [_fmt_num(actual) + " → " + _fmt_num(siguiente)]
 	return text % [_fmt_num(actual)]
 
-## Entero si lo es; si no, un decimal (evita "2.0" cuando se quiere "2").
+## Integer if it is one; otherwise a decimal (avoids "2.0" when "2" is wanted).
 static func _fmt_num(v: float) -> String:
 	if is_equal_approx(v, round(v)):
 		return str(int(round(v)))

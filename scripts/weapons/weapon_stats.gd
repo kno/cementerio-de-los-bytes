@@ -1,7 +1,7 @@
 class_name WeaponStats
 extends Resource
-## Estadísticas de un weapon en un level concreto. Cada weapon base has 5
-## levels (sub-resources dentro de su .tres); las evoluciones hasn 1.
+## Stats of a weapon at a concrete level. Each base weapon has 5
+## levels (sub-resources inside its .tres); evolutions have 1.
 ## Los multiplicadores agregados de los passives NO se aplican aquí: los aplica
 ## el Arsenal al disparar (ver scripts/weapons/arsenal.gd).
 
