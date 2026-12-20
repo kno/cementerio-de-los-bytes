@@ -1,8 +1,8 @@
 extends CanvasLayer
-## Pantalla de results (T7, S8): victoria/derrota con estadísticas de la
+## Results screen (T7, S8): victory/defeat with the stats of the
 ## run (time, kills, level, crypto-bits ganados, stage) y buttons
-## siguiente stage / retry / menú. Sólo emite señales: main.gd las
-## cablea (recarga de escena con la stage pedida).
+## next stage / retry / menu. It only emits signals: main.gd wires
+## them (scene reload with the requested stage).
 
 signal siguiente_solicitado
 signal retry_solicitado
@@ -25,8 +25,8 @@ func _ready() -> void:
 	_label_level = %EtiquetaNivel
 	_label_crypto = %EtiquetaCripto
 	_button_siguiente = %BotonSiguiente
-	# Godot no auto-traduce el text de las escenas: las claves se resuelven
-	# aquí en runtime (bugfix cementerio-bugfix-playtest2 S1).
+	# Godot does not auto-translate scene text: keys are resolved
+	# here at runtime (cemetery bugfix-playtest2 S1).
 	%BotonSiguiente.text = tr("BTN_NEXT")
 	%BotonReintentar.text = tr("BTN_RETRY")
 	%BotonMenu.text = tr("BTN_MENU")
@@ -41,7 +41,7 @@ func _ready() -> void:
 		AudioManager.play_sfx("click", 3)
 		menu_solicitado.emit())
 
-## Rellena la pantalla con los data de la run terminada:
+## Fills the screen with the data of the finished run:
 ## {gano, stage, time, kills, level, crypto, hay_siguiente}.
 func configurar(data: Dictionary) -> void:
 	var gano := bool(data.get("gano", false))
@@ -55,5 +55,5 @@ func configurar(data: Dictionary) -> void:
 	_label_kills.text = "%s: %d" % [tr("HUD_KILLS"), int(data.get("kills", 0))]
 	_label_level.text = "%s: %d" % [tr("HUD_LEVEL"), int(data.get("level", 1))]
 	_label_crypto.text = "%s: +%d" % [tr("RESULT_CRIPTO"), int(data.get("crypto", 0))]
-	# Sin stage siguiente (derrota o última stage): el botón no queda accionable.
+	# Without a next stage (defeat or last stage): the button stays unactionable.
 	_button_siguiente.visible = bool(data.get("hay_siguiente", false))

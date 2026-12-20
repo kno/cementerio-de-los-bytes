@@ -1,7 +1,7 @@
 extends CanvasLayer
-## Selección de stage (T7, S8): cards de las 5 stages con desbloqueo
-## progresivo (SaveManager: stage_unlocked) y mejor result por stage.
-## Sólo emite señales: la navegación la cablea main.gd.
+## Stage selection (T7, S8): cards of the 5 stages with progressive
+## unlocking (SaveManager: stage_unlocked) and best result per stage.
+## It only emits signals: navigation is wired by main.gd.
 
 signal stage_chosen(index: int)
 signal volver_solicitado
@@ -15,8 +15,8 @@ func _ready() -> void:
 	_cards = %Tarjetas
 	_notice = %Notice
 	_notice.visible = false
-	# Godot no auto-traduce el text de las escenas: las claves se resuelven
-	# aquí en runtime (bugfix cementerio-bugfix-playtest2 S1).
+	# Godot does not auto-translate scene text: keys are resolved
+	# here at runtime (cemetery bugfix-playtest2 S1).
 	%Title.text = tr("STAGE_SELECT_TITLE")
 	%BotonVolver.text = tr("BTN_BACK")
 	UIManager.apply_safe_area($Margen)
@@ -25,7 +25,7 @@ func _ready() -> void:
 		volver_solicitado.emit())
 	refrescar()
 
-## (Re)construye las cards desde el catálogo + SaveManager.
+## (Re)builds the cards from the catalog + SaveManager.
 func refrescar() -> void:
 	for h in _cards.get_children():
 		_cards.remove_child(h)

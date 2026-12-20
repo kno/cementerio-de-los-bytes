@@ -1,12 +1,12 @@
 extends CanvasLayer
 ## Menú principal — UI Kit v2 "SENTINEL.EXE" (T2, S4, mock página 1):
 ## cabecera "SECTOR-7 · EN LÍNEA · V1.0" y "(C) 1994 BYTEWORKS · ANTIVIRUS",
-## ventana de consola con efecto de escritura (MEM CHK / MONTAR / PROCESOS
+## console window with a writing effect (MEM CHK / MOUNT / PROCESSES
 ## PARÁSITOS / INFECTIÓN CRÍTICA), buttons JUGAR (primario), OPCIONES y
-## SALIR (deshabilitado en web con motivo visible) y línea RÉCORD / KILLS /
-## N.MÁX desde SaveManager. Sólo emite señales: la navegación la cablea
-## main.gd (flujo de campaña), así las pantallas son instanciables y
-## navegables por señal en las pruebas headless.
+## QUIT (disabled on web with a visible reason) and RECORD / KILLS /
+## N.MAX lines from SaveManager. It only emits signals: navigation is
+## wired by main.gd (campaign flow), so the screens are instanciable and
+## navigable by signal in the headless tests.
 
 signal jugar_solicitado
 signal shop_solicitado
@@ -14,9 +14,9 @@ signal logros_solicitado
 signal options_solicitado
 signal salir_solicitado
 
-## Efecto de escritura de la consola (caracteres por segundo).
+## Console writing effect (characters per second).
 const CPS_CONSOLA := 40.0
-## Pausa inicial antes de empezar a escribir (la consola "arranca").
+## Initial pause before starting to write (the console "boots").
 const RETARSO_CONSOLA := 0.35
 
 var _notice: Label
@@ -31,35 +31,35 @@ func _ready() -> void:
 	layer = 10
 	_notice = %Notice
 	_notice.visible = false
-	# Godot no auto-traduce el text de las escenas: las claves se resuelven
-	# aquí en runtime (bugfix cementerio-bugfix-playtest2 S1).
+	# Godot does not auto-translate scene text: keys are resolved
+	# here at runtime (cemetery bugfix-playtest2 S1).
 	%Header.text = tr("TITLE_HEADER")
 	%Title.text = tr("GAME_TITLE")
 	%Copyright.text = tr("TITLE_COPYRIGHT")
 	%PlayButton.text = tr("MENU_PLAY")
 	%OptionsButton.text = tr("MENU_OPTIONS")
 	%QuitButton.text = tr("MENU_QUIT")
-	# Ventana de consola: las 4 líneas de arranque se escriben solas (S4).
+	# Console window: the 4 boot lines type themselves (S4).
 	_consola = %ConsoleText
 	_consola.text = ""
 	var _l := [tr("TITLE_CONSOLA_MEM"), tr("TITLE_CONSOLA_MONTAR"),
 			tr("TITLE_CONSOLA_PROCESOS"), tr("TITLE_CONSOLA_INFECTION")]
 	_consola_text = "\n".join([_l[0] + " · " + _l[1], _l[2] + " · " + _l[3]])
-	# SALIR en web: el navegador no permite close la pestaña, así que el
-	# botón queda deshabilitado con el motivo visible (mock: "< SALIR (WEB)").
+	# QUIT on web: the browser does not allow closing the tab, so the
+	# button stays disabled with a visible reason (mock: "< QUIT (WEB)").
 	if Platform.is_web():
 		%QuitButton.disabled = true
 		%QuitReason.text = tr("MENU_SALIR_WEB")
 		%QuitReason.visible = true
-	# S1: los labels largos hacen autowrap y ancho mínimo 0: en canvas
-	# estrechos (p. ej. 390x844 con escala entera) el menú no desborda.
+	# S1: long labels autowrap with min width 0: on narrow canvases
+	# (e.g. 390x844 with integer scale) the menu does not overflow.
 	for nn in [%Header, %Title, %Copyright, %Console, %Record]:
 		var lb := nn as Label
 		if lb != null:
 			lb.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			lb.custom_minimum_size = Vector2(0, lb.custom_minimum_size.y)
-	# S2 (advisor R3): la reserva se mide con el texto final ya unido y
-	# con el autowrap aplicado: el efecto de escritura no desplaza botones.
+	# S2 (advisor R3): the reservation is measured with the final joined
+	# text and autowrap applied: the writing effect does not move buttons.
 	_consola.text = _consola_text
 	var h := _consola.get_combined_minimum_size().y
 	_consola.text = ""
@@ -80,7 +80,7 @@ func _ready() -> void:
 	%OptionsButton.pressed.connect(func() -> void:
 		AudioManager.play_sfx("click", 3)
 		options_solicitado.emit()
-		# Placeholder: las options completas son fase 6.
+		# Placeholder: the full options are phase 6.
 		_notice.text = tr("MENU_OPCIONES_PROXIMO")
 		_notice.visible = true
 		_notice_t = 1.8)
@@ -88,14 +88,14 @@ func _ready() -> void:
 		AudioManager.play_sfx("click", 3)
 		salir_solicitado.emit())
 
-## Completa la consola al instante (salta el efecto de escritura; lo usan
-## las pruebas headless y sirve de gancho para skip el efecto por toque).
+## Completes the console instantly (skips the writing effect; used by
+## the headless tests and serves as a hook to skip the effect on touch).
 func completar_consola() -> void:
 	_consola_idx = _consola_text.length()
 	_consola_lista = true
 	_consola.text = _consola_text
 
-## Línea RÉCORD / KILLS / N.MÁX: mejores results por stage (SaveManager):
+## RECORD / KILLS / N.MAX line: best results per stage (SaveManager):
 ## mejor time registrado, máximas kills y level máximo alcanzado.
 func _refrescar_record() -> void:
 	var best_time := -1.0
@@ -118,7 +118,7 @@ func _refrescar_record() -> void:
 			tr("RECORD_KILLS"), max_kills, tr("MENU_NMAX"), max_level]
 
 func _process(delta: float) -> void:
-	# Efecto de escritura: caracteres progresivos de la consola de arranque.
+	# Writing effect: progressive characters of the boot console.
 	if not _consola_lista and _consola_idx < _consola_text.length():
 		_consola_t += delta
 		if _consola_t >= RETARSO_CONSOLA:
