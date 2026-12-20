@@ -2932,8 +2932,8 @@ func _check_cementerio_s1() -> void:
 
 ## (S2) El origin del rayo Scan_Beam debe seguir al player mientras el rayo
 ## está active (antes se fijaba a la posición del disparo). Fuego determinista
-## sin ticks del árbol entre pasos: enemy a 40 px, disparo manual, mover al
-## player 120 px y check que el origin se actualizó.
+## without tree ticks between steps: enemy at 40 px, manual shot, move the
+## player 120 px and check the origin updated.
 func _check_cementerio_s2() -> void:
 	var main = load("res://scenes/main.tscn").instantiate()
 	main.set("run_seed", SEMILLA_FIJA)
@@ -2955,11 +2955,11 @@ func _check_cementerio_s2() -> void:
 	player.set("invulnerable", true)
 	_exige(arsenal.call("add_weapon", load("res://resources/weapons/scan_beam.tres")), \
 			"S2: no se pudo add Scan_Beam al arsenal")
-	# Enemigo dentro del rango del rayo (rango 140): worm a 40 px.
+	# Enemy inside the beam range (range 140): worm at 40 px.
 	var enemy: Node2D = spawner.call("_spawnear", "worm", false, \
 			player.global_position + Vector2(40.0, 0.0))
 	_exige(enemy != null, "S2: no se pudo spawnear el enemy de prueba")
-	# Fuego determinista: cooldown a 0 y un tick manual (sin ticks del árbol).
+	# Deterministic fire: cooldown to 0 and one manual tick (no tree ticks).
 	for a in arsenal.get("weapons"):
 		a["cooldown"] = 0.0
 	arsenal.call("_physics_process", 1.0 / 60.0)
@@ -2973,7 +2973,7 @@ func _check_cementerio_s2() -> void:
 	var pos_antigua: Vector2 = player.global_position
 	_exige((rayo.points[0] as Vector2).distance_to(pos_antigua) < 0.5, \
 			"S2: el origin del rayo no arrancó en el player")
-	# Mover al player 120 px y avanzar otro tick con el rayo aún active.
+	# Move the player 120 px and advance another tick with the beam still active.
 	player.global_position = pos_antigua + Vector2(120.0, 0.0)
 	arsenal.call("_physics_process", 0.01)
 	_exige(float(arsenal.get("_rayo_t")) > 0.0, \
@@ -2986,10 +2986,10 @@ func _check_cementerio_s2() -> void:
 	_gs.call("set_state", 0)
 	await process_frame
 
-## (S3) El TileMap de background debe seguir al player: tras moverlo 2000 px (y un
-## segundo movimiento), el área pintada debe seguir cubriéndolo y el node debe
-## quedar cuantizado a la rejilla de tiles. Antes del fix el TileMap era
-## finito y fuera del área pintada se jugaba sin background.
+## (S3) The background TileMap must follow the player: after moving it 2000 px (and a
+## second movement), the painted area must keep covering it and the node must
+## stay quantized to the tile grid. Before the fix the TileMap was
+## finite and outside the painted area the game played without background.
 func _check_cementerio_s3() -> void:
 	var main = load("res://scenes/main.tscn").instantiate()
 	main.set("run_seed", SEMILLA_FIJA)
@@ -3014,7 +3014,7 @@ func _check_cementerio_s3() -> void:
 		await process_frame
 		return
 	var tsz: Vector2i = mapa.tile_set.tile_size
-	# (a) Mover al player 2000 px a la derecha: el background debe seguirlo.
+	# (a) Move the player 2000 px right: the background must follow it.
 	player.global_position += Vector2(2000.0, 0.0)
 	await _cementerio_frames(panel, 12)
 	_exige(_cementerio_cubre_player(mapa, player, tsz), \
@@ -3032,15 +3032,15 @@ func _check_cementerio_s3() -> void:
 	main.queue_free()
 	await process_frame
 
-## Espera n frames aceptando mejoras si el panel de level se abre (la prueba
-## no debe depender del ritmo de subidas de la run).
+## Waits n frames accepting upgrades if the level panel opens (the test
+## must not depend on the run's level-up pace).
 func _cementerio_frames(panel: Node, n: int) -> void:
 	for i in n:
 		if panel != null and bool(panel.call("is_open")):
 			panel.call("aceptar_primera_para_prueba")
 		await process_frame
 
-## true si la celda del player cae dentro del rango de celdas pintadas.
+## true if the player cell falls inside the painted cell range.
 func _cementerio_cubre_player(mapa: TileMap, player: Node, tsz: Vector2i) -> bool:
 	if tsz.x <= 0 or tsz.y <= 0:
 		return false
@@ -3061,10 +3061,10 @@ func _cementerio_cubre_player(mapa: TileMap, player: Node, tsz: Vector2i) -> boo
 	var cy := int(floorf(local.y / float(tsz.y)))
 	return cx >= min_x and cx <= max_x and cy >= min_y and cy <= max_y
 
-## (S4) Reproducción en la escena real: stage placa_base con seed fija — el
-## miniboss ransomware del minuto 4 debe spawnar y ACTIVARSE de verdad (node
-## dentro del árbol, active y visible, health > 0, élite) y la bar de boss del
-## HUD debe showse (no solo la lógica del spawner aislado).
+## (S4) Reproduction in the real scene: placa_base stage with fixed seed — the
+## minute-4 ransomware miniboss must spawn and ACTIVATE for real (node
+## inside the tree, active and visible, health > 0, elite) and the HUD boss bar
+## must show (not just the isolated spawner logic).
 func _check_cementerio_s4_placa() -> void:
 	_gs.call("set_state", 0)
 	var main = load("res://scenes/main.tscn").instantiate()
@@ -3108,7 +3108,7 @@ func _check_cementerio_s4_placa() -> void:
 		_exige(str(mb.get("type")) == "ransomware", \
 				"S4: el miniboss inesperado es %s" % str(mb.get("type")))
 		_exige(bool(mb.get("es_elite")), "S4: el miniboss no es élite")
-		# Barra de miniboss del HUD (main.gd cablea miniboss_spawn al HUD).
+		# HUD miniboss bar (main.gd wires miniboss_spawn to the HUD).
 		var hud: Node = main.get_node_or_null("HUD")
 		var row: Node = hud.get_node_or_null("%BossRow") if hud != null else null
 		_exige(row != null and row.is_visible_in_tree(), \
@@ -3122,15 +3122,15 @@ func _check_cementerio_s4_placa() -> void:
 	_gs.call("set_state", 0)
 	await process_frame
 
-## (Bugfix pantalla de inicio web) El node HUD (CanvasLayer de main.tscn) nunca
-## se ocultaba: en MENÚ, selección de stage y results sus bars (health, XP,
-## scan, infección, kills, row de boss) se dibujaban encima de los texts
-## del menú (reporte del usuario: "los texts se superponen"). El HUD solo debe
-## ser visible durante la run (JUGANDO y PAUSA: con el panel de level
-## abierto el juego está pausado, pero el HUD sigue visible debajo del panel).
-## Tras instanciar main.tscn en MENÚ: el HUD y su row de health/scan NO son
-## visibles; al iniciar la run (JUGANDO) son visibles; al volver al menú
-## (volver_al_menu) o al terminar (finalizar -> FIN) se ocultan de nuevo.
+## (Web start-screen bugfix) The HUD node (CanvasLayer of main.tscn) never
+## hid: in MENU, stage selection and results its bars (health, XP,
+## scan, infection, kills, boss row) were drawn over the menu
+## texts (user report: "the texts overlap"). The HUD must only
+## be visible during the run (JUGANDO and PAUSA: with the level panel
+## open the game is paused, but the HUD stays visible under the panel).
+## After instantiating main.tscn in MENU: the HUD and its health/scan row are NOT
+## visible; starting the run (JUGANDO) makes them visible; returning to the menu
+## (volver_al_menu) or finishing (finalizar -> FIN) hides them again.
 func _check_hud_visibilidad() -> void:
 	print("-- Bugfix pantalla de inicio: visibilidad del HUD por estado --")
 	_gs.call("set_state", 0) # MENU
@@ -3147,27 +3147,27 @@ func _check_hud_visibilidad() -> void:
 		await process_frame
 		return
 	var health_bar: Control = hud.get_node_or_null("%HealthBar")
-	# UI Kit v2 (T2, S5): el scan ya no has bar (es %% en text); la
-	# segunda bar de referencia es la de infección (segmentada).
+	# UI Kit v2 (T2, S5): scan is no longer a bar (it is %% in text); the
+	# second reference bar is the infection one (segmented).
 	var bar_seg: Control = hud.get_node_or_null("%InfectionBar")
 	_exige(health_bar != null and bar_seg != null, "HUD sin %HealthBar/%InfectionBar")
-	# (a) MENÚ: el HUD y su row de health no deben ser visibles (sus
-	# bars se dibujaban encima de los texts del menú: el bug reportado).
+	# (a) MENU: the HUD and its health row must not be visible (their
+	# bars were drawn over the menu texts: the reported bug).
 	_exige(not hud.visible, "en MENÚ el HUD sigue visible (sus bars se dibujan sobre el menú)")
 	_exige(not health_bar.is_visible_in_tree(), "en MENÚ la row de health del HUD es visible")
 	_exige(not bar_seg.is_visible_in_tree(), "en MENÚ la bar de infección del HUD es visible")
-	# (b) JUGANDO: el HUD y sus bars deben ser visibles.
+	# (b) JUGANDO: the HUD and its bars must be visible.
 	main.call("choose_stage", 0)
 	await process_frame
 	_exige(bool(_gs.call("jugando")), "choose_stage(0) no inició la run")
 	_exige(hud.visible, "en JUGANDO el HUD no es visible")
 	_exige(health_bar.is_visible_in_tree() and bar_seg.is_visible_in_tree(), \
 			"en JUGANDO las bars de health/infección no son visibles")
-	# (c) Volver al menú desde la run: el HUD debe ocularse de nuevo.
+	# (c) Return to the menu from the run: the HUD must hide again.
 	_gs.call("volver_al_menu")
 	await process_frame
 	_exige(not hud.visible, "volver_al_menu no ocultó el HUD")
-	# (d) Fin de run (estado FIN): el HUD también debe hidese.
+	# (d) Run end (FIN state): the HUD must hide too.
 	main.call("choose_stage", 0)
 	await process_frame
 	_exige(hud.visible, "el HUD no volvió a verse al reiniciar la run")
@@ -3180,15 +3180,15 @@ func _check_hud_visibilidad() -> void:
 	_gs.call("set_state", 0)
 	await process_frame
 
-# --- Bugfix cementerio-bugfix-playtest2 (T11, S1-S3): claves crudas en las
-# --- pantallas de menú y enemies que "desaparecen" en la stage Nube.
+# --- cemetery bugfix-playtest2 (T11, S1-S3): raw keys in the
+# --- menu screens and enemies "disappearing" in the Cloud stage.
 
 const SEMILLA_NUBE := 31415 # seed fija de la simulación diagnóstica de Nube
-## Muertes emitidas por la señal death durante la simulación S2 (las acumula
-## _cementerio2_on_death; al terminar se compara con GameState.kills).
+## Deaths emitted by the death signal during simulation S2 (accumulated by
+## _cementerio2_on_death; compared with GameState.kills at the end).
 var _s2_deaths_total := 0
-## instance_id de los enemies que emitieron death durante la simulación S2
-## (se consume al volver el node al pool, para exigir una death por salida).
+## instance_id of the enemies that emitted death during simulation S2
+## (consumed when the node returns to the pool, to demand one death per exit).
 var _s2_muertos := {}
 
 func _check_cementerio2() -> void:
@@ -3196,11 +3196,11 @@ func _check_cementerio2() -> void:
 	await _check_cementerio2_s1()
 	await _check_cementerio2_s2()
 
-## (S1) El usuario reportó "arregla la pantalla de inicio": el menú y el boot
-## mostraban las CLAVES CRUDAS (GAME_TITLE, MENU_PLAY, ...) porque Godot no
-## auto-traduce el text de las escenas. Ningún Label/Button de las escenas UI
-## debe quedar con un text igual a una clave de translations.csv, y el menú
-## debe show el título traducido.
+## (S1) The user reported "fix the start screen": the menu and boot
+## showed the RAW KEYS (GAME_TITLE, MENU_PLAY, ...) because Godot does not
+## auto-translate scene text. No Label/Button of the UI scenes
+## must stay with a text equal to a translations.csv key, and the menu
+## must show the translated title.
 func _check_cementerio2_s1() -> void:
 	var claves := _cementerio2_claves_traduccion()
 	_exige(not claves.is_empty(), "S1: no se pudieron leer las claves de translations/translations.csv")
@@ -3223,8 +3223,8 @@ func _check_cementerio2_s1() -> void:
 		await process_frame
 		_cementerio2_text_crudo(node, path, claves)
 		if path == "res://scenes/ui/menu.tscn":
-			# Spot-check del reporte literal del usuario: el título del menú
-			# debe ser el text traducido, no la clave.
+			# Spot-check of the literal user report: the menu title
+			# must be the translated text, not the key.
 			var title: Label = node.get_node_or_null("%Title")
 			_exige(title != null and title.text != "" and title.text != "GAME_TITLE" \
 					and title.text == tr("GAME_TITLE"), \
@@ -3233,8 +3233,8 @@ func _check_cementerio2_s1() -> void:
 		node.queue_free()
 		await process_frame
 
-## Claves de translations.csv (primera column; las claves son tokens simples,
-## los campos entrecomillados con comas no afectan al corte por coma).
+## translations.csv keys (first column; keys are simple tokens,
+## quoted fields with commas do not affect the comma split).
 func _cementerio2_claves_traduccion() -> Dictionary:
 	var claves := {}
 	var path := "res://translations/translations.csv"
@@ -3256,7 +3256,7 @@ func _cementerio2_claves_traduccion() -> Dictionary:
 			claves[clave] = true
 	return claves
 
-## Recursivo: ningún Label/Button/RichTextLabel con text igual a una clave.
+## Recursive: no Label/Button/RichTextLabel with text equal to a key.
 func _cementerio2_text_crudo(node: Node, path: String, claves: Dictionary) -> void:
 	var text := ""
 	if node is Label:
@@ -3270,21 +3270,21 @@ func _cementerio2_text_crudo(node: Node, path: String, claves: Dictionary) -> vo
 	for h in node.get_children():
 		_cementerio2_text_crudo(h, path, claves)
 
-## (S2) El usuario reportó "estoy en el level 3 y los enemies desaparecen sin
-## haberlos matado". La stage 3 (Nube) has un roster dominado por Popup, cuyo
-## cycle visible/hidden (1.4 s / 0.9 s) es por diseño. Diagnóstico con evidencia:
-## simulación de Nube con seed fija rastreando la población por type y todo
-## node que desaparezca SIN emitir death (devuelto al pool, liberado, hidden o
-## fuera de rejilla). Se exige:
-##   (a) ningún enemy vuelva al pool sin haber emitido death (descarta
-##       devoluciones erróneas por densidad/distancia/events y reciclado);
-##   (b) ningún enemy no-popup quede fuera de rejilla ni invisible;
-##   (c) el cycle del Popup se observe alternando (es la desaparición reportada);
-##   (d) legibilidad: un Popup hidden es un FANTASMA semitransparente (nunca
-##       invisible) y cada death emite su señal (deaths == GameState.kills).
-## T12/S1: el rastreo se PRE-CONECTA a all las instancias de los sub-pools
-## antes de la simulación (el cableado perezoso en la primera observación
-## perdía emisiones de deaths anteriores a la primera muestra del node) y la
+## (S2) The user reported "I am at level 3 and enemies disappear without
+## having killed them". Stage 3 (Cloud) has a roster dominated by Popup, whose
+## visible/hidden cycle (1.4 s / 0.9 s) is by design. Diagnosis with evidence:
+## Cloud simulation with fixed seed tracking the population per type and every
+## node that disappears WITHOUT emitting death (returned to pool, freed, hidden or
+## out of grid). Demanded:
+##   (a) no enemy returns to the pool without having emitted death (rules out
+##       wrong returns by density/distance/events and recycling);
+##   (b) no non-popup enemy stays out of grid or invisible;
+##   (c) the Popup cycle is observed alternating (it is the reported disappearance);
+##   (d) legibility: a hidden Popup is a semitransparent GHOST (never
+##       invisible) and each death emits its signal (deaths == GameState.kills).
+## T12/S1: the tracking is PRE-CONNECTED to all sub-pool instances
+## before the simulation (lazy wiring at first observation
+## lost death emissions earlier than the node's first sample) and the
 ## simulación es de paso fijo determinista (T12/S3, sin pacing real).
 func _check_cementerio2_s2() -> void:
 	_gs.call("set_state", 0)
