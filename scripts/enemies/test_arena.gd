@@ -1,13 +1,13 @@
 extends Node2D
-## Arena de desarrollo (T6): spawnea all los types de enemy + el boss
-## Kernel Corrupto para verlos sin pooling obligatorio (uso de desarrollo).
-## NO conectada a main.tscn.
+## Development arena (T6): spawns all enemy types + the Kernel Corrupt
+## boss to view them without mandatory pooling (development use).
+## NOT connected to main.tscn.
 ##
-## Uso: open scenes/enemies/test_arena.tscn en el editor y ejecutar (F6), o:
+## Usage: open scenes/enemies/test_arena.tscn in the editor and run (F6), or:
 ##   godot --path /Volumes/Externo/survivor res://scenes/enemies/test_arena.tscn
-## El player es invulnerable (gancho de prueba) para observarlos sin morir.
+## The player is invulnerable (test hook) to observe them without dying.
 
-const TIME_LOTE := 2.5 # segundos entre lotes de refuerzo
+const TIME_LOTE := 2.5 # seconds between reinforcement batches
 const POR_TIPO := 24 # tamaño de cada pool
 const INICIALES_POR_TIPO := 6
 
@@ -21,28 +21,28 @@ var _rng := RandomNumberGenerator.new()
 
 func _ready() -> void:
 	_rng.randomize()
-	# La run en curso da estado JUGANDO (los enemies se procesan).
+	# The run in progress gives JUGANDO state (enemies get processed).
 	GameState.new_run(-1)
 	_grid = SpatialGrid.new()
 	add_child(_grid)
 	_player = load("res://scenes/player.tscn").instantiate()
 	_player.global_position = Vector2(90.0, 160.0)
 	add_child(_player)
-	_player.set("invulnerable", true) # gancho de prueba: solo observación
+	_player.set("invulnerable", true) # test hook: observation only
 	for type in ["worm", "trojan", "popup", "spam", "bug", "ransomware"]:
 		var pool := NodePool.new()
 		pool.name = "Pool_" + type
-		# El Gusano es anterior a T6: su escena sigue en scenes/ (la usa main.tscn).
+		# The Worm predates T6: its scene stays in scenes/ (main.tscn uses it).
 		var path := "res://scenes/worm.tscn" if type == "worm" else "res://scenes/enemies/%s.tscn" % type
 		pool.escena = load(path)
 		pool.tamano = POR_TIPO
 		add_child(pool)
 		_pools[type] = pool
-	# El boss se instancia directamente (desarrollo; T7 decidirá pool_).
+	# The boss is instantiated directly (development; T7 will decide pool_).
 	_boss = load("res://scenes/enemies/kernel_corrupt.tscn").instantiate()
 	_boss.global_position = Vector2(90.0, 50.0)
 	add_child(_boss)
-	await get_tree().process_frame # los pools ya instanciaron sus copias
+	await get_tree().process_frame # the pools already instantiated their copies
 	for type in _pools:
 		for i in INICIALES_POR_TIPO:
 			_spaunear(type)
@@ -58,9 +58,9 @@ func _process(delta: float) -> void:
 		for i in 4:
 			_spaunear(type)
 	if _lote % 3 == 0:
-		_spaunear("trojan", true) # demo de miniboss élite
+		_spaunear("trojan", true) # elite miniboss demo
 
-## Saca un node del pool y lo configura con las ESTADISTICAS del type.
+## Takes a node from the pool and configures it with the type's ESTADISTICAS.
 func _spaunear(type: String, elite := false) -> void:
 	var pool: NodePool = _pools.get(type)
 	if pool == null or pool.active >= pool.total:
@@ -80,7 +80,7 @@ func _spaunear(type: String, elite := false) -> void:
 		"elite": elite,
 	})
 
-## Posición fuera del player, en ring alrededor (como el spawner real).
+## Position away from the player, in a ring around (like the real spawner).
 func _pos_aleatoria() -> Vector2:
 	var ang := _rng.randf() * TAU
 	var radius := _rng.randf_range(70.0, 130.0)

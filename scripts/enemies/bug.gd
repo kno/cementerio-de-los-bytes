@@ -1,11 +1,11 @@
 extends EnemyBase
-## Bug: veloz con zigzag errático (S1). Avanza to el player con una
-## oscilación senoidal + saltos aleatorios de dirección: difícil de acertar
-## con projectiles rectos.
+## Bug: fast with erratic zigzag (S1). Advances toward the player with a
+## sinusoidal oscillation + random direction jumps: hard to hit with
+## straight projectiles.
 
-const FREC_ZIGZAG := 9.0 # rad/s de la oscilación
-const AMPLITUD_ZIGZAG := 0.9 # rad de desvío máximo
-const P_SALTO := 0.02 # probabilidad por frame de salto errático extra
+const FREC_ZIGZAG := 9.0 # rad/s of the oscillation
+const AMPLITUD_ZIGZAG := 0.9 # rad of maximum deviation
+const P_SALTO := 0.02 # per-frame probability of an extra erratic jump
 
 const ESTADISTICAS := {"health": 16.0, "speed": 70.0, "dano_contacto": 8.0}
 

@@ -1,8 +1,8 @@
 extends EnemyBase
-## Troyano: tanque lento (S1). Mucha health, poco daño por segundo pero golpea
-## fuerte en el contacto. Silueta maciza rojo oscuro, ojos amarillos.
-## Sin comportamiento especial: hereda la persecución de EnemyBase; el spawner
-## (T7) lo usa como "muro" de las oleadas.
+## Trojan: slow tank (S1). Lots of health, low damage per second but hits
+## hard on contact. Solid dark-red silhouette, yellow eyes.
+## No special behavior: inherits the pursuit from EnemyBase; the spawner
+## (T7) uses it as the "wall" of the waves.
 
 const ESTADISTICAS := {"health": 120.0, "speed": 22.0, "dano_contacto": 16.0}
 

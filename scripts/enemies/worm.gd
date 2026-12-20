@@ -1,11 +1,11 @@
 extends EnemyBase
-## Gusano: enemy básico que persigue a SENTINEL.exe. Migra a la API común
-## de EnemyBase (T6): health, speed, daño contacto, animar walk/death
-## (desintegración), pool, rejilla espacial y flags de élite. Lo gestiona un
-## pool (NodePool): nunca se instancia ni libera en caliente.
+## Worm: basic enemy that pursues SENTINEL.exe. Migrates to the common
+## EnemyBase API (T6): health, speed, contact damage, walk/death animation
+## (disintegration), pool, spatial grid and elite flags. Managed by a pool
+## (NodePool): never instantiated or freed in hot paths.
 
-## Estadísticas base del type (los usa el spawner de T7; el spawner actual
-## pasa sus propios valores por iniciar()).
+## Base stats of the type (used by the T7 spawner; the current spawner
+## passes its own values via iniciar()).
 const ESTADISTICAS := {"health": 20.0, "speed": 40.0, "dano_contacto": 10.0}
 
 func _init() -> void:

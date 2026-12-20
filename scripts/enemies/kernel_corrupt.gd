@@ -1,21 +1,21 @@
 extends EnemyBase
-## Kernel Corrupto: boss final (T6, S2). Vida alta, fases de ataque por % de
-## health y death con secuencia propia.
+## Kernel Corrupt: final boss (T6, S2). High health, attack phases by % of
+## health and death with its own sequence.
 ##
-## Para la bar de boss (T7):
-##   max_health / health       -> health actual y máxima (heredadas de EnemyBase)
+## For the boss bar (T7):
+##   max_health / health       -> current and max health (inherited from EnemyBase)
 ##   health_fraction()       -> health / max_health (0..1)
-##   fase                  -> 1..3 (según umbrales de health)
-##   señal health_changed(health, max_health)
-##   señal fase_cambiada(fase_nueva)
-##   señal boss_dead(posicion)  -> al terminar la secuencia de death
+##   fase                  -> 1..3 (by health thresholds)
+##   signal health_changed(health, max_health)
+##   signal fase_cambiada(fase_nueva)
+##   signal boss_dead(posicion)  -> when the death sequence ends
 ##
-## Fases (por fracción de health restante):
-##   1 (> UMBRAL_FASE2): ráfagas de projectiles teledirigidos.
-##   2..3: se suman oleadas radiales y embestidas (telegrafía + carga).
-##   3 (<= UMBRAL_FASE3): furia, todo más rápido.
-## Los projectiles salen del pool interno PoolProyectiles (sin instantiate en
-## caliente). La death es una secuencia de explosiones escalonadas.
+## Phases (by remaining health fraction):
+##   1 (> UMBRAL_FASE2): bursts of homing projectiles.
+##   2..3: radial waves and charges are added (telegraph + charge).
+##   3 (<= UMBRAL_FASE3): fury, everything faster.
+## Projectiles come from the internal pool PoolProyectiles (no instantiate in
+## hot paths). Death is a sequence of staggered explosions.
 
 signal health_changed(health: float, max_health: float)
 signal fase_cambiada(fase_nueva: int)
@@ -24,8 +24,8 @@ signal boss_dead(posicion: Vector2)
 enum Embestida { NINGUNA, TELEGRAFIA, CARGA }
 
 const HEALTH_JEFE := 1500.0
-const UMBRAL_FASE2 := 0.6 # <= 60 % de health -> fase 2
-const UMBRAL_FASE3 := 0.3 # <= 30 % de health -> fase 3 (furia)
+const UMBRAL_FASE2 := 0.6 # <= 60 % health -> phase 2
+const UMBRAL_FASE3 := 0.3 # <= 30 % health -> phase 3 (fury)
 const DURACION_MUERTE_JEFE := 2.2
 const INTERVALO_RAFAGA := 1.5
 const INTERVALO_OLEADA := 2.4
@@ -35,11 +35,11 @@ const DURACION_CARGA := 0.7
 const MULT_CARGA := 3.2
 const DANO_PROYECTIL := 12.0
 const VELOCIDAD_PROYECTIL := 85.0
-const GIRO_MAXIMO := 2.6 # rad/s de los teledirigidos
+const GIRO_MAXIMO := 2.6 # rad/s of the homing projectiles
 const INTERVALO_EXPLOSION := 0.35
 
 var fase := 1
-## Pool interno de projectiles ( node PoolProyectiles de la escena).
+## Internal projectile pool (PoolProyectiles node of the scene).
 var _pool_projectiles: NodePool
 var _temporizador_rafaga := 0.0
 var _temporizador_oleada := 0.0
@@ -72,7 +72,7 @@ func reset(pos: Vector2, stats: Dictionary) -> void:
 	_pool_projectiles = get_node_or_null("PoolProyectiles")
 	health_changed.emit(health, max_health)
 
-## Fracción de health restante (0..1); la usa la bar de boss de T7.
+## Remaining health fraction (0..1); used by the T7 boss bar.
 func health_fraction() -> float:
 	return health / max_health if max_health > 0.0 else 0.0
 
@@ -81,7 +81,7 @@ func receive_dano(cantidad: float, critico := false) -> bool:
 	if murio:
 		return true
 	health_changed.emit(health, max_health)
-	# Transición de fase por % de health (solo to peor).
+	# Phase transition by % of health (only toward worse).
 	var fraccion := health_fraction()
 	var fase_nueva := 1
 	if fraccion <= UMBRAL_FASE3:
@@ -99,18 +99,18 @@ func _actuar(delta: float) -> void:
 	_temporizador_oleada -= delta
 	_temporizador_embestida -= delta
 	match fase:
-		1: # ráfagas de projectiles teledirigidos
+		1: # bursts of homing projectiles
 			if _temporizador_rafaga <= 0.0:
 				_temporizador_rafaga = INTERVALO_RAFAGA
 				_disparar(3, false)
-		2: # oleadas radiales + embestidas
+		2: # radial waves + charges
 			if _temporizador_rafaga <= 0.0:
 				_temporizador_rafaga = INTERVALO_RAFAGA * 0.85
 				_disparar(8, true)
 			if _temporizador_embestida <= 0.0:
 				_temporizador_embestida = INTERVALO_EMBESTIDA
 				_iniciar_embestida()
-		3: # furia: ráfagas + oleadas + embestidas, todo más rápido
+		3: # fury: bursts + waves + charges, everything faster
 			if _temporizador_rafaga <= 0.0:
 				_temporizador_rafaga = INTERVALO_RAFAGA * 0.6
 				_disparar(4, false)
@@ -128,11 +128,11 @@ func _iniciar_embestida() -> void:
 
 func _mover(_delta: float) -> void:
 	if _estado_embestida == Embestida.NINGUNA:
-		super._mover(_delta) # persecución lenta
+		super._mover(_delta) # slow pursuit
 		return
 	if _estado_embestida == Embestida.TELEGRAFIA:
 		_t_embestida -= _delta
-		_sprite.modulate = Color(1.0, 0.5, 0.5) # notice de embestida
+		_sprite.modulate = Color(1.0, 0.5, 0.5) # charge notice
 		if _t_embestida <= 0.0:
 			_estado_embestida = Embestida.CARGA
 			_t_embestida = DURACION_CARGA
@@ -153,8 +153,8 @@ func _direccion_to_player() -> Vector2:
 			return d.normalized()
 	return Vector2.RIGHT
 
-## Dispara projectiles desde el pool interno. `radial`: oleada en círculo
-## (vuelo recto); si no, ráfaga teledirigida to el player.
+## Fires projectiles from the internal pool. `radial`: circular wave
+## (straight flight); otherwise a homing burst toward the player.
 func _disparar(cantidad: int, radial: bool) -> void:
 	if _pool_projectiles == null:
 		return
@@ -162,7 +162,7 @@ func _disparar(cantidad: int, radial: bool) -> void:
 	for i in cantidad:
 		var p = _pool_projectiles.request()
 		if p == null:
-			return # pool agotado: sin instantiate en caliente
+			return # pool exhausted: no instantiate in hot paths
 		var dir: Vector2
 		if radial:
 			dir = Vector2.from_angle(TAU * float(i) / float(cantidad))
@@ -172,7 +172,7 @@ func _disparar(cantidad: int, radial: bool) -> void:
 				VELOCIDAD_PROYECTIL, 0.0 if radial else GIRO_MAXIMO, _pool_projectiles)
 	AudioManager.play_sfx("boss_shot", 3)
 
-# --- Muerte con secuencia: explosiones escalonadas + señal boss_dead --------
+# --- Death with sequence: staggered explosions + boss_dead signal --------
 
 func _morir_extra() -> void:
 	_audio_rugido()
@@ -182,7 +182,7 @@ func _durante_death(delta: float) -> void:
 	_temporizador_explosion -= delta
 	if _temporizador_explosion <= 0.0:
 		_temporizador_explosion = INTERVALO_EXPLOSION
-		# Explosión escalonada: ráfaga de partículas con offset aleatorio.
+		# Staggered explosion: particle burst with random offset.
 		_particulas.position = Vector2(_rng.randf_range(-9.0, 9.0), _rng.randf_range(-9.0, 9.0))
 		_particulas.amount = 30
 		_particulas.initial_velocity_max = 95.0

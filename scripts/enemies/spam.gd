@@ -1,7 +1,7 @@
 extends EnemyBase
-## Spam: enjambre rápido (S1). Poca health y muy rápida; aparece en grupos
-## (el spawner de T7 la spawnea en lotes). Sin comportamiento especial:
-## hereda la persecución de EnemyBase.
+## Spam: fast swarm (S1). Low health and very fast; appears in groups
+## (the T7 spawner spawns it in batches). No special behavior:
+## inherits the pursuit from EnemyBase.
 
 const ESTADISTICAS := {"health": 8.0, "speed": 85.0, "dano_contacto": 6.0}
 
