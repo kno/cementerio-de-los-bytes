@@ -1,14 +1,14 @@
-# Cementerio de los Bytes — Mejora UX del panel de nivel (Fase 2)
-Proyecto en /Volumes/Externo/survivor. Reporte del usuario en ejecución real tras el bugfix de orientación.
+# Graveyard of Bytes — Level panel UX improvement (Phase 2)
+Project at /Volumes/Externo/survivor. User report in real execution after the orientation bugfix.
 
 ## Specs
-- S1: (usuario, literal) "Antes de seguir hay que mejorar las pantallas de las nuevas armas para que se expliquen." Las tarjetas del panel deben mostrar una descripción clara de qué hace cada arma/pasivo (efecto y número relevante), no solo el nombre.
-- S2: (usuario, literal) "la mecánica no es muy buena porque salen, cuando termines un nivel salen varias ventanas que se superponen." Diagnóstico del orquestador: (a) las tarjetas tweenean `position:y` dentro de un VBoxContainer, y en Godot 4 el Container fuerza su propio layout: el tween pelea con el contenedor y las tarjetas se solapan/parpadean; (b) `_mostrar_tarjetas()` hace `queue_free()` de las tarjetas viejas (se liberan al final de frame) y añade las nuevas de inmediato → una frame con tarjetas viejas y nuevas a la vez. Además debe garantizarse que NUNCA haya más de una ventana visible (subidas encadenadas = una tras otra).
-- S3: (usuario, literal) "Lo ideal sería que te diese a elegir entre distintos tipos de opciones para ganar esas armas o subir esos pasivos o lo que sea." El sorteo de 3 opciones debe dar VARIEDAD de tipos: cuando haya al menos 2 categorías distintas disponibles (arma nueva, mejora de arma equipada, pasivo nuevo, mejora de pasivo equipada, evolución), las 3 opciones salían de categorías distintas; solo si no hay bastante variedad se rellena con repeticiones. Determinista por semilla (mantiene S7 de fase 2).
-- S4: Textos nuevos con tr() es/en; datos de descripción en los Resources (WeaponData/PassiveData), no hardcodeados en la UI.
+- S1: (user, literal) "Before continuing the new weapon screens must be improved so they explain themselves." The panel cards must show a clear description of what each weapon/passive does (effect and relevant number), not just the name.
+- S2: (user, literal) "the mechanic is not very good because they come out, when you finish a level several windows come out that overlap." Orchestrator diagnosis: (a) the cards tween `position:y` inside a VBoxContainer, and in Godot 4 the Container forces its own layout: the tween fights with the container and the cards overlap/flicker; (b) `_mostrar_tarjetas()` does `queue_free()` of the old cards (they are freed at the end of the frame) and adds the new ones immediately → one frame with old and new cards at once. Also it must be guaranteed that there is NEVER more than one visible window (chained level-ups = one after another).
+- S3: (user, literal) "Ideally it would give you to choose between different types of options to gain those weapons or upgrade those passives or whatever." The draw of 3 options must give VARIETY of types: when there are at least 2 distinct categories available (new weapon, upgrade of equipped weapon, new passive, upgrade of equipped passive, evolution), the 3 options came from different categories; only if there is not enough variety it is filled with repeats. Deterministic by seed (keeps phase 2 S7).
+- S4: New texts with tr() es/en; description data in the Resources (WeaponData/PassiveData), not hardcoded in the UI.
 
 ## Tasks
-- T5 (S1-S4): UX del panel (descripciones, anti-solapamiento, sorteo variado). Route: gentle-ai-worker. Commit: pendiente. Estado: hecho y verificado (spot-check orquestador 3/3 CHECK OK, --quit-after limpio). Descripciones es/en en Resources, tarjetas sin tween de position (solo modulate), tarjetas viejas retiradas con remove_child inmediato, sorteo por categorías distintas (determinista), SEMILLA_FIJA de test 12345→54321 (la anterior sesgaba la secuencia de aceptación automática sin pasivos; solo afecta al check headless).
+- T5 (S1-S4): panel UX (descriptions, anti-overlap, varied draw). Route: gentle-ai-worker. Commit: pending. Status: done and verified (orchestrator spot-check 3/3 CHECK OK, --quit-after clean). es/en descriptions in Resources, cards without position tween (only modulate), old cards retired with immediate remove_child, draw by distinct categories (deterministic), test SEMILLA_FIJA 12345→54321 (the previous one biased the automatic acceptance sequence without passives; only affects the headless check).
 
 ## Log
-L1: reporte del usuario (S1-S3 literales).
+L1: user report (S1-S3 literals).

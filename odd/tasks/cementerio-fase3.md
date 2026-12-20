@@ -1,24 +1,24 @@
-# Cementerio de los Bytes — Fase 3: Campaña por etapas, enemigos, eventos y jefe
-Proyecto en /Volumes/Externo/survivor. Fase 3 de 6. Estructura elegida por el usuario (FASES.md "Decisión de diseño: campaña por etapas"): 5 etapas ~8-10 min, tabla de oleadas authored, curva fija no adaptativa.
+# Graveyard of Bytes — Phase 3: Stage-based campaign, enemies, events and boss
+Project at /Volumes/Externo/survivor. Phase 3 of 6. Structure chosen by the user (FASES.md "Design decision: stage-based campaign"): 5 stages ~8-10 min, authored wave table, fixed non-adaptive curve.
 
 ## Specs
-- S1: Enemigos nuevos además del Gusano: **Troyano** (tanque lento), **Popup** (aparece/desaparece, bloquea espacio o explota al morir), **Spam** (enjambre rápido, many), **Bug** (errático/zigzag, rápido), **Ransomware** (élite:-resistant, dropa cripto-bits/cofre). Cada uno: silueta y color distintos legibles con 300 en pantalla, animación caminar (≥4 frames) y muerte (desintegración), comportamiento distinto, usa el pooling/spatial grid existentes.
-- S2: Jefe final **Kernel Corrupto**: barra de jefe, fases de ataque (≥2), projectiles/patrones, muerte con secuencia propia; minibosses por etapa (Ransomware, enjambre Troyano, Popup gigante/Spam, Bug royal) reutilizando los mismos enemigos con flags de élite.
-- S3: Eventos aleatorios guionizados por tabla: **Pantallazo azul** (invierte/altera spawns o pantalla azul breve con efecto), **Lluvia de popups** (lluvia de Popup desde arriba), **Sobrecarga** (oleada rápida de Bug/Spam con aviso). Aviso visual+sonoro (subtítulos), efectos desactivables vía ajustes existentes.
-- S4: Objetos en suelo: **Backup** (cura %), **Defrag** (limpia/empuja enemigos cercanos o otorga XP bonus), **Formatear** (daño en área alrededor del jugador). Spawn por oleada/tiempo.
-- S5: Maldición **Nivel de infección**: medidor que sube con el tiempo/eventos/muerte de élites y penaliza (p.ej. más spawns o menos XP); visible en HUD; se resetea por etapa.
-- S6: **StageData** (Resource .tres) por etapa: nombre, mapa/tileset, tabla de oleadas (tramos de minuto: roster, densidad mínima, intervalo spawn, eventos guionizados, miniboss/jefe), multiplicador de stats de enemigo, duración. 5 etapas: Placa Base, Disco Duro, Nube, Placa Base sector corrupto, Núcleo del Sistema (Kernel Corrupto).
-- S7: Spawner lee StageData (sustituye oleadas hardcoded); dificultad por etapa = multiplicador + roster.
-- S8: Flujo completo: menú mínimo → selección de etapa (desbloqueo progresivo, guardado en SaveManager) → partida → victoria (jefe/miniboss muerto o tiempo) / derrota → pantalla de resultados con estadísticas → siguiente etapa o reintento.
-- S9: Sprites placeholder pixel art coherentes con paleta (generados, documentados en ASSETS.md); sfx placeholder nuevos documentados en AUDIO.md; textos tr() es/en.
-- S10: Rendimiento: 300+ enemigos con los 6 tipos + jefe en móvil; pooling extendido a todos los enemigos y proyectiles de jefe; check headless con partida de etapa completa verde.
+- S1: New enemies besides Worm: **Trojan** (slow tank), **Popup** (appears/disappears, blocks space or explodes on death), **Spam** (fast swarm, many), **Bug** (erratic/zigzag, fast), **Ransomware** (elite:resistant, drops crypto-bits/chest). Each one: distinct silhouette and color legible with 300 on screen, walk animation (≥4 frames) and death (disintegration), distinct behavior, uses the existing pooling/spatial grid.
+- S2: Final boss **Corrupt Kernel**: boss bar, attack phases (≥2), projectiles/patterns, death with its own sequence; minibosses per stage (Ransomware, Trojan swarm, giant Popup/Spam, Bug royal) reusing the same enemies with elite flags.
+- S3: Table-driven scripted random events: **Blue screen** (inverts/alters spawns or brief blue screen with effect), **Popup rain** (Popup rain from above), **Overload** (quick wave of Bug/Spam with warning). Visual+sound warning (subtitles), effects disableable via existing settings.
+- S4: Ground items: **Backup** (% heal), **Defrag** (cleanses/pushes nearby enemies or grants bonus XP), **Format** (area damage around the player). Spawn by wave/time.
+- S5: Curse **Infection level**: gauge that rises with time/events/elite deaths and penalizes (e.g. more spawns or less XP); visible in HUD; resets per stage.
+- S6: **StageData** (Resource .tres) per stage: name, map/tileset, wave table (minute bands: roster, min density, spawn interval, scripted events, miniboss/boss), enemy stat multiplier, duration. 5 stages: Mainboard, Hard Disk, Cloud, Mainboard corrupt sector, System Core (Corrupt Kernel).
+- S7: Spawner reads StageData (replaces hardcoded waves); difficulty per stage = multiplier + roster.
+- S8: Full flow: minimal menu → stage selection (progressive unlock, saved in SaveManager) → run → victory (boss/miniboss dead or time) / defeat → results screen with stats → next stage or retry.
+- S9: Pixel art placeholder sprites coherent with the palette (generated, documented in ASSETS.md); new placeholder sfx documented in AUDIO.md; texts tr() es/en.
+- S10: Performance: 300+ enemies with the 6 types + boss on mobile; pooling extended to all enemies and boss projectiles; headless check with full stage run green.
 
 ## Tasks
-- T6 (S1, S2, S9-parcial): enemigos, élites y jefe. Route: gentle-ai-worker. Commit: pendiente. Estado: hecho y verificado (spot-check orquestador CHECK OK; EnemyBase + 5 enemigos + Kernel Corrupto 3 fases + test_arena).
-- T7 (S6, S7, S8, S9): StageData, spawner por tabla, 5 etapas, flujo y resultados. Depende de T6. Route: gentle-ai-worker. Commit: pendiente. Estado: hecho y verificado (spot-check CHECK OK; menú→selección→partida→resultados, barra de jefe, cripto-bits; basura placa_corrupta.tres eliminada en T8).
-- T8 (S3, S4, S5, S10): eventos, objetos, infección y rendimiento. Depende de T7. Route: gentle-ai-worker. Commit: pendiente. Estado: hecho y verificado (spot-check 2/2 CHECK OK; ~145 FPS headless con 320/320 enemigos). Regla de infección: sube +0.05/s, +8/evento, +5/muerte élite; baja con Backup(-20)/Defrag(-10); penaliza solo con +spawn rate (hasta +50 %). Pendiente manual en ventana real: legibilidad del glitch y pulso de objetos.
+- T6 (S1, S2, S9-partial): enemies, elites and boss. Route: gentle-ai-worker. Commit: pending. Status: done and verified (orchestrator spot-check CHECK OK; EnemyBase + 5 enemies + Corrupt Kernel 3 phases + test_arena).
+- T7 (S6, S7, S8, S9): StageData, table spawner, 5 stages, flow and results. Depends on T6. Route: gentle-ai-worker. Commit: pending. Status: done and verified (spot-check CHECK OK; menu→selection→run→results, boss bar, crypto-bits; placa_corrupta.tres garbage removed in T8).
+- T8 (S3, S4, S5, S10): events, items, infection and performance. Depends on T7. Route: gentle-ai-worker. Commit: pending. Status: done and verified (spot-check 2/2 CHECK OK; ~145 FPS headless with 320/320 enemies). Infection rule: rises +0.05/s, +8/event, +5/elite death; decreases with Backup(-20)/Defrag(-10); penalizes only with +spawn rate (up to +50 %). Manual pending in real window: readability of the glitch and item pulse.
 
 ## Log
-L1: brief original (cementerio-fase1.md).
-L2: decisión campaña por etapas (FASES.md + cementerio-diseno).
-L3: usuario confirma "Sí, arranca Fase 3".
+L1: original brief (cementerio-fase1.md).
+L2: stage campaign decision (FASES.md + cementerio-diseno).
+L3: user confirms "Yes, start Phase 3".

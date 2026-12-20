@@ -1,19 +1,19 @@
-# Cementerio de los Bytes — Fase 2 (Godot 4.8, GDScript)
-Proyecto en /Volumes/Externo/survivor. Fase 2 de 6 (ver FASES.md). El brief completo original está en odd/tasks/cementerio-fase1.md (Log L1). Fases 1 hecha; 3-6 NO se tocan.
+# Graveyard of Bytes — Phase 2 (Godot 4.8, GDScript)
+Project at /Volumes/Externo/survivor. Phase 2 of 6 (see FASES.md). The full original brief is in odd/tasks/cementerio-fase1.md (Log L1). Phase 1 done; 3-6 NOT touched.
 
 ## Specs
-- S1: Subida de nivel con panel "Actualización disponible" (estética ventana de sistema retro): ofrece exactamente 3 opciones de mejora (arma nueva o subida de arma/pasivo existente, o pasivo nuevo), con tarjetas que entran escalonadas (Tween). Botones: Reintentar (nuevas 3 opciones), Poner en cuarentena (excluye esa opción de sorteos futuros de esta partida), Omitir (sube nivel sin mejora). El juego se pausa mientras el panel está abierto.
-- S2: Armas con 5 niveles de dato en Resources (.tres con WeaponData): Ping.exe (hecha), Firewall.dll (anillo/daño alrededor), Pulso EMP (onda expansiva que aturde/daña en área), Scan_Beam (rayo/beam continuo o ráfaga al enemigo más lejano/cercano), Antivirus_Drone (dron orbital que dispara), Sudo_Strike (strike direccional potente con enfriamiento). Cada arma: daño, cadencia, proyectiles, penetración, velocidad, radio/forma según aplique, crítico; 5 niveles con escalamiento y nombre/cambio de aspecto por nivel.
-- S3: Pasivos (Resources): RAM extra (+vida máx), CPU Overclock (+cadencia/velocidad de proyectil), SSD (+radio de recogida/imán), Ventilador (+proyectiles o reducción de enfriamiento), Cable USB (+proyectiles/penetración), Fuente de poder (+daño). Con nivel (p.ej. 5) y efecto acumulativo aplicado a las estadísticas del jugador/armas.
-- S4: Evoluciones (Resources): Ping_of_Death (Ping.exe + Fuente de poder), Great_Firewall (Firewall.dll + RAM extra), Blackout (Pulso EMP + Ventilador), Deep_Scan (Scan_Beam + SSD). Al alcanzar arma y pasivo requeridos en nivel máximo, la siguiente subida de nivel ofrece la evolución en vez de opciones normales; evolución reemplaza al arma base.
-- S5: Pooling extendido: proyectiles de todas las armas y partÍCulas usan pool (pool_nodos existente o MultiMesh para grandes volúmenes); la rejilla espacial se usa para todas las consultas arma↔enemigo; sin instantiate/free en caliente; sin asignaciones por frame en bucles calientes.
-- S6: HUD con iconos de armas y pasivos con nivel; números de daño para todos los tipos; sfx de disparo por arma (nombres nuevos documentados en AUDIO.md con placeholders generados si no existen).
-- S7: Reglas de sorteo deterministas por semilla guardada en GameState (para Reintentar y pruebas): 3 opciones distintas, sin duplicados, respetando cuarentena.
-- S8: Todo texto con tr() es/en.
+- S1: Level-up with "Update available" panel (retro system window aesthetic): offers exactly 3 upgrade options (new weapon or upgrade of an existing weapon/passive, or new passive), with cards that enter staggered (Tween). Buttons: Retry (3 new options), Quarantine (excludes that option from future draws of this run), Skip (levels up without upgrade). The game pauses while the panel is open.
+- S2: Weapons with 5 data levels in Resources (.tres with WeaponData): Ping.exe (done), Firewall.dll (ring/damage around), Pulso EMP (expanding wave that stuns/damages in area), Scan_Beam (ray/beam continuous or burst at the farthest/nearest enemy), Antivirus_Drone (orbital drone that shoots), Sudo_Strike (powerful directional strike with cooldown). Each weapon: damage, rate, projectiles, piercing, speed, radius/shape as applicable, crit; 5 levels with scaling and name/aspect change per level.
+- S3: Passives (Resources): RAM extra (+max HP), CPU Overclock (+rate/projectile speed), SSD (+pickup radius/magnet), Cooling Fan (+projectiles or cooldown reduction), USB Cable (+projectiles/piercing), Power Supply (+damage). With level (e.g. 5) and cumulative effect applied to player/weapon stats.
+- S4: Evolutions (Resources): Ping_of_Death (Ping.exe + Power Supply), Great_Firewall (Firewall.dll + RAM extra), Blackout (Pulso EMP + Cooling Fan), Deep_Scan (Scan_Beam + SSD). When the required weapon and passive reach max level, the next level-up offers the evolution instead of normal options; the evolution replaces the base weapon.
+- S5: Extended pooling: projectiles of all weapons and particles use a pool (existing pool_nodos or MultiMesh for large volumes); the spatial grid is used for all weapon↔enemy queries; no instantiate/free at runtime; no per-frame allocations in hot loops.
+- S6: HUD with weapon and passive icons with level; damage numbers for all types; shoot sfx per weapon (new names documented in AUDIO.md with generated placeholders if they do not exist).
+- S7: Deterministic draw rules by seed saved in GameState (for Retry and tests): 3 distinct options, no duplicates, respecting quarantine.
+- S8: All text with tr() es/en.
 
 ## Tasks
-- T3 (S1-S7): todo el gameplay de Fase 2 (unidades relacionadas, mismo writer). Route: gentle-ai-worker. Commit: pendiente. Estado: hecho y verificado (orquestador, 2026-06). Hallazgo del spot-check: simulación del check no determinista (~1/3 fallos "arsenal sin pasivos"); corregido sembrando los RNG del mundo desde la semilla de partida (grupo "mundo"); check GREEN 3/3 orquestador, 10/10 worker con semilla fija.
+- T3 (S1-S7): all Phase 2 gameplay (related units, same writer). Route: gentle-ai-worker. Commit: pending. Status: done and verified (orchestrator, 2026-06). Spot-check finding: check simulation not deterministic (~1/3 failures "arsenal without passives"); fixed by seeding the world RNGs from the run seed ("mundo" group); check GREEN 3/3 orchestrator, 10/10 worker with fixed seed.
 
 ## Log
-L1: brief original (ver cementerio-fase1.md).
-L2: Fase 2 autorizada por el usuario ("vamos con la siguiente fase"); además pidió documentar todas las fases (hecho en FASES.md).
+L1: original brief (see cementerio-fase1.md).
+L2: Phase 2 authorized by the user ("let's go with the next phase"); it also asked to document all phases (done in FASES.md).

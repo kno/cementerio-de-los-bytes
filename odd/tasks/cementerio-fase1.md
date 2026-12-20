@@ -1,25 +1,25 @@
-# Cementerio de los Bytes — Fase 1 (Godot 4.8, GDScript)
-Proyecto en /Volumes/Externo/survivor. Fase 1 de 6 del brief original (ver L1). Fases 2-6 NO se tocan.
+# Graveyard of Bytes — Phase 1 (Godot 4.8, GDScript)
+Project at /Volumes/Externo/survivor. Phase 1 of 6 of the original brief (see L1). Phases 2-6 are NOT touched.
 
 ## Specs
-- S1: Proyecto Godot 4.x, renderer "Compatibility", stretch mode `canvas_items`, aspect `expand`, orientación vertical y horizontal, zonas seguras (notch) en móvil. Estilo elegido: PIXEL ART, resolución base 320x180, escalado entero, filtro nearest, coherente en todo el juego.
-- S2: Paleta fija (máx. 16 colores) en un recurso `Palette` (fondo #0B0F1A, verde #39FF14, cian #00E5FF, magenta #FF2BD6, amarillo #FFD400, rojo #FF3B30) usada siempre; un único Theme `.tres` global (fuentes, colores, botón normal/hover/pressed/disabled/focus, paneles, barras, tooltips). Fuentes libres (VT323 o Press Start 2P + una legible); si no se pueden descargar, documentarlo y usar fallback.
-- S3: Estructura de carpetas ordenada: assets/sprites, tilesets, ui, fx, audio; scenes/, scripts/, resources/. Escenas modulares, señales, datos en Resources, código comentado en español.
-- S4: Autoloads: GameState, SaveManager (user:// con FileAccess), AudioManager, UIManager. Detección de plataforma con OS.has_feature.
-- S5: Controles: teclado WASD/flechas, mando y joystick virtual táctil FLOTANTE (aparece donde se toca; sólo en móvil/touch). Objetivos táctiles mínimo 48 px.
-- S6: AudioManager con buses Master, Música, SFX, UI; sliders guardados (la UI de Opciones completa es fase posterior, pero API y guardado de volúmenes sí); SFX con variación de tono y varias versiones, límite de voces y prioridad; en web iniciar audio tras primer toque/clic. Placeholders de audio generados + AUDIO.md.
-- S7: Jugador SENTINEL.exe con sprite provisional (idle, correr, daño; mín. 4 frames cada una) generado coherente con paleta; ASSETS.md con tamaño/formato/nombre de cada archivo.
-- S8: UN enemigo (Gusano) con caminar (≥4 frames) y muerte (desintegración/glitch), persecución al jugador, usando object pooling desde el inicio (sin instanciar/liberar en caliente) y rejilla espacial.
-- S9: Arma Ping.exe (datos en Resource) con proyectil, estela/brillo, auto-apuntado al enemigo más cercano; números de daño con fuente pixel (normal/crítico/curación).
-- S10: Bytes (gemas de XP) soltados por enemigos, recogida con imán, tono que sube al encadenar; barra de XP y nivel; HUD mínimo: vida, XP, barra de escaneo (0-100 % en 15 min), bajas. Subida de nivel completa NO (fase 2); basta señal `level_up`.
-- S11: Textos vía TranslationServer (es/en) desde el inicio; ES por defecto.
-- S12: Escena principal jugable: menú mínimo/splash opcional → partida con fondo Placa Base provisional. Debe abrir y ejecutar sin errores con `godot --headless --quit-after`.
+- S1: Godot 4.x project, "Compatibility" renderer, stretch mode `canvas_items`, aspect `expand`, vertical and horizontal orientation, safe areas (notch) on mobile. Chosen style: PIXEL ART, base resolution 320x180, integer scaling, nearest filter, coherent across the whole game.
+- S2: Fixed palette (max 16 colors) in a `Palette` resource (background #0B0F1A, green #39FF14, cyan #00E5FF, magenta #FF2BD6, yellow #FFD400, red #FF3B30) always used; a single global Theme `.tres` (fonts, colors, button normal/hover/pressed/disabled/focus, panels, bars, tooltips). Free fonts (VT323 or Press Start 2P + one legible); if they cannot be downloaded, document it and use a fallback.
+- S3: Ordered folder structure: assets/sprites, tilesets, ui, fx, audio; scenes/, scripts/, resources/. Modular scenes, signals, data in Resources, code commented in Spanish.
+- S4: Autoloads: GameState, SaveManager (user:// with FileAccess), AudioManager, UIManager. Platform detection with OS.has_feature.
+- S5: Controls: keyboard WASD/arrows, gamepad and FLOTANT touch virtual joystick (appears where it is touched; only on mobile/touch). Touch targets minimum 48 px.
+- S6: AudioManager with Master, Música, SFX, UI buses; sliders saved (the full Options UI is a later phase, but the API and volume saving do happen); SFX with pitch variation and several versions, voice limit and priority; on web start audio after first touch/click. Generated audio placeholders + AUDIO.md.
+- S7: Player SENTINEL.exe with provisional sprite (idle, run, damage; min 4 frames each) generated coherent with the palette; ASSETS.md with size/format/name of each file.
+- S8: ONE enemy (Worm) with walk (≥4 frames) and death (disintegration/glitch), chasing the player, using object pooling from the start (no instantiate/free at runtime) and spatial grid.
+- S9: Ping.exe weapon (data in Resource) with projectile, trail/glow, auto-aim at the nearest enemy; damage numbers with pixel font (normal/crit/heal).
+- S10: Bytes (XP gems) dropped by enemies, picked up with magnet, pitch that rises when chaining; XP bar and level; minimal HUD: health, XP, scan bar (0-100 % in 15 min), kills. Full level-up NO (phase 2); the `level_up` signal suffices.
+- S11: Texts via TranslationServer (es/en) from the start; ES by default.
+- S12: Main playable scene: minimal menu/optional splash → run with provisional Mainboard background. It must open and run without errors with `godot --headless --quit-after`.
 
 ## Tasks
-- T1 (S1-S4, S6, S7 assets/audio, S11): esqueleto, paleta, Theme, autoloads, AudioManager, assets y audio provisionales generados por script, ASSETS.md, AUDIO.md, CREDITS.md. Route: gentle-ai-worker. Commit: pendiente (sin repo propio). Estado: hecho; check_project GREEN (orquestador, 2026-06).
-- T2 (S5, S7-S10, S12): jugador, joystick, Gusano con pooling, Ping.exe, bytes/XP, HUD, escena principal. Depende de T1. Route: gentle-ai-worker. Commit: pendiente. Estado: hecho; spot-check GREEN: simulación 900 s → escaneo 100 %, bajas 154, nivel 7, pool máx 320/320, ~145 FPS headless con ≥250 enemigos. Pendiente manual en móvil: joystick táctil; audio real no probado en headless.
+- T1 (S1-S4, S6, S7 assets/audio, S11): skeleton, palette, Theme, autoloads, AudioManager, provisional generated assets and audio, ASSETS.md, AUDIO.md, CREDITS.md. Route: gentle-ai-worker. Commit: pending (no own repo). Status: done; check_project GREEN (orchestrator, 2026-06).
+- T2 (S5, S7-S10, S12): player, joystick, Worm with pooling, Ping.exe, bytes/XP, HUD, main scene. Depends on T1. Route: gentle-ai-worker. Commit: pending. Status: done; spot-check GREEN: 900 s simulation → scan 100 %, 154 kills, level 7, max pool 320/320, ~145 FPS headless with ≥250 enemies. Manual pending on mobile: touch joystick; real audio not tested in headless.
 
 ## Log
-L1: (brief completo del usuario, "Cementerio de los Bytes", 6 fases con confirmación entre cada una; texto íntegro en la conversación original, secciones MULTIPLATAFORMA, PREMISA, DIRECCIÓN ARTÍSTICA, UI/UX, MÚSICA Y SONIDO, JUEGO, ARQUITECTURA, ENTREGA POR FASES).
-L2: Decisiones del orquestador: pixel art 320x180; el directorio /Volumes/Externo/survivor no tiene repo git propio (el repo detectado es la raíz del volumen), no se hacen commits hasta decidir.
-L3: Fase 1 terminada y verificada por el orquestador. Falta confirmación del usuario para pasar a Fase 2.
+L1: (full user brief, "Cementerio de los Bytes", 6 phases with confirmation between each; full text in the original conversation, sections MULTIPLATAFORMA, PREMISA, DIRECCIÓN ARTÍSTICA, UI/UX, MÚSICA Y SONIDO, JUEGO, ARQUITECTURA, ENTREGA POR FASES).
+L2: Orchestrator decisions: pixel art 320x180; the /Volumes/Externo/survivor directory has no own git repo (the detected repo is the volume root), no commits are made until decided.
+L3: Phase 1 finished and verified by the orchestrator. User confirmation missing to move to Phase 2.

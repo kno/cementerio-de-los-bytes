@@ -1,15 +1,15 @@
-# Cementerio de los Bytes — Bugfix playtest: dirección fantasma, laser, fondo infinito, jefes
-Proyecto en /Volumes/Externo/survivor. Reporte del usuario en ejecución real (navegador).
+# Graveyard of Bytes — Playtest bugfix: ghost direction, laser, infinite background, bosses
+Project at /Volumes/Externo/survivor. User report in real execution (browser).
 
 ## Specs
-- S1: (usuario, literal) "después de hacer elegido una mejora, el jugador sigue avanzando en la última dirección que avanzaba." Causa probable: la dirección del joystick (táctil o ratón-web) persiste al abrir/cerrar el panel de nivel; al reanudar el jugador sigue moviéndose. Fix: al abrir el panel, resetear dirección del jugador y estado del joystick (incluido _activo_ratón en web, porque el botón soltado durante la pausa no llega); exigir toque nuevo para moverse.
-- S2: (usuario, literal) "cuando se lanza el laser, el origen se queda donde estaba el jugador aunque este se haya movido." El rayo Scan_Beam fija el origen al disparar. Fix: el origen del rayo debe seguir al jugador mientras el rayo está activo (o el rayo debe re-origenarse cada frame desde la posición actual del jugador).
-- S3: (usuario, literal) "se puede llegar al final del mundo pintado y continuar sin fondo." El TileMap de fondo es finito. Fix: el fondo debe seguir al jugador (re-centrar el TileMap en la posición del jugador cuantizada a la rejilla de tiles cada frame, o equivalente) para que el mundo pintado sea efectivamente infinito; incluir capas parallax si existen.
-- S4: (usuario, literal) "no he llegado a ver a un jefe, ni final ni intermedio." Investigar y arreglar: reproducción headless de la etapa placa_base con semilla fija hasta el minuto 5 (miniboss programado al minuto 4 en StageData) comprobando que el miniboss se instancia/activa REALMENTE (no solo lógica del spawner): existe nodo activo, vida>0, visible; y lo mismo del jefe kernel_corrupto en etapa nucleo al minuto 7. Si el spawn falla en la escena real (pool vacío, escena mal referenciada, elite flag, etc.), arreglarlo. Verificar también que la barra de jefe del HUD aparece.
-- S5: Tras los fixes: check headless verde con pruebas de los 4 bugs (RED antes), re-export web a dist/ (sin push; lo hace el orquestador).
+- S1: (user, literal) "after choosing an upgrade, the player keeps advancing in the last direction it was advancing." Probable cause: the joystick direction (touch or web-mouse) persists when the level panel opens/closes; on resume the player keeps moving. Fix: when the panel opens, reset the player direction and joystick state (including _activo_ratón on web, because the button released during the pause does not arrive); require a new touch to move.
+- S2: (user, literal) "when the laser is launched, the origin stays where the player was even if it has moved." The Scan_Beam ray fixes the origin when firing. Fix: the ray origin must follow the player while the ray is active (or the ray must re-origin itself every frame from the player's current position).
+- S3: (user, literal) "you can reach the end of the painted world and continue without background." The background TileMap is finite. Fix: the background must follow the player (re-center the TileMap at the player position quantized to the tile grid every frame, or equivalent) so that the painted world is effectively infinite; include parallax layers if they exist.
+- S4: (user, literal) "I haven't managed to see a boss, neither final nor intermediate." Investigate and fix: headless playback of the placa_base stage with fixed seed up to minute 5 (miniboss scheduled at minute 4 in StageData) checking that the miniboss is REALLY instantiated/activated (not just spawner logic): active node exists, HP>0, visible; and the same for the kernel_corrupto boss in the nucleo stage at minute 7. If the spawn fails in the real scene (empty pool, badly referenced scene, elite flag, etc.), fix it. Also verify that the HUD boss bar appears.
+- S5: After the fixes: green headless check with tests of the 4 bugs (RED first), web re-export to dist/ (no push; the orchestrator does it).
 
 ## Tasks
-- T10 (S1-S5): Route: gentle-ai-worker. Commit: pendiente.
+- T10 (S1-S5): Route: gentle-ai-worker. Commit: pending.
 
 ## Log
-L1: reporte del usuario (S1-S4 literales).
+L1: user report (S1-S4 literals).
