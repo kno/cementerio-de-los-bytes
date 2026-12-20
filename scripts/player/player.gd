@@ -20,6 +20,7 @@ var health := HEALTH_MAX
 var max_health := HEALTH_MAX
 ## Multiplicador del radius de imán de gems (lo fija el arsenal con SSD).
 var magnet_mult := 1.0
+var speed_mult := 1.0
 ## Gancho de prueba usado por tools/check_project.gd para simular runs.
 var invulnerable := false
 
@@ -33,6 +34,7 @@ var _estado_anim := ""
 var _rng := RandomNumberGenerator.new()
 
 func _ready() -> void:
+	_aplicar_tienda()
 	_rng.randomize()
 	max_health = HEALTH_MAX
 	health = HEALTH_MAX
@@ -77,7 +79,7 @@ func _physics_process(delta: float) -> void:
 	if not GameState.jugando():
 		return
 	var dir := _direccion()
-	velocity = dir * VELOCIDAD
+	velocity = dir * VELOCIDAD * speed_mult
 	move_and_slide()
 	_invocacion = maxf(0.0, _invocacion - delta)
 	# Daño por contacto vía rejilla espacial (sin física).
@@ -149,3 +151,15 @@ func _show_numero(pos_world: Vector2, text: String, type: String) -> void:
 	var numeros := get_tree().get_first_node_in_group("numeros")
 	if numeros != null:
 		numeros.display(pos_world, text, type)
+
+## Phase 4 T16: applies the permanent upgrades bought in the shop
+## (vida -> max_health, iman -> magnet_mult, velocidad -> speed_mult).
+func _aplicar_tienda() -> void:
+	var sm = get_node_or_null("/root/SaveManager")
+	if sm == null:
+		return
+	var lv_vida: int = sm.get_shop_level("vida")
+	max_health = HEALTH_MAX + 10.0 * float(lv_vida)
+	health = max_health
+	magnet_mult += 0.15 * float(sm.get_shop_level("iman"))
+	speed_mult += 0.05 * float(sm.get_shop_level("velocidad"))

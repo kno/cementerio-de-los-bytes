@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="ShopUpgrade" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/systems/shop_upgrade.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "dano"
+nombre_clave = "SHOP_DANO_NAME"
+descripcion_clave = "SHOP_DANO_DESC"
+costo_base = 60
+escalado = 1.6
+stat = "dano"
+max_niveles = 5

@@ -9,6 +9,7 @@ extends CanvasLayer
 ## navegables por señal en las pruebas headless.
 
 signal jugar_solicitado
+signal shop_solicitado
 signal options_solicitado
 signal salir_solicitado
 
@@ -40,9 +41,9 @@ func _ready() -> void:
 	# Ventana de consola: las 4 líneas de arranque se escriben solas (S4).
 	_consola = %ConsoleText
 	_consola.text = ""
-	_consola_text = "\n".join([
-			tr("TITLE_CONSOLA_MEM"), tr("TITLE_CONSOLA_MONTAR"),
-			tr("TITLE_CONSOLA_PROCESOS"), tr("TITLE_CONSOLA_INFECTION")])
+	var _l := [tr("TITLE_CONSOLA_MEM"), tr("TITLE_CONSOLA_MONTAR"),
+			tr("TITLE_CONSOLA_PROCESOS"), tr("TITLE_CONSOLA_INFECTION")]
+	_consola_text = "\n".join([_l[0] + " · " + _l[1], _l[2] + " · " + _l[3]])
 	# SALIR en web: el navegador no permite close la pestaña, así que el
 	# botón queda deshabilitado con el motivo visible (mock: "< SALIR (WEB)").
 	if Platform.is_web():
@@ -64,6 +65,10 @@ func _ready() -> void:
 	_consola.custom_minimum_size = Vector2(0, h)
 	_refrescar_record()
 	UIManager.apply_safe_area($Margen)
+	%ShopButton.text = tr("BTN_SHOP")
+	%ShopButton.pressed.connect(func() -> void:
+		AudioManager.play_sfx("click", 3)
+		shop_solicitado.emit())
 	%PlayButton.pressed.connect(func() -> void:
 		AudioManager.play_sfx("click", 3)
 		jugar_solicitado.emit())

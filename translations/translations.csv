@@ -115,3 +115,18 @@ BTN_SKIP_XP,OMITIR · +50 XP,SKIP · +50 XP
 CARD_NUEVO,NUEVO,NEW
 STAT_RADIUS,Radio %s,Radius %s
 STAT_PROJECTILES,Proy. %s,Proj. %s
+PANEL_SHOP_TITLE,Panel de Control,Control Panel
+BTN_SHOP,Panel de Control,Control Panel
+BTN_CLOSE,Cerrar,Close
+SHOP_CRYPTOS,Cripto-bits: %d,Crypto-bits: %d
+SHOP_LEVEL_LINE,Nivel %d/%d,Level %d/%d
+SHOP_COST,Comprar · %d,Buy · %d
+SHOP_MAX,Máximo,Max
+SHOP_VIDA_NAME,Chasis reforzado,Reinforced chassis
+SHOP_VIDA_DESC,+10 de vida máxima por nivel.,+10 max health per level.
+SHOP_DANO_NAME,Núcleo de cómputo,Compute core
+SHOP_DANO_DESC,+5 % de daño por nivel.,+5 % damage per level.
+SHOP_VELOCIDAD_NAME,Overclock de servo,Servo overclock
+SHOP_VELOCIDAD_DESC,+5 % de velocidad por nivel.,+5 % speed per level.
+SHOP_IMAN_NAME,Imán de datos,Data magnet
+SHOP_IMAN_DESC,+15 % de radio de recogida por nivel.,+15 % pickup radius per level.

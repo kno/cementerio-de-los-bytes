@@ -19,6 +19,7 @@ func _initialize() -> void:
 		await _comprobar_menu(res)
 		await _comprobar_panel(res)
 		await _comprobar_hud(res)
+		await _comprobar_shop(res)
 	if fallos == 0:
 		print("LAYOUT OK: %d resoluciones sin fallos" % RESOLUCIONES.size())
 	else:
@@ -112,4 +113,16 @@ func _comprobar_hud(res: Vector2) -> void:
 		var alto := (col as Control).get_combined_minimum_size().y
 		_exige(alto < vr.size.y * 0.25, "hud %s: ocupa %.0f%% del alto" % [str(res), alto / vr.size.y * 100.0])
 	hud.queue_free()
+	await process_frame
+
+
+func _comprobar_shop(res: Vector2) -> void:
+	var panel = load("res://scenes/ui/shop_panel.tscn").instantiate()
+	root.add_child(panel)
+	await process_frame
+	await process_frame
+	var vr := _viewport_rect()
+	var fuera := _controles_fuera(panel, vr)
+	_exige(fuera.is_empty(), "shop %s: controles fuera del viewport: %s" % [str(res), str(fuera)])
+	panel.queue_free()
 	await process_frame

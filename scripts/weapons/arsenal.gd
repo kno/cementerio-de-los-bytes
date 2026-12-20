@@ -49,6 +49,7 @@ var _acertados_tmp: Array[Node2D] = []
 var _rng := RandomNumberGenerator.new()
 
 func _ready() -> void:
+	_aplicar_tienda()
 	add_to_group("arsenal")
 	add_to_group("world")
 	_rng.randomize() # valor por defecto; la run lo siembra con seed()
@@ -389,3 +390,10 @@ func _show_numero(pos_world: Vector2, dano: float, critico: bool) -> void:
 	var numeros := get_tree().get_first_node_in_group("numeros")
 	if numeros != null:
 		numeros.display(pos_world, str(int(round(dano))), "critico" if critico else "normal")
+
+## Phase 4 T16: shop damage upgrade scales dano_mult at run start.
+func _aplicar_tienda() -> void:
+	var sm = get_node_or_null("/root/SaveManager")
+	if sm == null:
+		return
+	dano_mult *= 1.0 + 0.05 * float(sm.get_shop_level("dano"))

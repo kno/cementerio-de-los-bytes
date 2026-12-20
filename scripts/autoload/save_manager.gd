@@ -15,6 +15,7 @@ var data := {
 	"volumes": {"Master": 1.0, "Música": 0.8, "SFX": 0.8, "UI": 0.8},
 	"settings": {"locale": "es", "vibration": true, "efectos_visual": true},
 	"crypto_bits": 0,
+	"shop_levels": {},
 	"stage_unlocked": [true, false, false, false, false],
 	"best_result": [[], [], [], [], []],
 }
@@ -120,3 +121,32 @@ func _es_mejor(nuevo: Array, viejo: Array) -> bool:
 	if int(nuevo[0]) != int(viejo[0]):
 		return int(nuevo[0]) > int(viejo[0])
 	return float(nuevo[1]) < float(viejo[1])
+
+
+# --- Permanent upgrades (Phase 4, T16) -----------------------------------------
+
+## Purchased level of upgrade `id` (0 when never bought).
+func get_shop_level(id: String) -> int:
+	var arr: Dictionary = data.get("shop_levels", {})
+	return int(arr.get(id, 0))
+
+## Cost of the next level of `upgrade` for the current level.
+func shop_cost(upgrade: Resource) -> int:
+	return int(upgrade.costo_para(get_shop_level(str(upgrade.id))))
+
+## Buys one level of `upgrade` when affordable and below max; returns true
+## when the purchase happened (crypto-bits deducted and saved).
+func buy_upgrade(upgrade: Resource) -> bool:
+	var id := str(upgrade.id)
+	var lvl := get_shop_level(id)
+	if lvl >= int(upgrade.max_niveles):
+		return false
+	var costo: int = int(upgrade.costo_para(lvl))
+	if get_crypto_bits() < costo:
+		return false
+	data["crypto_bits"] = maxi(0, get_crypto_bits() - costo)
+	var arr: Dictionary = data.get("shop_levels", {})
+	arr[id] = lvl + 1
+	data["shop_levels"] = arr
+	save_data()
+	return true

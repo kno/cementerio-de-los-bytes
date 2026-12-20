@@ -2464,6 +2464,55 @@ func _simular_nucleo() -> void:
 ## analógica en el joystick y movimiento del player en la dirección esperada.
 ## (S3) El gate jugando() manhas el joystick inerte en PAUSA (panel de
 ## level) y Platform.has_touch() no revienta en headless.
+func _check_tienda() -> void:
+	print("-- Fase 4 T16: Panel de Control (tienda persistente) --")
+	var sm: Node = root.get_node_or_null("SaveManager")
+	_exige(sm != null and sm.has_method("buy_upgrade"), "SaveManager sin buy_upgrade")
+	if sm == null:
+		return
+	var up: ShopUpgrade = load("res://resources/shop/vida.tres")
+	_exige(up != null and up.id == "vida" and up.max_niveles == 5, "shop/vida.tres inválido")
+	sm.call("add_crypto_bits", 1000)
+	var bits0: int = int(sm.call("get_crypto_bits"))
+	_exige(bool(sm.call("buy_upgrade", up)), "compra con fondos falló")
+	_exige(int(sm.call("get_shop_level", "vida")) == 1, "nivel de shop no subió a 1")
+	_exige(int(sm.call("get_crypto_bits")) == bits0 - up.costo_para(0), "cripto-bits no descontados")
+	# tope de max_niveles
+	sm.call("add_crypto_bits", 100000)
+	var guard := 0
+	while int(sm.call("get_shop_level", "vida")) < up.max_niveles and guard < 10:
+		bool(sm.call("buy_upgrade", up))
+		guard += 1
+	_exige(int(sm.call("get_shop_level", "vida")) == up.max_niveles, "no se alcanzó max_niveles")
+	_exige(not bool(sm.call("buy_upgrade", up)), "compra sobre el tope debió fallar")
+	# sin fondos
+	var sm2: Node = sm
+	sm2.call("add_crypto_bits", -1000000)
+	_exige(not bool(sm2.call("buy_upgrade", load("res://resources/shop/dano.tres"))), "compra sin fondos debió fallar")
+	# persistencia: el JSON guardado lleva shop_levels
+	var f := FileAccess.open("user://save.json", FileAccess.READ)
+	_exige(f != null, "save.json ausente tras comprar")
+	if f:
+		var parsed = JSON.parse_string(f.get_as_text())
+		_exige(parsed is Dictionary and parsed.has("shop_levels") 				and int((parsed as Dictionary)["shop_levels"].get("vida", 0)) == up.max_niveles, \
+				"shop_levels no persistido en save.json")
+	# aplicación al arrancar la run: player con vida comprada
+	sm2.call("add_crypto_bits", 0)
+	sm2.set("data", (sm2.get("data") as Dictionary).duplicate(true))
+	(sm2.get("data") as Dictionary)["shop_levels"] = {"vida": 2}
+	sm2.call("save_data")
+	var player = load("res://scenes/player.tscn").instantiate()
+	root.add_child(player)
+	await process_frame
+	_exige(is_equal_approx(float(player.get("max_health")), 120.0), \
+			"player no aplicó vida de tienda (max_health=%s)" % str(player.get("max_health")))
+	player.queue_free()
+	await process_frame
+	# restaurar estado de pruebas
+	(sm2.get("data") as Dictionary)["shop_levels"] = {}
+	(sm2.get("data") as Dictionary)["crypto_bits"] = 0
+	sm2.call("save_data")
+
 func _check_tactil_web() -> void:
 	print("-- Bugfix táctil web (T9, S1-S3): grupo + entrada del joystick --")
 	# (0) Platform.has_touch() no revienta en headless y devuelve bool.

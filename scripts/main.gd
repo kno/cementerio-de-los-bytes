@@ -86,6 +86,7 @@ func _show_menu() -> void:
 	var menu = load(RUTA_MENU).instantiate()
 	_flujo.add_child(menu)
 	menu.jugar_solicitado.connect(_show_seleccion)
+	menu.shop_solicitado.connect(_show_shop)
 	menu.salir_solicitado.connect(func() -> void: get_tree().quit())
 	# Opciones: placeholder hasta la fase 6 (el menú muestra un notice propio).
 
@@ -275,3 +276,10 @@ func _seguir_background() -> void:
 			roundf(pos.y / float(tsz.y)) * float(tsz.y))
 	if mapa.position != cuantizada:
 		mapa.position = cuantizada
+
+## Phase 4 T16: Control Panel opened from the menu; returns to the menu.
+func _show_shop() -> void:
+	_limpiar_flujo()
+	var shop = load("res://scenes/ui/shop_panel.tscn").instantiate()
+	_flujo.add_child(shop)
+	shop.cerrado.connect(_show_menu)
