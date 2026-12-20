@@ -58,6 +58,15 @@ func _ready() -> void:
 		if lb != null:
 			lb.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			lb.custom_minimum_size = Vector2(0, lb.custom_minimum_size.y)
+	# Título responsivo: en canvas estrechos (móvil con escala entera) la
+	# palabra más larga del título desbordaba; el tamaño se ajusta al ancho.
+	var vw := get_viewport().get_visible_rect().size.x
+	var fs := 14
+	if vw < 200.0:
+		fs = 9
+	elif vw < 240.0:
+		fs = 11
+	%Title.add_theme_font_size_override("font_size", fs)
 	# S2 (advisor R3): the reservation is measured with the final joined
 	# text and autowrap applied: the writing effect does not move buttons.
 	_consola.text = _consola_text
