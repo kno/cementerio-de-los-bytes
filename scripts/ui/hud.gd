@@ -1,10 +1,10 @@
 extends CanvasLayer
-## HUD — UI Kit v2 "SENTINEL.EXE" (T2, S5, mock página 2): rows de estado
+## HUD — UI Kit v2 "SENTINEL.EXE" (T2, S5, mock page 2): status rows
 ## (TIME mm:ss, KILLS, SCAN %, DEF: /SECTOR-7), HEALTH x/y y XP N.x e
-## INFECTIÓN % con bars segmentadas del kit (12 px segmento / 3 px hueco),
-## bar de boss/miniboss, ranuras de weapon/passive con level (N.2, N.1,
-## VACÍO) y name. Todos los texts vía tr() y dentro de las zonas seguras
-## (notch). Los números de daño usan los colores del kit (damage_numbers).
+## INFECTION % with kit segmented bars (12 px segment / 3 px gap),
+## boss/miniboss bar, weapon/passive slots with level (N.2, N.1,
+## EMPTY) and name. All texts via tr() and inside the safe areas
+## (notch). Damage numbers use the kit colors (damage_numbers).
 
 var _bar_health: Control
 var _bar_xp: Control
@@ -26,11 +26,11 @@ var _bar_boss: ProgressBar
 var _player: Node2D
 var _arsenal: Node
 var _notice_t := 0.0
-## Jefe/miniboss active (bar superior): node + si se actualiza por señal.
+## Active boss/miniboss (top bar): node + whether it updates by signal.
 var _boss_node: Node = null
 var _boss_por_senal := false
-## Notice de infección alta (S5): sfx una vez al cruzar el umbral (histéresis
-## en 60 para no repetirlo mientras kill y sube).
+## High infection notice (S5): sfx once when crossing the threshold (hysteresis
+## of 60 so it does not repeat while kills rise).
 var _infection_alertada := false
 
 func _ready() -> void:
@@ -53,8 +53,8 @@ func _ready() -> void:
 	_bar_boss = %BossBar
 	_bar_boss.max_value = 100.0
 	_bar_boss.show_percentage = false
-	# Colores de las bars segmentadas según el significado del kit (S1: un
-	# color por significado; los fija la paleta, no la escena).
+	# Segmented bar colors per kit meaning (S1: one
+	# color per meaning; set by the palette, not the scene).
 	var palette: Palette = GameState.PALETTE
 	(_bar_health as SegmentedBar).color_relleno = palette.verde
 	(_bar_xp as SegmentedBar).color_relleno = palette.amarillo
@@ -62,20 +62,20 @@ func _ready() -> void:
 	_label_def.text = tr("HUD_DEF")
 	_label_result.visible = false
 	_notice.visible = false
-	# HUD dentro de zonas seguras (márgenes de notch/bars).
+	# HUD inside safe areas (notch/bar margins).
 	UIManager.apply_safe_area($Margen)
 	_player = get_tree().get_first_node_in_group("player")
 	GameState.level_up.connect(_on_level_up)
-	# El HUD solo existe durante la run (JUGANDO/PAUSA); se oculta en
-	# MENÚ/FIN para que sus bars no se dibujen encima de los menús.
+	# The HUD only exists during the run (JUGANDO/PAUSA); hidden in
+	# MENU/FIN so its bars are not drawn over the menus.
 	GameState.state_changed.connect(_on_state_changed)
 	_apply_visibilidad_por_estado()
 	_conectar_arsenal()
 
-## Visibilidad por estado: el HUD solo se ve durante la run. En MENÚ,
-## selección de stage y results queda hidden (bugfix pantalla de inicio
-## web: sus bars se superponían a los texts del menú). Con el panel de
-## level abierto (PAUSA) el HUD sigue visible debajo del panel.
+## Visibility per state: the HUD is only seen during the run. In MENU,
+## stage selection and results it stays hidden (web start-screen bugfix:
+## its bars overlapped the menu texts). With the level panel open
+## (PAUSA) the HUD stays visible under the panel.
 func _on_state_changed(_nuevo: int) -> void:
 	_apply_visibilidad_por_estado()
 
@@ -88,9 +88,9 @@ func _conectar_arsenal() -> void:
 		_arsenal.arsenal_cambiado.connect(_refresh_equipment)
 		_refresh_equipment()
 
-## Rehace las ranuras de weapons y passives (sólo al cambiar el arsenal):
-## icono + name + level (N.2, N.1...); si quedan huecos libres se añade
-## una ranura VACÍA (mock S5: "N.2  N.1  VACÍO").
+## Rebuilds the weapon and passive slots (only when the arsenal changes):
+## icon + name + level (N.2, N.1...); if free slots remain a EMPTY slot
+## is added (mock S5: "N.2  N.1  EMPTY").
 func _refresh_equipment() -> void:
 	if _arsenal == null or _row_weapons == null:
 		return
@@ -111,7 +111,7 @@ func _refresh_equipment() -> void:
 	if _arsenal.passives.size() < Arsenal.MAX_PASIVOS:
 		_row_passives.add_child(_ranura_vacia())
 
-## Ranura de equipamiento: icono + text (name y level) a 8 px.
+## Equipment slot: icon + text (name and level) at 8 px.
 func _ranura(icon_path: String, text: String) -> Control:
 	var caja := HBoxContainer.new()
 	caja.add_theme_constant_override("separation", 1)
@@ -128,7 +128,7 @@ func _ranura(icon_path: String, text: String) -> Control:
 	caja.add_child(label)
 	return caja
 
-## Ranura libre: hueco VACÍA del arsenal (name atenuado, sin icono).
+## Free slot: EMPTY arsenal gap (dimmed name, no icon).
 func _ranura_vacia() -> Control:
 	var label := Label.new()
 	label.text = tr("HUD_EMPTY")
@@ -153,7 +153,7 @@ func _process(delta: float) -> void:
 	if _boss_node != null and not is_instance_valid(_boss_node):
 		hide_boss() # el node murió y fue liberado por fuera
 	elif _boss_node != null and not _boss_por_senal:
-		# Miniboss sin señal health_changed: seguimiento por sondeo.
+		# Miniboss without health_changed signal: tracking by polling.
 		_update_boss(float(_boss_node.get("health")) / maxf(1.0, float(_boss_node.get("max_health"))) * 100.0)
 	if _player == null or not is_instance_valid(_player):
 		_player = get_tree().get_first_node_in_group("player")
@@ -164,13 +164,13 @@ func _process(delta: float) -> void:
 	# XP N.x + bar segmentada (S5).
 	_bar_xp.set_proption(float(GameState.xp) / float(maxi(1, GameState.xp_necesaria())))
 	_label_xp.text = "%s N.%d" % [tr("HUD_XP"), GameState.level]
-	# Estado de la run (S5): TIME mm:ss, KILLS, SCAN %, DEF.
+	# Run state (S5): TIME mm:ss, KILLS, SCAN %, DEF.
 	_label_time.text = "%s %02d:%02d" % [tr("HUD_TIME"), \
 			int(GameState.time / 60.0), int(GameState.time) % 60]
 	_label_kills.text = "%s %04d" % [tr("HUD_KILLS"), GameState.kills]
 	_label_scan.text = "%s %d%%" % [tr("HUD_SCAN"), int(round(GameState.progress_scan() * 100.0))]
-	# Nivel de infección (T8, S5): bar segmentada propia + color magenta
-	# del kit (además de la longitud, legible sin depender solo del color).
+	# Infection level (T8, S5): own segmented bar + kit magenta
+	# color (besides the length, legible without relying on color alone).
 	_bar_infection.set_proption(GameState.infection / 100.0)
 	(_bar_infection as SegmentedBar).color_relleno = _color_infection(GameState.infection)
 	_label_infection.text = "%s %d%%" % [tr("HUD_INFECTION"), int(GameState.infection)]
@@ -180,21 +180,21 @@ func _process(delta: float) -> void:
 	elif GameState.infection < 60.0:
 		_infection_alertada = false
 
-## Color de la bar de infección según el level (UI Kit v2, S1: INFECTIÓN es
-## magenta; un significado por color, así que el tramo no cambia el color).
+## Infection bar color per level (UI Kit v2, S1: INFECTION is
+## magenta; one meaning per color, so the segment does not change color).
 func _color_infection(_valor: float) -> Color:
 	return GameState.PALETTE.magenta
 
-## Notice de event guionizado (T8, S3): subtítulo accesible reutilizando la
-## label Notice del HUD (la misma de "¡Subida de level!").
+## Scripted event notice (T8, S3): accessible subtitle reusing the
+## HUD Notice label (the same one as "Level up!").
 func display_event_notice(clave: String) -> void:
 	_notice.text = tr("EVENTO_" + str(clave).to_upper())
 	_notice.visible = true
 	_notice_t = 3.0
 
-## Barra de boss/miniboss (T7, S8): `name` ya viene traducido; el rótulo de
-## élite se antepone si el node es élite. El boss Kernel Corrupto actualiza
-## por su señal health_changed; los minibosses, por sondeo en _process.
+## Boss/miniboss bar (T7, S8): `name` already comes translated; the elite
+## label is prepended if the node is elite. The Corrupt Kernel boss updates
+## via its health_changed signal; minibosses via polling in _process.
 func show_boss(name: String, node: Node) -> void:
 	if node == null:
 		return
@@ -221,7 +221,7 @@ func _on_boss_health(health: float, max_health: float) -> void:
 func _update_boss(por_ciento: float) -> void:
 	_bar_boss.value = clampf(por_ciento, 0.0, 100.0)
 
-## Result básico: mensaje central (la pantalla completa es fase 3).
+## Basic result: central message (the full screen is phase 3).
 func display_result(gano: bool) -> void:
 	var palette: Palette = GameState.PALETTE
 	_label_result.text = tr("RESULT_WIN") if gano else tr("GAME_OVER")
