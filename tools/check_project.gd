@@ -339,7 +339,9 @@ func _check_t2_titulo() -> void:
 func _t2_consola_completa() -> String:
 	var lineas: Array[String] = [tr("TITLE_CONSOLA_MEM"), tr("TITLE_CONSOLA_MONTAR"), \
 			tr("TITLE_CONSOLA_PROCESOS"), tr("TITLE_CONSOLA_INFECTION")]
-	return "\n".join(lineas)
+	# La consola pinta los 4 mensajes en 2 líneas emparejadas (menú compacto
+	# T14/T16); el check verifica los 4 mensajes, no su disposición en líneas.
+	return "\n".join([lineas[0] + " · " + lineas[1], lineas[2] + " · " + lineas[3]])
 
 ## S5: rows TIME/KILLS/SCAN/DEF, HEALTH x/y y XP N.x e INFECTIÓN % con
 ## bars segmentadas del kit, y ranuras de weapon/passive con level y name.
