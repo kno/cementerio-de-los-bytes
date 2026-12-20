@@ -1,21 +1,21 @@
 extends CanvasLayer
-## Panel "Actualización disponible" (Fase 2, S1): estética de ventana de
-## sistema retro. Ofrece exactamente 3 options de mejora sorteadas de forma
-## determinista (Roll), con cards que entran escalonadas (Tween).
-## Botones: Reintentar (nuevas 3 options), Poner en quarantine (excluye esa
-## opción de los rolls futuros de ESTA run) y Omitir (sube level sin
-## mejora). El juego está pausado mientras el panel está abierto.
+## "Update available" panel (Phase 2, S1): retro system-window aesthetics.
+## It offers exactly 3 upgrade options rolled deterministically (Roll),
+## with cards entering staggered (Tween).
+## Buttons: Retry (new 3 options), Quarantine (excludes that option from
+## future rolls of THIS run) and Skip (raises level without upgrade).
+## The game is paused while the panel is open.
 ##
 ## Orientación vertical (180x320, bugfix cementerio-bugfix-orientacion S1/S4):
-## la ventana se compacta (cards en dos rows, iconos y fuentes pequeñas)
-## y su tamaño se limita al viewport dentro de las zonas seguras; si el
-## contenido no would_fit, las options hacen scroll. Nunca desborda la pantalla.
+## the window compacts (cards in two rows, small icons and fonts)
+## and its size is limited to the viewport inside the safe areas; if the
+## content would not fit, the options scroll. It never overflows the screen.
 
 signal cerrado
 
 const RETARSO_TARJETA := 0.09 # escalón entre cards (Tween)
 const ANCHO_VENTANA := 168.0 # ancho de la ventana (cabe en 180 px con margen)
-## XP que otorga OMITIR (S6, mock: "OMITIR · +50 XP").
+## XP granted by SKIP (S6, mock: "SKIP · +50 XP").
 const OMITIR_XP := 50
 
 var _background: ColorRect
@@ -41,7 +41,7 @@ func _ready() -> void:
 	GameState.level_up.connect(_on_level_up)
 	_build_ui()
 
-## Lo usa tools/check_project.gd para aceptar siempre la primera opción.
+## Used by tools/check_project.gd to always accept the first option.
 func aceptar_primera_para_prueba() -> void:
 	if _abierto and not _options.is_empty():
 		_choose(_options[0])
@@ -49,34 +49,34 @@ func aceptar_primera_para_prueba() -> void:
 func is_open() -> bool:
 	return _abierto
 
-## Lo usa tools/check_project.gd: rectángulo de la ventana en coords del
-## viewport (el CanvasLayer has transform identidad).
+## Used by tools/check_project.gd: window rectangle in viewport coords
+## (the CanvasLayer has an identity transform).
 func rectangulo_panel() -> Rect2:
 	return _ventana.get_global_rect()
 
 func _on_level_up(_level: int) -> void:
 	if _abierto:
-		# Subida adicional mientras el panel ya está abierto: se encadena
-		# (_pending) y se atenderá al close el panel actual.
+		# Additional level-up while the panel is already open: chained
+		# (_pending) and attended when the current panel closes.
 		_pending += 1
 	else:
-		# Primera subida: abre el panel. No se cuenta como pendiente:
-		# al aceptar, el panel debe close_ (un level = una elección).
+		# First level-up: opens the panel. Not counted as pending:
+		# on accept, the panel must close (one level = one choice).
 		_open()
 
-# --- Construcción de la ventana retro ------------------------------------------
+# --- Retro window construction -------------------------------------------------
 
 func _build_ui() -> void:
 	var palette: Palette = GameState.PALETTE
-	# Fondo oscurecido que bloquea la entrada al juego.
+	# Dimmed background that blocks input to the game.
 	_background = ColorRect.new()
 	_background.color = palette.background
 	_background.modulate.a = 0.65
 	_background.mouse_filter = Control.MOUSE_FILTER_STOP
 	_background.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(_background)
-	# Ventana: tamaño ajustado por _ajustar_ventana() (encaja en el viewport
-	# y queda centrada dentro de las zonas seguras; scroll si no would_fit).
+	# Window: size adjusted by _ajustar_ventana() (fits the viewport
+	# and stays centered inside the safe areas; scroll if it would not fit).
 	_ventana = PanelContainer.new()
 	_ventana.custom_minimum_size = Vector2(ANCHO_VENTANA, 0)
 	add_child(_ventana)
@@ -87,8 +87,8 @@ func _build_ui() -> void:
 	_titulo = Label.new()
 	_titulo.text = tr("PANEL_TITLE")
 	_titulo.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	# Autowrap: la cabecera "SUBIDA DE LEVEL · N.x → N.y" es larga y la
-	# ventana no puede exigir más ancho del que cabe en 180 px (S6).
+	# Autowrap: the header "LEVEL UP · N.x → N.y" is long and the
+	# window cannot demand more width than fits in 180 px (S6).
 	_titulo.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_titulo.add_theme_font_size_override("font_size", 12)
 	_titulo.add_theme_color_override("font_color", palette.cian)
@@ -100,7 +100,7 @@ func _build_ui() -> void:
 	_subtitle.add_theme_font_size_override("font_size", 9)
 	_subtitle.add_theme_color_override("font_color", palette.gris)
 	column.add_child(_subtitle)
-	# Línea TU BUILD con el arsenal actual (S6); se rellena en _open().
+	# YOUR BUILD line with the current arsenal (S6); filled in _open().
 	_build = Label.new()
 	_build.text = tr("PANEL_BUILD")
 	_build.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -108,8 +108,8 @@ func _build_ui() -> void:
 	_build.add_theme_color_override("font_color", palette.gris)
 	_build.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	column.add_child(_build)
-	# Las options van en un ScrollContainer: si la ventana se viera limitada
-	# por el viewport, las cards siguen accesibles con scroll vertical.
+	# The options live in a ScrollContainer: if the window were limited
+	# by the viewport, the cards stay accessible with vertical scroll.
 	_scroll = ScrollContainer.new()
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -131,8 +131,8 @@ func _build_ui() -> void:
 	footer.alignment = BoxContainer.ALIGNMENT_CENTER
 	column.add_child(footer)
 	# Cuerpo 8 px: "REINTENTAR (n)" + "OMITIR · +50 XP" deben caber lado a
-	# lado en la ventana de 168 px sin exigir más ancho del viewport (S6).
-	# El tamaño táctil (>= 44 px) lo garantizan los márgenes del theme.
+	# side in the 168 px window without demanding more width than the
+	# viewport (S6). The touch size (>= 44 px) is guaranteed by theme margins.
 	_button_retry = Button.new()
 	_button_retry.text = tr("BTN_RETRY")
 	_button_retry.add_theme_font_size_override("font_size", 8)
@@ -144,23 +144,23 @@ func _build_ui() -> void:
 	_button_skip.pressed.connect(_skip)
 	footer.add_child(_button_skip)
 	get_viewport().size_changed.connect(_ajustar_ventana)
-	# Reencuadre por frame mientras el panel está abierto: los mínimos de las
-	# labels con autowrap solo son correctos después del primer layout
-	# (antes de ese layout la ventana se encogía a mínimos obsoletos y
-	# desbordaba el viewport; bugfound al alargar cabecera/footer de S6).
+	# Per-frame reframe while the panel is open: autowrap labels' minimums
+	# are only correct after the first layout
+	# (before that layout the window shrank to stale minimums and
+	# overflowed the viewport; bug found when lengthening S6 header/footer).
 	get_tree().process_frame.connect(_reajustar_si_abierto)
 
 func _reajustar_si_abierto() -> void:
-	# S2 (advisor R3): la guarda vive sólo en el reencuadre por frame; el
-	# resize/open siguen reencuadrando para que los botones no queden fuera.
+	# S2 (advisor R3): the guard lives only in the per-frame reframe;
+	# resize/open keep reframing so buttons do not end up outside.
 	if _scroll != null and _scroll.scroll_vertical > 0:
 		return
 	if _abierto and _ventana != null:
 		_ajustar_ventana()
 
-## Ajusta la ventana al viewport (dentro de las zonas seguras) y la centra.
-## Si el contenido supera la altura disponible, la ventana queda limitada y
-## el ScrollContainer de options asume el desborde con scroll.
+## Adjusts the window to the viewport (inside the safe areas) and centers it.
+## If the content exceeds the available height, the window stays limited and
+## the options ScrollContainer takes the overflow with scroll.
 func _ajustar_ventana() -> void:
 	if _ventana == null:
 		return
@@ -169,8 +169,8 @@ func _ajustar_ventana() -> void:
 	var disp: Vector2 = vp - Vector2(float(m["left"]) + float(m["right"]), \
 			float(m["top"]) + float(m["bottom"]))
 	var ancho: float = minf(ANCHO_VENTANA, disp.x)
-	# Altura del contenido completo: mínimo de la ventana (con scroll ~0)
-	# menos ese mínimo más el mínimo real de las 3 cards.
+	# Full content height: window minimum (with scroll ~0)
+	# minus that minimum plus the real minimum of the 3 cards.
 	var alto_min: float = _ventana.get_combined_minimum_size().y \
 			- _scroll.get_combined_minimum_size().y + _container.get_combined_minimum_size().y
 	var alto: float = clampf(alto_min, 0.0, disp.y)
@@ -178,7 +178,7 @@ func _ajustar_ventana() -> void:
 	_ventana.size = Vector2(ancho, alto)
 	_ventana.position = Vector2(float(m["left"]), float(m["top"])) + (disp - _ventana.size) * 0.5
 
-# --- Flujo del panel ---------------------------------------------------------------
+# --- Panel flow -------------------------------------------------------------------
 
 func _open() -> void:
 	# Bugfix cementerio S1: el soltado del toque/ratón que ocurre mientras el
