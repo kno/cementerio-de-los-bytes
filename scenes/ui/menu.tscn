@@ -11,41 +11,83 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-theme_override_constants/margin_left = 16
-theme_override_constants/margin_top = 16
-theme_override_constants/margin_right = 16
-theme_override_constants/margin_bottom = 16
+theme_override_constants/margin_left = 8
+theme_override_constants/margin_top = 8
+theme_override_constants/margin_right = 8
+theme_override_constants/margin_bottom = 8
 
 [node name="Columna" type="VBoxContainer" parent="Margen"]
 layout_mode = 2
 alignment = 1
-theme_override_constants/separation = 10
+theme_override_constants/separation = 4
+
+[node name="Cabecera" type="Label" parent="Margen/Columna"]
+unique_name_in_owner = true
+layout_mode = 2
+horizontal_alignment = 1
+theme_override_font_sizes/font_size = 8
 
 [node name="Titulo" type="Label" parent="Margen/Columna"]
 unique_name_in_owner = true
 layout_mode = 2
-text = "GAME_TITLE"
+theme_type_variation = &"Titulo"
 horizontal_alignment = 1
-theme_override_font_sizes/font_size = 14
 
-[node name="Separador" type="Control" parent="Margen/Columna"]
+[node name="Copyright" type="Label" parent="Margen/Columna"]
+unique_name_in_owner = true
 layout_mode = 2
-custom_minimum_size = Vector2(0, 40)
+horizontal_alignment = 1
+theme_override_font_sizes/font_size = 8
+
+[node name="Separador1" type="Control" parent="Margen/Columna"]
+layout_mode = 2
+custom_minimum_size = Vector2(0, 6)
+
+[node name="Consola" type="PanelContainer" parent="Margen/Columna"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="ConsolaTexto" type="Label" parent="Margen/Columna/Consola"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 9
+
+[node name="Separador2" type="Control" parent="Margen/Columna"]
+layout_mode = 2
+custom_minimum_size = Vector2(0, 6)
 
 [node name="BotonJugar" type="Button" parent="Margen/Columna"]
 unique_name_in_owner = true
 layout_mode = 2
-text = "MENU_PLAY"
+theme_type_variation = &"BotonPrimario"
+theme_override_font_sizes/font_size = 9
 
 [node name="BotonOpciones" type="Button" parent="Margen/Columna"]
 unique_name_in_owner = true
 layout_mode = 2
-text = "MENU_OPTIONS"
+theme_override_font_sizes/font_size = 9
 
 [node name="BotonSalir" type="Button" parent="Margen/Columna"]
 unique_name_in_owner = true
 layout_mode = 2
-text = "MENU_QUIT"
+theme_override_font_sizes/font_size = 9
+
+[node name="MotivoSalir" type="Label" parent="Margen/Columna"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+horizontal_alignment = 1
+theme_override_font_sizes/font_size = 8
+
+[node name="Separador3" type="Control" parent="Margen/Columna"]
+layout_mode = 2
+custom_minimum_size = Vector2(0, 6)
+
+[node name="Record" type="Label" parent="Margen/Columna"]
+unique_name_in_owner = true
+layout_mode = 2
+horizontal_alignment = 1
+theme_override_font_sizes/font_size = 8
 
 [node name="Aviso" type="Label" parent="."]
 unique_name_in_owner = true

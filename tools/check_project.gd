@@ -46,6 +46,7 @@ func _initialize() -> void:
 	_comprobar_paleta()
 	_comprobar_theme()
 	await _comprobar_uikit_v2()
+	await _comprobar_uikit_t2()
 	_comprobar_assets()
 	_comprobar_audio()
 	_comprobar_traducciones()
@@ -67,7 +68,7 @@ func _initialize() -> void:
 	await _comprobar_integridad_muerte()
 	await _comprobar_hud_visibilidad()
 	if fallos.is_empty():
-		print("CHECK OK: Fases 1-3 completas (estático + partida simulada + T6 + T7 + T8 + táctil web + joystick canvas T12 + cementerio T10 + playtest2 T11 + HUD por estado + integridad de muerte T12)")
+		print("CHECK OK: Fases 1-3 completas (estático + partida simulada + T6 + T7 + T8 + táctil web + joystick canvas T12 + cementerio T10 + playtest2 T11 + HUD por estado + integridad de muerte T12 + UI Kit v2 T1/T2)")
 		quit(0)
 	else:
 		for f in fallos:
@@ -250,6 +251,243 @@ func _comprobar_uikit_v2() -> void:
 		if vistos.has(tipo):
 			_exige(vistos[tipo] == esperado[tipo], \
 					"damage_numbers: color de '%s' es %s, se esperaba %s" % [tipo, vistos[tipo], esperado[tipo]])
+
+# --- UI Kit v2 (T2, S4-S6): título, HUD y panel de nivel -----------------------
+
+## Claves nuevas del kit v2 (T2): existen y resuelven en es y en (sin clave
+## cruda como texto).
+const CLAVES_UIKIT_T2: Array[String] = [
+	"TITLE_HEADER", "TITLE_COPYRIGHT", "TITLE_CONSOLA_MEM", "TITLE_CONSOLA_MONTAR",
+	"TITLE_CONSOLA_PROCESOS", "TITLE_CONSOLA_INFECCION", "MENU_SALIR_WEB",
+	"MENU_RECORD", "RECORD_BAJAS", "MENU_NMAX", "HUD_TIEMPO", "HUD_DEF",
+	"HUD_VACIO", "PANEL_NIVEL_TITULO", "PANEL_BUILD", "PANEL_PIE", "BTN_OMITIR_XP",
+	"CARD_NUEVO",
+]
+
+func _comprobar_uikit_t2() -> void:
+	print("-- UI Kit v2 (T2): S4 título · S5 HUD · S6 panel de nivel --")
+	_comprobar_t2_traducciones()
+	await _comprobar_t2_titulo()
+	await _comprobar_t2_hud()
+	await _comprobar_t2_panel()
+
+func _comprobar_t2_traducciones() -> void:
+	for loc in ["es", "en"]:
+		TranslationServer.set_locale(loc)
+		for k in CLAVES_UIKIT_T2:
+			_exige(tr(k) != k and tr(k) != "", "falta traducción %s de %s" % [loc, k])
+	TranslationServer.set_locale("es")
+
+## S4: cabeceras, ventana de consola con efecto de escritura, botones táctiles
+## (JUGAR primario), SALIR con motivo visible en web y línea RÉCORD/BAJAS/N.MÁX.
+func _comprobar_t2_titulo() -> void:
+	var ruta := "res://scenes/ui/menu.tscn"
+	if not ResourceLoader.exists(ruta):
+		fallos.append("S4: falta " + ruta)
+		return
+	_gs.call("set_state", 0)
+	var menu: CanvasLayer = load(ruta).instantiate()
+	root.add_child(menu)
+	await process_frame
+	var cabecera: Label = menu.get_node_or_null("%Cabecera")
+	_exige(cabecera != null and str(cabecera.text) == tr("TITLE_HEADER"), \
+			"S4: el título no muestra la cabecera '%s' (%s)" % [tr("TITLE_HEADER"), \
+					str(cabecera.text) if cabecera != null else "sin nodo %Cabecera"])
+	var copyright_lbl: Label = menu.get_node_or_null("%Copyright")
+	_exige(copyright_lbl != null and str(copyright_lbl.text) == tr("TITLE_COPYRIGHT"), \
+			"S4: falta la línea '(C) 1994 BYTEWORKS · ANTIVIRUS'")
+	# Ventana de consola con efecto de escritura: al instante de instanciar el
+	# texto es un prefijo INCOMPLETO; completar_consola() lo termina ya.
+	var consola: Label = menu.get_node_or_null("%ConsolaTexto")
+	_exige(consola != null, "S4: falta la ventana de consola (%ConsolaTexto)")
+	if consola != null:
+		var completo := _t2_consola_completa()
+		_exige(completo.begins_with(str(consola.text)) and consola.text.length() < completo.length(), \
+				"S4: la consola no tiene efecto de escritura (texto instantáneo: %d de %d)" \
+				% [consola.text.length(), completo.length()])
+		menu.call("completar_consola")
+		_exige(str(consola.text) == completo, \
+				"S4: completar_consola() no muestra las 4 líneas MEM CHK/MONTAR/PROCESOS/INFECCIÓN")
+	# Botones: JUGAR primario y los tres con táctil >= 44 px.
+	var jugar: Button = menu.get_node_or_null("%BotonJugar")
+	var opciones: Button = menu.get_node_or_null("%BotonOpciones")
+	var salir: Button = menu.get_node_or_null("%BotonSalir")
+	_exige(jugar != null and jugar.theme_type_variation == &"BotonPrimario", \
+			"S4: JUGAR no usa la variación BotonPrimario del theme")
+	for b in [jugar, opciones, salir]:
+		if b == null:
+			continue
+		_exige(b.get_combined_minimum_size().y >= 44.0, \
+				"S4: botón '%s' con táctil %.0f px < 44" % [b.name, b.get_combined_minimum_size().y])
+	# SALIR en web: deshabilitado con motivo visible; fuera de web, activo.
+	var motivo: Label = menu.get_node_or_null("%MotivoSalir")
+	if OS.has_feature("web"):
+		_exige(salir != null and salir.disabled and motivo != null and motivo.visible, \
+				"S4: en web SALIR debe estar deshabilitado con motivo visible")
+	else:
+		_exige(salir != null and not salir.disabled, "S4: SALIR no debería estar deshabilitado fuera de web")
+	# Línea RÉCORD / BAJAS / N.MÁX (datos de SaveManager).
+	var record: Label = menu.get_node_or_null("%Record")
+	_exige(record != null and str(record.text).contains(tr("MENU_RECORD")) \
+			and str(record.text).contains(tr("RECORD_BAJAS")) \
+			and str(record.text).contains(tr("MENU_NMAX")), \
+			"S4: falta la línea RÉCORD/BAJAS/N.MÁX (%s)" % (str(record.text) if record != null else "sin nodo %Record"))
+	menu.queue_free()
+	await process_frame
+
+## Las 4 líneas de la consola del título, unidas (mismo orden que menu.gd).
+func _t2_consola_completa() -> String:
+	var lineas: Array[String] = [tr("TITLE_CONSOLA_MEM"), tr("TITLE_CONSOLA_MONTAR"), \
+			tr("TITLE_CONSOLA_PROCESOS"), tr("TITLE_CONSOLA_INFECCION")]
+	return "\n".join(lineas)
+
+## S5: filas TIEMPO/BAJAS/ESCANEO/DEF, VIDA x/y y XP N.x e INFECCIÓN % con
+## barras segmentadas del kit, y ranuras de arma/pasivo con nivel y nombre.
+func _comprobar_t2_hud() -> void:
+	_gs.call("nueva_partida", SEMILLA_FIJA)
+	_gs.set("nivel", 4)
+	_gs.set("xp", 2)
+	_gs.set("tiempo", 272.0) # 04:32
+	_gs.set("duracion_partida", 650.0) # 272/650 = 42 % de escaneo (mock S5)
+	_gs.set("bajas", 128)
+	_gs.set("infeccion", 42.0)
+	var hud: CanvasLayer = load("res://scenes/hud.tscn").instantiate()
+	root.add_child(hud)
+	await process_frame
+	await process_frame
+	var etq_tiempo: Label = hud.get_node_or_null("%EtiquetaTiempo")
+	_exige(etq_tiempo != null and str(etq_tiempo.text).begins_with(tr("HUD_TIEMPO")) \
+			and str(etq_tiempo.text).contains("04:32"), \
+			"S5: TIEMPO no muestra mm:ss (%s)" % (str(etq_tiempo.text) if etq_tiempo != null else "sin nodo"))
+	var etq_bajas: Label = hud.get_node_or_null("%EtiquetaBajas")
+	_exige(etq_bajas != null and str(etq_bajas.text).contains("0128"), \
+			"S5: BAJAS no muestra 0128 (%s)" % (str(etq_bajas.text) if etq_bajas != null else "sin nodo"))
+	var etq_escaneo: Label = hud.get_node_or_null("%EtiquetaEscaneo")
+	_exige(etq_escaneo != null and str(etq_escaneo.text).contains("42%"), \
+			"S5: ESCANEO no muestra el %% (%s)" % (str(etq_escaneo.text) if etq_escaneo != null else "sin nodo"))
+	var etq_def: Label = hud.get_node_or_null("%EtiquetaDef")
+	_exige(etq_def != null and str(etq_def.text) == tr("HUD_DEF"), \
+			"S5: falta 'DEF: /SECTOR-7' (%s)" % (str(etq_def.text) if etq_def != null else "sin nodo"))
+	# Barras segmentadas del kit (12 px segmento / 3 px hueco).
+	var barras: Dictionary = {}
+	for nombre in ["%BarraVida", "%BarraXP", "%BarraInfeccion"]:
+		var b: Control = hud.get_node_or_null(nombre)
+		_exige(b is BarraSegmentada, "S5: %s no es una barra segmentada del kit" % nombre)
+		barras[nombre] = b
+	var b_inf: Control = barras.get("%BarraInfeccion")
+	if b_inf != null:
+		_exige(int(b_inf.get("segmentos_llenos")) == 2, \
+				"S5: INFECCIÓN 42%% no refleja la barra segmentada (%d segmentos de 5)" \
+				% int(b_inf.get("segmentos_llenos")))
+	var etq_xp: Label = hud.get_node_or_null("%EtiquetaXP")
+	_exige(etq_xp != null and str(etq_xp.text).contains(tr("HUD_XP")) and str(etq_xp.text).contains("N.4"), \
+			"S5: XP no muestra 'XP N.4' (%s)" % (str(etq_xp.text) if etq_xp != null else "sin nodo"))
+	# El HUD solo se ve con partida en curso (el arsenal se autoequipa con el
+	# jugador), así que las ranuras se comprueban sobre una partida real más
+	# abajo; aquí solo las filas existen.
+	var fila_armas: HBoxContainer = hud.get_node_or_null("%FilaArmas")
+	_exige(fila_armas != null and hud.get_node_or_null("%FilaPasivos") != null, \
+			"S5: el HUD no tiene las filas de armas/pasivos")
+	hud.queue_free()
+	await process_frame
+	# Con partida real: la ranura de arma lleva nombre y nivel (Ping.exe N.1).
+	_gs.call("set_state", 0)
+	_gs.set("etapa_solicitada", -1)
+	var main = load("res://scenes/main.tscn").instantiate()
+	main.set("omitir_menu", true)
+	root.add_child(main)
+	await process_frame
+	await process_frame
+	var hud2: CanvasLayer = main.get_node_or_null("HUD")
+	var fila2: HBoxContainer = hud2.get_node_or_null("%FilaArmas") if hud2 != null else null
+	var txt := _t2_texto_arbol(fila2) if fila2 != null else ""
+	_exige(txt.contains("N.1") and txt.contains("Ping"), \
+			"S5: la ranura de arma no muestra nombre + nivel (Ping ... N.1): '%s'" % txt)
+	var fila_pasivos: HBoxContainer = hud2.get_node_or_null("%FilaPasivos") if hud2 != null else null
+	_exige(fila_pasivos != null and _t2_texto_arbol(fila_pasivos).contains(tr("HUD_VACIO")), \
+			"S5: la fila de pasivos sin pasivos no muestra la ranura VACÍA")
+	main.queue_free()
+	_gs.set("etapa_solicitada", -1)
+	_gs.call("set_state", 0)
+	await process_frame
+
+## Texto de todos los Labels del subárbol (comprobaciones de ranuras).
+func _t2_texto_arbol(n: Node) -> String:
+	var out := ""
+	if n is Label:
+		out += (n as Label).text + " "
+	for h in n.get_children():
+		out += _t2_texto_arbol(h)
+	return out
+
+## S6: cabecera 'SUBIDA DE NIVEL · N.x → N.y', ELIGE UNA MEJORA, TU BUILD,
+## tarjetas con flecha (N.2 → N.3 / NUEVO), pie TOCA UNA MEJORA, botones
+## REINTENTAR (n) táctiles y OMITIR · +50 XP otorgando +50 XP reales.
+func _comprobar_t2_panel() -> void:
+	_gs.call("set_state", 0)
+	_gs.set("etapa_solicitada", -1)
+	var main = load("res://scenes/main.tscn").instantiate()
+	main.set("semilla_partida", SEMILLA_FIJA)
+	main.set("omitir_menu", true)
+	root.add_child(main)
+	await process_frame
+	await process_frame
+	var panel: Node = main.get_node_or_null("PanelNivel")
+	if panel == null:
+		fallos.append("S6: main.tscn sin nodo PanelNivel")
+		main.queue_free()
+		_gs.call("set_state", 0)
+		await process_frame
+		return
+	# Nivel alto: +50 XP al omitir NO provoca otra subida (la prueba mide el
+	# +50 exacto, no el encadenado de subidas).
+	_gs.set("nivel", 20)
+	_gs.set("xp", 0)
+	_gs.call("ganar_xp", int(_gs.call("xp_necesaria"))) # 20 -> 21, abre el panel
+	await process_frame
+	_exige(bool(panel.call("esta_abierto")), "S6: el panel no se abrió al subir de nivel")
+	var titulo: String = str(panel.get("_titulo").text if panel.get("_titulo") != null else "")
+	_exige(titulo == tr("PANEL_NIVEL_TITULO") % [20, 21], \
+			"S6: cabecera '%s' != '%s'" % [titulo, tr("PANEL_NIVEL_TITULO") % [20, 21]])
+	var subtitulo: String = str(panel.get("_subtitulo").text if panel.get("_subtitulo") != null else "")
+	_exige(subtitulo == tr("PANEL_SUBTITLE"), "S6: falta 'ELIGE UNA MEJORA' (%s)" % subtitulo)
+	var build: String = str(panel.get("_build").text if panel.get("_build") != null else "")
+	_exige(build.contains(tr("PANEL_BUILD")) and build.contains("N.1"), \
+			"S6: la línea TU BUILD no muestra el arsenal actual ('%s')" % build)
+	var pie: String = str(panel.get("_pie").text if panel.get("_pie") != null else "")
+	_exige(pie.contains(tr("PANEL_PIE")), "S6: falta el pie 'TOCA UNA MEJORA PARA INSTALARLA' (%s)" % pie)
+	var br: Button = panel.get("_boton_reintentar")
+	var bo: Button = panel.get("_boton_omitir")
+	_exige(br != null and str(br.text).contains("("), \
+			"S6: REINTENTAR no muestra el nº de reintentos ('%s')" % (str(br.text) if br != null else "sin botón"))
+	_exige(bo != null and str(bo.text).contains("+50"), \
+			"S6: OMITIR no anuncia el +50 XP ('%s')" % (str(bo.text) if bo != null else "sin botón"))
+	for b in [br, bo]:
+		if b != null:
+			_exige(b.get_combined_minimum_size().y >= 44.0, \
+					"S6: botón '%s' con táctil %.0f px < 44" % [b.name, b.get_combined_minimum_size().y])
+	# Tarjetas: cada una lleva flecha de nivel (N.x → N.y) o NUEVO.
+	var contenedor: Node = panel.get("_contenedor")
+	var tarjetas := 0
+	if contenedor != null:
+		for tarjeta in contenedor.get_children():
+			tarjetas += 1
+			var txt := _t2_texto_arbol(tarjeta)
+			_exige(txt.contains("→") or txt.contains(tr("CARD_NUEVO")), \
+					"S6: la tarjeta no muestra flecha (N.x → N.y) ni NUEVO: '%s'" % txt)
+	_exige(tarjetas == 3, "S6: el panel no ofrece 3 tarjetas (%d)" % tarjetas)
+	# OMITIR otorga +50 XP reales (nivel 21 necesita 65: no hay otra subida).
+	_gs.set("xp", 0)
+	var nivel_antes := int(_gs.get("nivel"))
+	panel.call("_omitir")
+	await process_frame
+	_exige(int(_gs.get("nivel")) == nivel_antes, "S6: OMITIR subió de nivel (debería dar solo +50 XP)")
+	_exige(int(_gs.get("xp")) == 50, "S6: OMITIR no otorgó +50 XP (xp = %d)" % int(_gs.get("xp")))
+	_exige(not bool(panel.call("esta_abierto")), "S6: el panel no se cerró al omitir")
+	main.queue_free()
+	_gs.set("etapa_solicitada", -1)
+	_gs.call("set_state", 0)
+	await process_frame
 
 # --- Fase 1, T2: estáticos ----------------------------------------------------
 
@@ -2040,14 +2278,16 @@ func _comprobar_hud_infeccion() -> void:
 	root.add_child(hud)
 	await process_frame
 	await process_frame
-	var barra: ProgressBar = hud.get_node_or_null("%BarraInfeccion")
+	var barra: Control = hud.get_node_or_null("%BarraInfeccion")
 	_exige(barra != null, "el HUD no tiene %BarraInfeccion")
 	if barra == null:
 		hud.queue_free()
 		await process_frame
 		return
-	_exige(absf(barra.value - 42.0) < 0.5, \
-			"la barra de infección no refleja GameState.infeccion (%.1f)" % barra.value)
+	# UI Kit v2 (T2, S5): barra segmentada; 42 % con 5 segmentos = 2 llenos.
+	_exige(int(barra.get("segmentos_llenos")) == 2, \
+			"la barra de infección no refleja GameState.infeccion (%d segmentos)" \
+			% int(barra.get("segmentos_llenos")))
 	var icono: TextureRect = hud.get_node_or_null("%IconoInfeccion")
 	_exige(icono != null and icono.texture != null, "la barra de infección no tiene icono")
 	# Aviso de evento (subtítulo accesible reusa la etiqueta Aviso del HUD).
@@ -2061,7 +2301,8 @@ func _comprobar_hud_infeccion() -> void:
 	_gs.call("nueva_partida", 9)
 	_exige(is_equal_approx(float(_gs.get("infeccion")), 0.0), "la infección no se resetea al empezar etapa")
 	await process_frame
-	_exige(absf(barra.value) < 0.5, "la barra de infección no se reseteó (%.1f)" % barra.value)
+	_exige(int(barra.get("segmentos_llenos")) == 0, "la barra de infección no se reseteó (%d segmentos)" \
+			% int(barra.get("segmentos_llenos")))
 	hud.queue_free()
 	await process_frame
 
@@ -2786,21 +3027,23 @@ func _comprobar_hud_visibilidad() -> void:
 		_gs.call("set_state", 0)
 		await process_frame
 		return
-	var barra_vida: ProgressBar = hud.get_node_or_null("%BarraVida")
-	var barra_escaneo: ProgressBar = hud.get_node_or_null("%BarraEscaneo")
-	_exige(barra_vida != null and barra_escaneo != null, "HUD sin %BarraVida/%BarraEscaneo")
-	# (a) MENÚ: el HUD y su fila de vida/escaneo no deben ser visibles (sus
+	var barra_vida: Control = hud.get_node_or_null("%BarraVida")
+	# UI Kit v2 (T2, S5): el escaneo ya no tiene barra (es %% en texto); la
+	# segunda barra de referencia es la de infección (segmentada).
+	var barra_seg: Control = hud.get_node_or_null("%BarraInfeccion")
+	_exige(barra_vida != null and barra_seg != null, "HUD sin %BarraVida/%BarraInfeccion")
+	# (a) MENÚ: el HUD y su fila de vida no deben ser visibles (sus
 	# barras se dibujaban encima de los textos del menú: el bug reportado).
 	_exige(not hud.visible, "en MENÚ el HUD sigue visible (sus barras se dibujan sobre el menú)")
 	_exige(not barra_vida.is_visible_in_tree(), "en MENÚ la fila de vida del HUD es visible")
-	_exige(not barra_escaneo.is_visible_in_tree(), "en MENÚ la fila de escaneo del HUD es visible")
+	_exige(not barra_seg.is_visible_in_tree(), "en MENÚ la barra de infección del HUD es visible")
 	# (b) JUGANDO: el HUD y sus barras deben ser visibles.
 	main.call("elegir_etapa", 0)
 	await process_frame
 	_exige(bool(_gs.call("jugando")), "elegir_etapa(0) no inició la partida")
 	_exige(hud.visible, "en JUGANDO el HUD no es visible")
-	_exige(barra_vida.is_visible_in_tree() and barra_escaneo.is_visible_in_tree(), \
-			"en JUGANDO las barras de vida/escaneo no son visibles")
+	_exige(barra_vida.is_visible_in_tree() and barra_seg.is_visible_in_tree(), \
+			"en JUGANDO las barras de vida/infección no son visibles")
 	# (c) Volver al menú desde la partida: el HUD debe ocularse de nuevo.
 	_gs.call("volver_al_menu")
 	await process_frame

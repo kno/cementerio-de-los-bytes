@@ -1,16 +1,21 @@
 extends CanvasLayer
-## HUD: vida, XP, barra de escaneo (0-100 % en 15 min), contador de bajas,
-## (Fase 2) iconos de armas y pasivos con su nivel y (T8/S5) el medidor de
-## Nivel de infección con su icono. Todos los textos vía tr() y dentro de las
-## zonas seguras (notch).
+## HUD — UI Kit v2 "SENTINEL.EXE" (T2, S5, mock página 2): filas de estado
+## (TIEMPO mm:ss, BAJAS, ESCANEO %, DEF: /SECTOR-7), VIDA x/y y XP N.x e
+## INFECCIÓN % con barras segmentadas del kit (12 px segmento / 3 px hueco),
+## barra de jefe/miniboss, ranuras de arma/pasivo con nivel (N.2, N.1,
+## VACÍO) y nombre. Todos los textos vía tr() y dentro de las zonas seguras
+## (notch). Los números de daño usan los colores del kit (damage_numbers).
 
-var _barra_vida: ProgressBar
-var _barra_xp: ProgressBar
-var _barra_escaneo: ProgressBar
-var _barra_infeccion: ProgressBar
+var _barra_vida: Control
+var _barra_xp: Control
+var _barra_infeccion: Control
+var _etiqueta_tiempo: Label
+var _etiqueta_def: Label
 var _etiqueta_escaneo: Label
-var _etiqueta_nivel: Label
 var _etiqueta_bajas: Label
+var _etiqueta_vida: Label
+var _etiqueta_xp: Label
+var _etiqueta_infeccion: Label
 var _etiqueta_resultado: Label
 var _aviso: Label
 var _fila_armas: HBoxContainer
@@ -31,11 +36,14 @@ var _infeccion_alertada := false
 func _ready() -> void:
 	_barra_vida = %BarraVida
 	_barra_xp = %BarraXP
-	_barra_escaneo = %BarraEscaneo
 	_barra_infeccion = %BarraInfeccion
+	_etiqueta_tiempo = %EtiquetaTiempo
+	_etiqueta_def = %EtiquetaDef
 	_etiqueta_escaneo = %EtiquetaEscaneo
-	_etiqueta_nivel = %EtiquetaNivel
 	_etiqueta_bajas = %EtiquetaBajas
+	_etiqueta_vida = %EtiquetaVida
+	_etiqueta_xp = %EtiquetaXP
+	_etiqueta_infeccion = %EtiquetaInfeccion
 	_etiqueta_resultado = %Resultado
 	_aviso = %Aviso
 	_fila_armas = %FilaArmas
@@ -43,9 +51,15 @@ func _ready() -> void:
 	_fila_boss = %FilaBoss
 	_etiqueta_boss = %EtiquetaBoss
 	_barra_boss = %BarraBoss
-	for barra: ProgressBar in [_barra_vida, _barra_xp, _barra_escaneo, _barra_boss, _barra_infeccion]:
-		barra.max_value = 100.0
-		barra.show_percentage = false
+	_barra_boss.max_value = 100.0
+	_barra_boss.show_percentage = false
+	# Colores de las barras segmentadas según el significado del kit (S1: un
+	# color por significado; los fija la paleta, no la escena).
+	var palette: Palette = GameState.PALETTE
+	(_barra_vida as BarraSegmentada).color_relleno = palette.verde
+	(_barra_xp as BarraSegmentada).color_relleno = palette.amarillo
+	(_barra_infeccion as BarraSegmentada).color_relleno = palette.magenta
+	_etiqueta_def.text = tr("HUD_DEF")
 	_etiqueta_resultado.visible = false
 	_aviso.visible = false
 	# HUD dentro de zonas seguras (márgenes de notch/barras).
@@ -74,7 +88,9 @@ func _conectar_arsenal() -> void:
 		_arsenal.arsenal_cambiado.connect(_refrescar_equipamiento)
 		_refrescar_equipamiento()
 
-## Rehace las filas de iconos de armas y pasivos (sólo al cambiar el arsenal).
+## Rehace las ranuras de armas y pasivos (sólo al cambiar el arsenal):
+## icono + nombre + nivel (N.2, N.1...); si quedan huecos libres se añade
+## una ranura VACÍA (mock S5: "N.2  N.1  VACÍO").
 func _refrescar_equipamiento() -> void:
 	if _arsenal == null or _fila_armas == null:
 		return
@@ -83,11 +99,20 @@ func _refrescar_equipamiento() -> void:
 	for h in _fila_pasivos.get_children():
 		h.queue_free()
 	for a in _arsenal.armas:
-		_fila_armas.add_child(_icono_equipamiento(str(a.data.icono), int(a.nivel)))
+		var a_dict: Dictionary = a
+		_fila_armas.add_child(_ranura(str(a_dict["data"].icono), \
+				"%s N.%d" % [str(a_dict["data"].nombre), int(a_dict["nivel"])]))
 	for p in _arsenal.pasivos:
-		_fila_pasivos.add_child(_icono_equipamiento(str(p.data.icono), int(p.nivel)))
+		var p_dict: Dictionary = p
+		_fila_pasivos.add_child(_ranura(str(p_dict["data"].icono), \
+				"%s N.%d" % [tr(str(p_dict["data"].nombre_clave)), int(p_dict["nivel"])]))
+	if _arsenal.armas.size() < Arsenal.MAX_ARMAS:
+		_fila_armas.add_child(_ranura_vacia())
+	if _arsenal.pasivos.size() < Arsenal.MAX_PASIVOS:
+		_fila_pasivos.add_child(_ranura_vacia())
 
-func _icono_equipamiento(ruta_icono: String, nivel: int) -> Control:
+## Ranura de equipamiento: icono + texto (nombre y nivel) a 8 px.
+func _ranura(ruta_icono: String, texto: String) -> Control:
 	var caja := HBoxContainer.new()
 	caja.add_theme_constant_override("separation", 1)
 	var icono := TextureRect.new()
@@ -98,10 +123,19 @@ func _icono_equipamiento(ruta_icono: String, nivel: int) -> Control:
 		icono.texture = load(ruta_icono)
 	caja.add_child(icono)
 	var etiqueta := Label.new()
-	etiqueta.text = str(nivel)
+	etiqueta.text = texto
 	etiqueta.add_theme_font_size_override("font_size", 8)
 	caja.add_child(etiqueta)
 	return caja
+
+## Ranura libre: hueco VACÍA del arsenal (nombre atenuado, sin icono).
+func _ranura_vacia() -> Control:
+	var etiqueta := Label.new()
+	etiqueta.text = tr("HUD_VACIO")
+	etiqueta.add_theme_font_size_override("font_size", 8)
+	etiqueta.add_theme_color_override("font_color", GameState.PALETTE.linea)
+	return etiqueta
+
 func _on_level_up(_nivel: int) -> void:
 	AudioManager.play_sfx("level_up", 5)
 	_aviso.text = tr("LEVEL_UP")
@@ -124,16 +158,22 @@ func _process(delta: float) -> void:
 	if _jugador == null or not is_instance_valid(_jugador):
 		_jugador = get_tree().get_first_node_in_group("jugador")
 	if _jugador != null:
-		_barra_vida.value = _jugador.vida / _jugador.vida_max * 100.0
-	_barra_xp.value = float(GameState.xp) / float(maxi(1, GameState.xp_necesaria())) * 100.0
-	_barra_escaneo.value = GameState.progreso_escaneo() * 100.0
-	_etiqueta_escaneo.text = "%d%%" % int(round(GameState.progreso_escaneo() * 100.0))
-	_etiqueta_nivel.text = "%s %d" % [tr("HUD_LEVEL"), GameState.nivel]
-	_etiqueta_bajas.text = "%d" % GameState.bajas
-	# Nivel de infección (T8, S5): barra propia + color por tramo (además de
-	# la longitud, legible sin depender solo del color).
-	_barra_infeccion.value = GameState.infeccion
-	_barra_infeccion.modulate = _color_infeccion(GameState.infeccion)
+		_barra_vida.set_propcion(_jugador.vida / maxf(1.0, _jugador.vida_max))
+		_etiqueta_vida.text = "%s %d/%d" % [tr("HUD_HEALTH"), \
+				int(round(_jugador.vida)), int(round(_jugador.vida_max))]
+	# XP N.x + barra segmentada (S5).
+	_barra_xp.set_propcion(float(GameState.xp) / float(maxi(1, GameState.xp_necesaria())))
+	_etiqueta_xp.text = "%s N.%d" % [tr("HUD_XP"), GameState.nivel]
+	# Estado de la partida (S5): TIEMPO mm:ss, BAJAS, ESCANEO %, DEF.
+	_etiqueta_tiempo.text = "%s %02d:%02d" % [tr("HUD_TIEMPO"), \
+			int(GameState.tiempo / 60.0), int(GameState.tiempo) % 60]
+	_etiqueta_bajas.text = "%s %04d" % [tr("HUD_KILLS"), GameState.bajas]
+	_etiqueta_escaneo.text = "%s %d%%" % [tr("HUD_SCAN"), int(round(GameState.progreso_escaneo() * 100.0))]
+	# Nivel de infección (T8, S5): barra segmentada propia + color magenta
+	# del kit (además de la longitud, legible sin depender solo del color).
+	_barra_infeccion.set_propcion(GameState.infeccion / 100.0)
+	(_barra_infeccion as BarraSegmentada).color_relleno = _color_infeccion(GameState.infeccion)
+	_etiqueta_infeccion.text = "%s %d%%" % [tr("HUD_INFECCION"), int(GameState.infeccion)]
 	if GameState.infeccion >= 70.0 and not _infeccion_alertada:
 		_infeccion_alertada = true
 		AudioManager.play_sfx("infeccion", 4)

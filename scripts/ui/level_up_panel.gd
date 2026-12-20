@@ -15,12 +15,16 @@ signal cerrado
 
 const RETARSO_TARJETA := 0.09 # escalón entre tarjetas (Tween)
 const ANCHO_VENTANA := 168.0 # ancho de la ventana (cabe en 180 px con margen)
+## XP que otorga OMITIR (S6, mock: "OMITIR · +50 XP").
+const OMITIR_XP := 50
 
 var _fondo: ColorRect
 var _ventana: PanelContainer
 var _columna: VBoxContainer
 var _titulo: Label
 var _subtitulo: Label
+var _build: Label
+var _pie: Label
 var _scroll: ScrollContainer
 var _contenedor: VBoxContainer
 var _boton_reintentar: Button
@@ -83,15 +87,27 @@ func _construir() -> void:
 	_titulo = Label.new()
 	_titulo.text = tr("PANEL_TITLE")
 	_titulo.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	# Autowrap: la cabecera "SUBIDA DE NIVEL · N.x → N.y" es larga y la
+	# ventana no puede exigir más ancho del que cabe en 180 px (S6).
+	_titulo.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_titulo.add_theme_font_size_override("font_size", 12)
 	_titulo.add_theme_color_override("font_color", palette.cian)
 	columna.add_child(_titulo)
 	_subtitulo = Label.new()
 	_subtitulo.text = tr("PANEL_SUBTITLE")
 	_subtitulo.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_subtitulo.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_subtitulo.add_theme_font_size_override("font_size", 9)
 	_subtitulo.add_theme_color_override("font_color", palette.gris)
 	columna.add_child(_subtitulo)
+	# Línea TU BUILD con el arsenal actual (S6); se rellena en _abrir().
+	_build = Label.new()
+	_build.text = tr("PANEL_BUILD")
+	_build.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_build.add_theme_font_size_override("font_size", 8)
+	_build.add_theme_color_override("font_color", palette.gris)
+	_build.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	columna.add_child(_build)
 	# Las opciones van en un ScrollContainer: si la ventana se viera limitada
 	# por el viewport, las tarjetas siguen accesibles con scroll vertical.
 	_scroll = ScrollContainer.new()
@@ -102,21 +118,41 @@ func _construir() -> void:
 	_contenedor.add_theme_constant_override("separation", 2)
 	_contenedor.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_scroll.add_child(_contenedor)
+	# Pie "TOCA UNA MEJORA PARA INSTALARLA" (S6).
+	_pie = Label.new()
+	_pie.text = tr("PANEL_PIE")
+	_pie.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_pie.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_pie.add_theme_font_size_override("font_size", 8)
+	_pie.add_theme_color_override("font_color", palette.gris)
+	columna.add_child(_pie)
 	var pie := HBoxContainer.new()
-	pie.add_theme_constant_override("separation", 6)
+	pie.add_theme_constant_override("separation", 4)
 	pie.alignment = BoxContainer.ALIGNMENT_CENTER
 	columna.add_child(pie)
+	# Cuerpo 8 px: "REINTENTAR (n)" + "OMITIR · +50 XP" deben caber lado a
+	# lado en la ventana de 168 px sin exigir más ancho del viewport (S6).
+	# El tamaño táctil (>= 44 px) lo garantizan los márgenes del theme.
 	_boton_reintentar = Button.new()
 	_boton_reintentar.text = tr("BTN_REINTENTAR")
-	_boton_reintentar.add_theme_font_size_override("font_size", 9)
+	_boton_reintentar.add_theme_font_size_override("font_size", 8)
 	_boton_reintentar.pressed.connect(_reintentar)
 	pie.add_child(_boton_reintentar)
 	_boton_omitir = Button.new()
-	_boton_omitir.text = tr("BTN_OMITIR")
-	_boton_omitir.add_theme_font_size_override("font_size", 9)
+	_boton_omitir.text = tr("BTN_OMITIR_XP")
+	_boton_omitir.add_theme_font_size_override("font_size", 8)
 	_boton_omitir.pressed.connect(_omitir)
 	pie.add_child(_boton_omitir)
 	get_viewport().size_changed.connect(_ajustar_ventana)
+	# Reencuadre por frame mientras el panel está abierto: los mínimos de las
+	# etiquetas con autowrap solo son correctos después del primer layout
+	# (antes de ese layout la ventana se encogía a mínimos obsoletos y
+	# desbordaba el viewport; bugfound al alargar cabecera/pie de S6).
+	get_tree().process_frame.connect(_reajustar_si_abierto)
+
+func _reajustar_si_abierto() -> void:
+	if _abierto and _ventana != null:
+		_ajustar_ventana()
 
 ## Ajusta la ventana al viewport (dentro de las zonas seguras) y la centra.
 ## Si el contenido supera la altura disponible, la ventana queda limitada y
@@ -157,9 +193,31 @@ func _abrir() -> void:
 	_abierto = true
 	GameState.abrir_panel_nivel()
 	visible = true
+	# Cabecera "SUBIDA DE NIVEL · N.x → N.y" y línea TU BUILD (S6).
+	_titulo.text = tr("PANEL_NIVEL_TITULO") % [maxi(1, GameState.nivel - 1), GameState.nivel]
+	_build.text = _texto_build()
+	_actualizar_botones()
 	_generar_opciones()
 	_mostrar_tarjetas()
 	_ajustar_ventana()
+
+## Línea "TU BUILD" con el arsenal actual (armas y pasivos con su nivel).
+func _texto_build() -> String:
+	var partes: Array[String] = []
+	var arsenal := get_tree().get_first_node_in_group("arsenal")
+	if arsenal != null:
+		for a in arsenal.armas:
+			partes.append("%s N.%d" % [str(a.data.nombre), int(a.nivel)])
+		for p in arsenal.pasivos:
+			partes.append("%s N.%d" % [tr(str(p.data.nombre_clave)), int(p.nivel)])
+	if partes.is_empty():
+		return tr("PANEL_BUILD")
+	return "%s   %s" % [tr("PANEL_BUILD"), "  ".join(partes)]
+
+## Botones del pie: REINTENTAR muestra el nº de reintentos usados (S6).
+func _actualizar_botones() -> void:
+	_boton_reintentar.text = "%s (%d)" % [tr("BTN_REINTENTAR"), GameState.reintentos]
+	_boton_omitir.text = tr("BTN_OMITIR_XP")
 
 func _generar_opciones() -> void:
 	_opciones.clear()
@@ -238,14 +296,26 @@ func _construir_tarjeta(op: Dictionary) -> Control:
 	fila.add_child(textos)
 	var etiqueta_tipo := Label.new()
 	etiqueta_tipo.text = _texto_tipo(tipo, data)
+	# Autowrap: el ancho mínimo de una Label es su texto entero; con wrap el
+	# contenido no obliga a ensanchar la ventana más allá del viewport.
+	etiqueta_tipo.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	etiqueta_tipo.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	etiqueta_tipo.add_theme_font_size_override("font_size", 8)
 	etiqueta_tipo.add_theme_color_override("font_color", \
 			palette.amarillo if tipo == "evolucion" else palette.cian)
 	textos.add_child(etiqueta_tipo)
 	var etiqueta_nombre := Label.new()
 	etiqueta_nombre.text = _nombre_op(tipo, data)
+	etiqueta_nombre.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	etiqueta_nombre.add_theme_font_size_override("font_size", 10)
 	textos.add_child(etiqueta_nombre)
+	# Flecha de nivel (S6): "N.2 → N.3" en mejoras y "NUEVO" en opciones
+	# nuevas/evolución; va a la derecha del nombre.
+	var flecha := Label.new()
+	flecha.text = _texto_flecha(tipo, data)
+	flecha.add_theme_font_size_override("font_size", 8)
+	flecha.add_theme_color_override("font_color", palette.amarillo)
+	fila.add_child(flecha)
 	# S1 (T5): qué hace la mejora, con los números reales del recurso (los
 	# genera WeaponData/PassiveData desde sus datos; aquí solo se traduce).
 	var etiqueta_desc := Label.new()
@@ -254,14 +324,16 @@ func _construir_tarjeta(op: Dictionary) -> Control:
 	etiqueta_desc.add_theme_color_override("font_color", palette.gris)
 	etiqueta_desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	columna_tarjeta.add_child(etiqueta_desc)
-	# Botones: instalar y cuarentena (fila propia, centrada).
+	# Botones: instalar y cuarentena (fila propia, centrada). Cuerpo 8 px y
+	# separación 2: la fila no debe exigir más ancho del que cabe en la
+	# ventana de 168 px (el táctil >= 44 px lo garantizan los márgenes).
 	var acciones := HBoxContainer.new()
-	acciones.add_theme_constant_override("separation", 4)
+	acciones.add_theme_constant_override("separation", 2)
 	acciones.alignment = BoxContainer.ALIGNMENT_CENTER
 	columna_tarjeta.add_child(acciones)
 	var boton := Button.new()
 	boton.text = tr("BTN_INSTALAR")
-	boton.add_theme_font_size_override("font_size", 9)
+	boton.add_theme_font_size_override("font_size", 8)
 	boton.pressed.connect(_elegir.bind(op))
 	acciones.add_child(boton)
 	var boton_cuarentena := Button.new()
@@ -312,6 +384,25 @@ func _nivel_actual_pasivo(data) -> int:
 				return int(p.nivel)
 	return 1
 
+func _nivel_actual_arma(data) -> int:
+	var arsenal := get_tree().get_first_node_in_group("arsenal")
+	if arsenal != null:
+		for a in arsenal.armas:
+			if a.data == data:
+				return int(a.nivel)
+	return 1
+
+## Flecha de la tarjeta (S6): salto actual → siguiente en mejoras; NUEVO en
+## opciones nuevas y evoluciones.
+func _texto_flecha(tipo: String, data) -> String:
+	match tipo:
+		"arma_nivel":
+			return "N.%d → N.%d" % [_nivel_actual_arma(data), _nivel_siguiente_arma(data)]
+		"pasivo_nivel":
+			var actual := _nivel_actual_pasivo(data)
+			return "N.%d → N.%d" % [actual, actual + 1]
+	return tr("CARD_NUEVO")
+
 ## Descripción de la tarjeta según el tipo de opción (niveles reales del
 ## arsenal para mostrar el salto actual → siguiente en las mejoras).
 func _texto_descripcion(tipo: String, data) -> String:
@@ -361,18 +452,23 @@ func _cuarentena(op: Dictionary) -> void:
 		GameState.cuarentena.append(id)
 	GameState.reintentos += 1
 	AudioManager.play_sfx("click", 3)
+	_actualizar_botones()
 	_generar_opciones()
 	_mostrar_tarjetas()
 
 func _reintentar() -> void:
 	GameState.reintentos += 1
 	AudioManager.play_sfx("click", 3)
+	_actualizar_botones()
 	_generar_opciones()
 	_mostrar_tarjetas()
 
+## Omitir (S6): cierra el panel sin mejora y otorga +50 XP reales. Si el XP
+## provoca otra subida, el nivel se atiende como subida encadenada.
 func _omitir() -> void:
 	AudioManager.play_sfx("click", 3)
 	_cerrar()
+	GameState.ganar_xp(OMITIR_XP)
 
 func _cerrar() -> void:
 	_abierto = false
