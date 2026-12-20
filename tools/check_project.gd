@@ -4,12 +4,22 @@ extends SceneTree
 ## 1) Comprobaciones estáticas (recursos, escenas, scripts, audio, textos).
 ## 2) Simulación acelerada de una partida completa: spawner, disparos, bajas,
 ##    pool acotado y escaneo al 100 %.
+## 3) T12: integridad de la muerte (señal + baja + gema por fuente de daño)
+##    y simulaciones deterministas de paso fijo (independientes del pacing).
 ## Termina con código 1 si falta algo (RED) y 0 si todo está (GREEN).
 
 ## Ajustes de la simulación.
 const TIME_SCALE_PRUEBA := 90.0 # el tiempo de juego avanza 90x el real
 const LIMITE_PARED_S := 60.0 # tope de tiempo real de la simulación
-const ENEMIGOS_MEDICION := 250 # a partir de esta población se mide FPS
+## Paso fijo de la simulación determinista (T12/S2-S3): el motor va congelado
+## (Engine.time_scale = 0 + árbol pausado) y el arnés conduce cada sistema a
+## mano con este delta constante (orden de árbol: física y luego proceso). Así
+## el desarrollo de la partida (nivel, arsenal, bajas) no depende del pacing
+## real (FPS headless) y es reproducible con la misma semilla.
+const PASO_FIJO := 1.0 / 60.0
+## Pasos de simulación por frame real (el panel de nivel se atiende entre
+## frames; cuanto más grande, menos frames y menos sobrecarga del motor).
+const PASOS_POR_FRAME := 600
 ## Semilla fija de la partida simulada: GameState siembra los RNG del mundo
 ## (grupo "mundo") desde ella, así el desarrollo de la partida (y el orden de
 ## las mejoras del panel) es determinista entre ejecuciones. El juego real
@@ -54,9 +64,10 @@ func _initialize() -> void:
 	await _comprobar_joystick_canvas()
 	await _comprobar_cementerio()
 	await _comprobar_cementerio2()
+	await _comprobar_integridad_muerte()
 	await _comprobar_hud_visibilidad()
 	if fallos.is_empty():
-		print("CHECK OK: Fases 1-3 completas (estático + partida simulada + T6 + T7 + T8 + táctil web + joystick canvas T12 + cementerio T10 + playtest2 T11 + HUD por estado)")
+		print("CHECK OK: Fases 1-3 completas (estático + partida simulada + T6 + T7 + T8 + táctil web + joystick canvas T12 + cementerio T10 + playtest2 T11 + HUD por estado + integridad de muerte T12)")
 		quit(0)
 	else:
 		for f in fallos:
@@ -591,16 +602,86 @@ func _comprobar_panel_nivel() -> void:
 	main.queue_free()
 	await process_frame
 
+# --- Simulación determinista de paso fijo (T12, S2/S3) ---------------------------
+
+## El motor va congelado durante la simulación determinista: time_scale 0
+## (delta 0 en todas partes) + pausa (el motor no llama a
+## _process/_physics_process en los nodos pausables; GameState, que es ALWAYS,
+## recibe delta 0 y no avanza el tiempo). El arnés conduce los sistemas a mano
+## en orden de árbol (física y luego proceso), sólo en los nodos que el motor
+## procesaría (bandera de proceso: los nodos libres del pool quedan fuera).
+var _sim_metodos := {} # Script -> {"_process": bool, "_physics_process": bool}
+var _sim_cand_fisica: Array[Node] = []
+var _sim_cand_proceso: Array[Node] = []
+
+func _sim_congelar() -> void:
+	Engine.time_scale = 0.0
+	paused = true
+
+func _sim_descongelar() -> void:
+	Engine.time_scale = 1.0
+	paused = false
+
+## Recalcula la lista de nodos cuyo script define _process/_physics_process
+## (una vez por frame; la bandera de proceso se filtra por paso, así los nodos
+## del pool pedidos/devueltos a mitad de frame también son correctos).
+func _sim_recalcular_nodos() -> void:
+	_sim_cand_fisica.clear()
+	_sim_cand_proceso.clear()
+	_sim_walk(root)
+
+func _sim_walk(n: Node) -> void:
+	var s: Script = n.get_script()
+	if s != null:
+		var info: Dictionary = _sim_metodos.get(s, {})
+		if info.is_empty():
+			info = {"_process": false, "_physics_process": false}
+			for m in s.get_script_method_list():
+				var nombre := str(m.get("name"))
+				if nombre == "_process":
+					info["_process"] = true
+				elif nombre == "_physics_process":
+					info["_physics_process"] = true
+			_sim_metodos[s] = info
+		if info["_physics_process"]:
+			_sim_cand_fisica.append(n)
+		if info["_process"]:
+			_sim_cand_proceso.append(n)
+	for h in n.get_children():
+		_sim_walk(h)
+
+## Un paso fijo: física (Jugador antes que su hijo Arsenal, orden de árbol)
+## y proceso, con delta constante PASO_FIJO. Equivale a un frame del juego
+## real a 60 Hz (un tick de física + un pase de proceso por paso).
+func _sim_paso() -> void:
+	for n in _sim_cand_fisica:
+		if n.is_physics_processing():
+			n.call("_physics_process", PASO_FIJO)
+	for n in _sim_cand_proceso:
+		if n.is_processing():
+			n.call("_process", PASO_FIJO)
+
 # --- Fase 1, T2: simulación acelerada de una partida --------------------------
 
+## Simulación determinista de paso fijo (T12/S2-S3): el motor va congelado y
+## el arnés conduce cada sistema a mano con PASO_FIJO (orden de árbol). El
+## desarrollo de la partida (nivel, arsenal, bajas) ya no depende del pacing
+## real (FPS headless) y es reproducible con SEMILLA_FIJA. Las aserciones son
+## las mismas que antes; sólo se retira la medición de FPS (dependía del
+## pacing real y no es una aserción).
 func _simular_partida() -> void:
-	print("-- Simulación de partida acelerada (time_scale %.0f) --" % TIME_SCALE_PRUEBA)
+	print("-- Simulación de partida (paso fijo determinista %.0f Hz, semilla %d) --" % [1.0 / PASO_FIJO, SEMILLA_FIJA])
 	var main = load("res://scenes/main.tscn").instantiate()
 	# Partida determinista: semilla fija (el mundo se siembra desde ella) y
 	# arranque directo (omitir_menu: el flujo de menús se comprueba aparte).
 	main.set("semilla_partida", SEMILLA_FIJA)
 	main.set("omitir_menu", true)
+	# El motor se congela INMEDIATAMENTE (elegir_etapa reanuda el árbol en
+	# set_state, por eso se vuelve a congelar tras el add_child): cualquier
+	# frame del motor antes del paso fijo movería a los enemigos y avanzaría
+	# el tiempo con el delta real (pacing) y rompería la reproducibilidad.
 	root.add_child(main)
+	_sim_congelar()
 	await process_frame
 	await process_frame
 	var jugador: Node = main.get_node_or_null("Jugador")
@@ -608,6 +689,10 @@ func _simular_partida() -> void:
 	_exige(jugador != null, "main.tscn sin nodo Jugador")
 	_exige(pool != null, "main.tscn sin pool de enemigos en Enemigos/Pool")
 	if jugador == null or pool == null:
+		_sim_descongelar()
+		main.queue_free()
+		_gs.call("set_state", 0)
+		await process_frame
 		return
 	# Gancho de prueba: el jugador sobrevive para poder medir escaneo y bajas.
 	jugador.set("invulnerable", true)
@@ -618,49 +703,53 @@ func _simular_partida() -> void:
 	if proy_pool != null:
 		total_proy = int(proy_pool.get("total"))
 	var aceptadas := 0
-	Engine.time_scale = TIME_SCALE_PRUEBA
+	# El primer frame del motor tras congelar entrega a los nodos ALWAYS
+	# (GameState) un delta residual del pacing real (el frame pesado del
+	# add_child): tiempo/infección quedan contaminados con un valor no
+	# determinista. nueva_partida los dejó a 0 y sólo ese frame los tocó:
+	# se re-zero para que el paso fijo arranque desde un estado reproducible.
+	_gs.set("tiempo", 0.0)
+	_gs.set("infeccion", 0.0)
+	# Paso fijo manual (el motor ya va congelado desde el add_child).
+	_sim_recalcular_nodos()
 	var t0 := Time.get_ticks_msec()
 	var max_activos := 0
-	var fps_frames := 0
-	var fps_t0 := -1
-	var muestreo := 0
+	var pasos := 0
+	var limite_pasos := int(float(_gs.get("duracion_partida")) * 60.0) + 600
+	var desbordo := false
 	while float(_gs.call("progreso_escaneo")) < 1.0:
-		var transcurrido_s := (Time.get_ticks_msec() - t0) / 1000.0
-		if transcurrido_s > LIMITE_PARED_S:
-			fallos.append("la simulación no terminó en %.0f s reales (escaneo al %.1f %%)"
-					% [LIMITE_PARED_S, float(_gs.call("progreso_escaneo")) * 100.0])
+		if pasos >= limite_pasos or (Time.get_ticks_msec() - t0) / 1000.0 > LIMITE_PARED_S:
+			desbordo = true
 			break
-		var activos: int = int(pool.get("activos"))
-		max_activos = maxi(max_activos, activos)
-		if activos >= ENEMIGOS_MEDICION:
-			if fps_t0 < 0:
-				fps_t0 = Time.get_ticks_msec()
-			fps_frames += 1
-		muestreo += 1
-		if muestreo % 60 == 0:
-			# El pool está pre-instanciado: nunca debe crecer más allá de su máximo.
-			if max_activos > int(pool.get("total")):
-				fallos.append("el pool de enemigos superó su máximo (%d > %d)" % [max_activos, int(pool.get("total"))])
-				break
-			if proy_pool != null:
-				_exige(int(proy_pool.get("total")) == total_proy,
-						"el pool de proyectiles creció durante la partida (%d != %d)" % [int(proy_pool.get("total")), total_proy])
-				max_proy_activos = maxi(max_proy_activos, int(proy_pool.get("activos")))
 		if panel != null and bool(panel.call("esta_abierto")):
 			# Prueba: aceptar siempre la primera opción de mejora.
 			panel.call("aceptar_primera_para_prueba")
 			aceptadas += 1
+			paused = true # cerrar_panel_nivel reanuda el árbol; se vuelve a congelar
+		if not bool(_gs.call("jugando")):
+			break # FIN: la partida ya no avanza
+		for i in PASOS_POR_FRAME:
+			_sim_paso()
+			pasos += 1
+			if pasos >= limite_pasos or not bool(_gs.call("jugando")):
+				break
+		# El pool está pre-instanciado: nunca debe crecer más allá de su máximo.
+		max_activos = maxi(max_activos, int(pool.get("activos")))
+		if max_activos > int(pool.get("total")):
+			fallos.append("el pool de enemigos superó su máximo (%d > %d)" % [max_activos, int(pool.get("total"))])
+			break
+		if proy_pool != null:
+			_exige(int(proy_pool.get("total")) == total_proy,
+					"el pool de proyectiles creció durante la partida (%d != %d)" % [int(proy_pool.get("total")), total_proy])
+			max_proy_activos = maxi(max_proy_activos, int(proy_pool.get("activos")))
 		await process_frame
-	Engine.time_scale = 1.0
+	_sim_descongelar()
+	if desbordo:
+		fallos.append("la simulación no terminó en %d pasos fijos (%.0f s reales, escaneo al %.1f %%)"
+				% [limite_pasos, (Time.get_ticks_msec() - t0) / 1000.0, float(_gs.call("progreso_escaneo")) * 100.0])
 	var total_pool: int = int(pool.get("total"))
-	var fps_medido := 0.0
-	if fps_frames > 1 and fps_t0 > 0:
-		fps_medido = fps_frames * 1000.0 / float(Time.get_ticks_msec() - fps_t0)
-		print("   FPS headless con >= %d enemigos: %.1f" % [ENEMIGOS_MEDICION, fps_medido])
-	else:
-		print("   (no se midió FPS: la población no llegó a %d enemigos)" % ENEMIGOS_MEDICION)
-	print("   tiempo de juego: %.0f s | bajas: %d | nivel: %d | población máx: %d / pool %d | mejoras aceptadas: %d | proyectiles máx: %d / pool %d"
-			% [float(_gs.get("tiempo")), int(_gs.get("bajas")), int(_gs.get("nivel")), max_activos, total_pool,
+	print("   pasos fijos: %d | tiempo de juego: %.0f s | bajas: %d | nivel: %d | población máx: %d / pool %d | mejoras aceptadas: %d | proyectiles máx: %d / pool %d"
+			% [pasos, float(_gs.get("tiempo")), int(_gs.get("bajas")), int(_gs.get("nivel")), max_activos, total_pool,
 				aceptadas, max_proy_activos, total_proy])
 	_exige(float(_gs.call("progreso_escaneo")) >= 1.0, "el escaneo no llegó a 100 %")
 	_exige(int(_gs.get("bajas")) > 0, "el contador de bajas no subió durante la partida")
@@ -2831,13 +2920,22 @@ func _cementerio2_texto_crudo(nodo: Node, ruta: String, claves: Dictionary) -> v
 ##   (c) el ciclo del Popup se observe alternando (es la desaparición reportada);
 ##   (d) legibilidad: un Popup oculto es un FANTASMA semitransparente (nunca
 ##       invisible) y cada muerte emite su señal (muertes == GameState.bajas).
+## T12/S1: el rastreo se PRE-CONECTA a todas las instancias de los sub-pools
+## antes de la simulación (el cableado perezoso en la primera observación
+## perdía emisiones de muertes anteriores a la primera muestra del nodo) y la
+## simulación es de paso fijo determinista (T12/S3, sin pacing real).
 func _comprobar_cementerio2_s2() -> void:
 	_gs.call("set_state", 0)
 	_gs.set("etapa_solicitada", 2) # etapa 3 de la campaña: Nube
 	var main = load("res://scenes/main.tscn").instantiate()
 	main.set("semilla_partida", SEMILLA_NUBE)
 	main.set("omitir_menu", true)
+	# El motor se congela INMEDIATAMENTE (elegir_etapa reanuda el árbol en
+	# set_state): cualquier frame del motor antes del paso fijo movería a los
+	# enemigos y avanzaría el tiempo con el delta real (pacing) y rompería la
+	# reproducibilidad (T12/S3).
 	root.add_child(main)
+	_sim_congelar()
 	await process_frame
 	await process_frame
 	var jugador: Node = main.get_node_or_null("Jugador")
@@ -2846,6 +2944,7 @@ func _comprobar_cementerio2_s2() -> void:
 	var panel: Node = main.get_node_or_null("PanelNivel")
 	if jugador == null or pools == null or spawner == null:
 		fallos.append("S2: main.tscn sin Jugador/Enemigos/Pool/Spawner")
+		_sim_descongelar()
 		main.queue_free()
 		_gs.set("etapa_solicitada", -1)
 		_gs.call("set_state", 0)
@@ -2859,7 +2958,6 @@ func _comprobar_cementerio2_s2() -> void:
 		totales_antes[str(tipo)] = int(sub_antes.get("total")) if sub_antes != null else -1
 	# --- Arnés de rastreo ---------------------------------------------------
 	var en_uso_antes := {} # instance_id -> {"tipo": String, "nodo": Node}
-	var conectados := {} # instance_id -> true (señal muerta ya cableada)
 	var devueltos_sin_muerte: Array = []
 	var invisibles: Array = []
 	var fuera_rejilla: Array = []
@@ -2869,15 +2967,47 @@ func _comprobar_cementerio2_s2() -> void:
 	var muestras_visible := 0
 	_s2_muertos.clear()
 	_s2_muertes_total = 0
-	Engine.time_scale = 30.0
+	# PRE-CONEXIÓN (T12/S1): la señal muerta se cablea a TODAS las instancias
+	# de los sub-pools ANTES de la simulación. El rastreo perezoso anterior
+	# (conectar en la primera observación del nodo) perdía emisiones de
+	# enemigos que morían antes de su primera muestra (spawn + muerte en el
+	# mismo frame): "muertes con señal != bajas" y devoluciones al pool
+	# flageladas sin muerte injustamente.
+	for tipo_pre in pools.call("tipos"):
+		var sub_pre: Node = pools.get_node_or_null("Pool_" + str(tipo_pre))
+		if sub_pre == null:
+			continue
+		var nodos_pre: Array = (sub_pre.get("_libres") as Array).duplicate()
+		nodos_pre.append_array(sub_pre.call("nodos_en_uso"))
+		for e_pre in nodos_pre:
+			e_pre.connect("muerta", _cementerio2_on_muerta.bind(e_pre))
+	# Simulación determinista (T12/S3): el motor ya va congelado desde el
+	# add_child; los pasos se conducen a mano con PASO_FIJO y el muestreo de
+	# uso se toma por lote. El primer frame del motor tras congelar entrega a
+	# GameState (ALWAYS) un delta residual del pacing real: se re-zero
+	# tiempo/infección (nueva_partida los dejó a 0) para que el paso fijo
+	# arranque desde un estado reproducible.
+	_gs.set("tiempo", 0.0)
+	_gs.set("infeccion", 0.0)
+	_sim_recalcular_nodos()
 	var t0 := Time.get_ticks_msec()
 	var ultimo_seg := -1
+	var pasos := 0
+	var limite_pasos := 360 * 60 + 600
 	while float(_gs.get("tiempo")) < 360.0:
-		if (Time.get_ticks_msec() - t0) / 1000.0 > 45.0:
+		if (Time.get_ticks_msec() - t0) / 1000.0 > 45.0 or pasos >= limite_pasos:
 			fallos.append("S2: la simulación de Nube no llegó a 360 s de juego en 45 s reales")
 			break
 		if panel != null and bool(panel.call("esta_abierto")):
 			panel.call("aceptar_primera_para_prueba")
+			paused = true # cerrar_panel_nivel reanuda el árbol; se vuelve a congelar
+		if not bool(_gs.call("jugando")):
+			break # FIN: la partida ya no avanza
+		for i in PASOS_POR_FRAME:
+			_sim_paso()
+			pasos += 1
+			if pasos >= limite_pasos or not bool(_gs.call("jugando")):
+				break
 		var en_uso := {}
 		var pop := {}
 		for tipo in pools.call("tipos"):
@@ -2889,9 +3019,6 @@ func _comprobar_cementerio2_s2() -> void:
 				var tipo_e: String = str(e.get("tipo"))
 				en_uso[id] = {"tipo": tipo_e, "nodo": e}
 				pop[tipo_e] = int(pop.get(tipo_e, 0)) + 1
-				if not conectados.has(id) and e.has_signal("muerta"):
-					conectados[id] = true
-					e.connect("muerta", _cementerio2_on_muerta.bind(e))
 				if bool(e.call("esta_muerto")):
 					continue # MRIENDO: su muerte ya quedó señalizada
 				var sprite: AnimatedSprite2D = e.get("_sprite")
@@ -2924,7 +3051,7 @@ func _comprobar_cementerio2_s2() -> void:
 				devueltos_sin_muerte.append({"tipo": en_uso_antes[id_salida]["tipo"], "t": roundf(t_juego)})
 		en_uso_antes = en_uso
 		await process_frame
-	Engine.time_scale = 1.0
+	_sim_descongelar()
 	# El pool no cambia de tamaño y ningún nodo en uso fue liberado.
 	var totales_ok := true
 	for tipo in pools.call("tipos"):
@@ -2971,6 +3098,271 @@ func _comprobar_cementerio2_s2() -> void:
 func _cementerio2_on_muerta(_tipo: String, _pos: Vector2, _es_elite: bool, nodo: Node) -> void:
 	_s2_muertes_total += 1
 	_s2_muertos[nodo.get_instance_id()] = true
+
+# --- T12 (S1): integridad de la muerte — TODA muerte pasa por morir() ----------
+
+## Regla: toda muerte de enemigo pasa por EnemyBase.morir() -> señal muerta ->
+## GameState.registrar_baja() + gemas (grupo "gemas".soltar). La matriz mata
+## cada uno de los 6 tipos por cada fuente de daño disponible contra enemigos
+## (los 5 modos de arma + los 2 efectos de área de objetos) y exige: señal
+## muerta exactamente una vez (con su tipo), +1 baja y +1 gema en la posición
+## del enemigo. La Chispa es FX puro (sin daño) y el contacto daña al jugador
+## (no a enemigos): ninguna daña enemigos y no entra en la matriz. Además se
+## comprueba la idempotencia del doble daño en el mismo frame (una muerte,
+## una señal, una baja, una gema) y la ventana spawn + muerte en el mismo
+## frame (la que el rastreo perezoso del check perdía).
+const FUENTES_DANO_T12: Array = [
+	{"nombre": "proyectil", "arma": "res://resources/weapons/ping_exe.tres"},
+	{"nombre": "strike", "arma": "res://resources/weapons/sudo_strike.tres"},
+	{"nombre": "anillo", "arma": "res://resources/weapons/firewall_dll.tres"},
+	{"nombre": "onda", "arma": "res://resources/weapons/pulso_emp.tres"},
+	{"nombre": "rayo", "arma": "res://resources/weapons/scan_beam.tres"},
+	{"nombre": "dron", "arma": "res://resources/weapons/antivirus_dron.tres"},
+	{"nombre": "defrag", "objeto": "defrag"},
+	{"nombre": "formatear", "objeto": "formatear"},
+]
+
+func _comprobar_integridad_muerte() -> void:
+	print("-- T12/S1: integridad de la muerte (señal + baja + gema por fuente) --")
+	_gs.call("set_state", 0)
+	_gs.set("etapa_solicitada", 0)
+	var main = load("res://scenes/main.tscn").instantiate()
+	main.set("semilla_partida", SEMILLA_FIJA)
+	main.set("omitir_menu", true)
+	# El motor se congela INMEDIATAMENTE después de instanciar la escena:
+	# elegir_etapa (en _ready) deja la etapa de campaña activa y reanuda el
+	# árbol (set_state JUGANDO), así que los frames de calentamiento spawnearían
+	# enemigos por densidad mínima y contaminarían el recuento de bajas/gemas
+	# (y sus mas_cercano robarían objetivos a los enemigos de prueba).
+	root.add_child(main)
+	_sim_congelar()
+	await process_frame
+	await process_frame
+	var jugador: Node = main.get_node_or_null("Jugador")
+	var spawner: Node = main.get_node_or_null("Spawner")
+	var pools: Node = main.get_node_or_null("Enemigos/Pool")
+	var grid: Node = main.get_node_or_null("Grid")
+	var objetos: Node = main.get_node_or_null("Objetos")
+	var gemas_real: Node = main.get_node_or_null("Gemas")
+	var arsenal: Node = jugador.get_node_or_null("Arsenal") if jugador != null else null
+	if jugador == null or spawner == null or pools == null or grid == null \
+			or objetos == null or gemas_real == null or arsenal == null:
+		fallos.append("T12: main.tscn sin nodos para la comprobación de integridad")
+		_sim_descongelar()
+		main.queue_free()
+		_gs.set("etapa_solicitada", -1)
+		_gs.call("set_state", 0)
+		await process_frame
+		return
+	# Etapa vacía: el spawner no interfiere (sólo existen los enemigos de prueba).
+	spawner.call("establecer_etapa", load("res://scripts/systems/stage_data.gd").new())
+	jugador.set("invulnerable", true)
+	# Los pasos se conducen a mano con _sim_paso (el motor va congelado).
+	_sim_recalcular_nodos()
+	# (0) Extremo a extremo con la gema real: un enemigo a 100 px (fuera del imán de 42 px)
+	# muere por rayo -> el nodo Gemas real gana exactamente una gema.
+	var gemas_antes_real: int = (gemas_real.get("_gemas") as Array).size()
+	_comprobar_gema_real(arsenal, pools, grid, jugador, gemas_real, gemas_antes_real)
+	# La gema real sale del grupo "gemas": su recogida por imán contaminaría el
+	# recuento por fuente (el stub de abajo registra cada soltar).
+	gemas_real.remove_from_group("gemas")
+	var gemas := Node2D.new()
+	var stub := GDScript.new()
+	stub.source_code = "extends Node2D\nvar soltadas: Array = []\nfunc soltar(pos: Vector2) -> void:\n\tsoltadas.append(pos)\n"
+	stub.reload()
+	gemas.set_script(stub)
+	gemas.add_to_group("gemas")
+	root.add_child(gemas)
+	# (1) Matriz: 6 tipos × 8 fuentes de daño.
+	for tipo in TODOS_ENEMIGOS_FASE3:
+		for fuente in FUENTES_DANO_T12:
+			_comprobar_muerte_por_fuente(tipo, fuente, jugador, pools, grid, arsenal, objetos, gemas)
+	# (2) Doble daño en el mismo frame (idempotencia).
+	_comprobar_doble_dano(pools, grid, jugador, arsenal, gemas)
+	# Limpieza.
+	_sim_descongelar()
+	gemas.queue_free()
+	gemas_real.add_to_group("gemas")
+	main.queue_free()
+	_gs.set("etapa_solicitada", -1)
+	_gs.call("set_state", 0)
+	await process_frame
+
+## Equipa sólo las armas indicadas (al nivel máximo, sin cooldown): dispara en
+## el primer tick de física del arsenal.
+func _equipar_armas(arsenal: Node, rutas: Array) -> void:
+	var armas := []
+	for ruta in rutas:
+		var data = load(str(ruta))
+		armas.append({"data": data, "ruta": str(ruta), "nivel": data.nivel_max(), "cooldown": 0.0})
+	arsenal.set("armas", armas)
+
+## (0) Extremo a extremo con la gema real (nodo Gemas de main.tscn, grupo "gemas").
+## Fuente: RAYO (beam que apunta exacto, sin abanico de proyectiles) y enemigo
+## a 100 px: dentro del rango del rayo (140+) y fuera del imán de gemas (42 px)
+## para que la gema soltada no sea recogida durante la comprobación.
+func _comprobar_gema_real(arsenal: Node, pools: Node, grid: Node, jugador: Node,
+		gemas_real: Node, gemas_antes: int) -> void:
+	var sub: Node = pools.get_node_or_null("Pool_gusano")
+	if sub == null:
+		fallos.append("T12: sin sub-pool de gusano para la gema real")
+		return
+	var e: Node2D = sub.call("pedir")
+	if e == null:
+		fallos.append("T12: el sub-pool de gusano está agotado (gema real)")
+		return
+	var senal: Array = []
+	e.connect("muerta", func(t: String, _p: Vector2, _el: bool) -> void: senal.append(t))
+	var bajas_antes := int(_gs.get("bajas"))
+	var pos: Vector2 = jugador.global_position + Vector2(100.0, 0.0)
+	e.call("reset", pos, {"vida": 30.0, "velocidad": 0.0, "dano_contacto": 0.0,
+			"grid": grid, "jugador": jugador, "pool": sub})
+	_equipar_armas(arsenal, ["res://resources/weapons/scan_beam.tres"])
+	var murio := false
+	for i in 600:
+		_sim_paso()
+		if bool(e.call("esta_muerto")):
+			murio = true
+			break
+	_exige(murio, "T12: el gusano de la gema real no murió con rayo")
+	_exige(senal.size() == 1, "T12: la gema real: la señal muerta no se emitió (%d veces)" % senal.size())
+	_exige(int(_gs.get("bajas")) == bajas_antes + 1, "T12: la gema real: la baja no se registró")
+	var gemas_despues: int = (gemas_real.get("_gemas") as Array).size()
+	_exige(gemas_despues == gemas_antes + 1, \
+			"T12: la muerte no soltó una gema real (%d -> %d)" % [gemas_antes, gemas_despues])
+	# La secuencia de muerte termina y el nodo vuelve al pool (sin fugas).
+	for i in 60:
+		_sim_paso()
+	_exige(not (sub.call("nodos_en_uso") as Array).has(e), \
+			"T12: el gusano de la gema real no volvió al pool")
+
+## (1) Un tipo de enemigo muerto por una fuente de daño: exige señal muerta
+## una vez (con su tipo), +1 baja, +1 gema en la posición del enemigo y el
+## retorno del nodo al pool tras la secuencia de muerte.
+func _comprobar_muerte_por_fuente(tipo: String, fuente: Dictionary, jugador: Node,
+		pools: Node, grid: Node, arsenal: Node, objetos: Node, gemas: Node) -> void:
+	var sub: Node = pools.get_node_or_null("Pool_" + tipo)
+	if sub == null:
+		fallos.append("T12: sin sub-pool para %s" % tipo)
+		return
+	var e: Node2D = sub.call("pedir")
+	if e == null:
+		fallos.append("T12: el sub-pool de %s está agotado" % tipo)
+		return
+	var senal: Array = []
+	e.connect("muerta", func(t: String, _p: Vector2, _el: bool) -> void: senal.append(t))
+	var bajas_antes := int(_gs.get("bajas"))
+	var gems_antes: int = (gemas.get("soltadas") as Array).size()
+	# Vida 8 (el ransomware élite parte con x8: 64): la matriz prueba el flujo
+	# de muerte por fuente, no el balance (las stats reales las cubre
+	# _comprobar_enemigo). Inmóvil (velocidad 0) para posición determinista.
+	var pos: Vector2 = jugador.global_position + Vector2(24.0, 0.0)
+	e.call("reset", pos, {"vida": 8.0, "velocidad": 0.0, "dano_contacto": 0.0,
+			"grid": grid, "jugador": jugador, "pool": sub})
+	var weapon: String = str(fuente.get("arma", ""))
+	if weapon != "":
+		_equipar_armas(arsenal, [weapon])
+	var nombre := "%s por %s" % [tipo, str(fuente.get("nombre"))]
+	var murio := false
+	for i in 900: # 15 s de juego a 60 Hz: presupuesto para cualquier fuente
+		var objeto: String = str(fuente.get("objeto", ""))
+		if objeto != "" and (objetos.call("activos") as Array).is_empty():
+			objetos.call("spawn_item", objeto, jugador.global_position)
+		_sim_paso()
+		if bool(e.call("esta_muerto")):
+			murio = true
+			break
+	_exige(murio, "T12: %s no murió en 900 pasos" % nombre)
+	_exige(senal.size() == 1, "T12: %s: la señal muerta se emitió %d veces (esperaba 1)" % [nombre, senal.size()])
+	if senal.size() == 1:
+		_exige(str(senal[0]) == tipo, "T12: %s: muerta emitió '%s'" % [nombre, senal[0]])
+	_exige(bool(e.call("esta_muerto")), "T12: %s: esta_muerto() == false tras morir" % nombre)
+	_exige(int(_gs.get("bajas")) == bajas_antes + 1, \
+			"T12: %s: la baja no se registró (+%d)" % [nombre, int(_gs.get("bajas")) - bajas_antes])
+	var soltadas: Array = gemas.get("soltadas")
+	_exige(soltadas.size() == gems_antes + 1, \
+			"T12: %s: no se soltó gema (%d -> %d)" % [nombre, gems_antes, soltadas.size()])
+	if soltadas.size() == gems_antes + 1:
+		var pos_gema: Vector2 = soltadas[gems_antes]
+		_exige(pos_gema.distance_to(pos) < 1.0, \
+				"T12: %s: la gema cayó en %s (enemigo en %s)" % [nombre, pos_gema, pos])
+	# El nodo vuelve al pool tras la secuencia de muerte (sin fugas).
+	for i in 60:
+		_sim_paso()
+	_exige(not (sub.call("nodos_en_uso") as Array).has(e), \
+			"T12: %s: el nodo no volvió al pool" % nombre)
+
+## (2) Doble daño en el mismo frame: el flujo de muerte es idempotente — una
+## muerte, una señal, una baja y una gema, aunque el enemigo reciba varios
+## daños antes de que nadie lo observe (ventana del race del rastreo perezoso).
+func _comprobar_doble_dano(pools: Node, grid: Node, jugador: Node,
+		arsenal: Node, gemas: Node) -> void:
+	var sub: Node = pools.get_node_or_null("Pool_gusano")
+	if sub == null:
+		fallos.append("T12: sin sub-pool de gusano para el doble daño")
+		return
+	# (a) Dos daños letales consecutivos sin ningún tick del motor en medio.
+	var e: Node2D = sub.call("pedir")
+	if e == null:
+		fallos.append("T12: el sub-pool de gusano está agotado (doble daño a)")
+		return
+	var senal_a: Array = []
+	e.connect("muerta", func(t: String, _p: Vector2, _el: bool) -> void: senal_a.append(t))
+	var bajas_antes := int(_gs.get("bajas"))
+	var gems_antes: int = (gemas.get("soltadas") as Array).size()
+	e.call("reset", jugador.global_position + Vector2(24.0, 0.0), {"vida": 30.0,
+			"velocidad": 0.0, "dano_contacto": 0.0, "grid": grid, "jugador": jugador, "pool": sub})
+	var r1: bool = bool(e.call("recibir_dano", 1000.0))
+	var r2: bool = bool(e.call("recibir_dano", 1000.0))
+	_exige(r1, "T12 doble daño: el primer daño letal no devolvió true")
+	_exige(not r2, "T12 doble daño: el segundo daño letal devolvió true (no es idempotente)")
+	_exige(senal_a.size() == 1, "T12 doble daño: la señal se emitió %d veces (esperaba 1)" % senal_a.size())
+	_exige(int(_gs.get("bajas")) == bajas_antes + 1, "T12 doble daño: la baja no se registró")
+	_exige((gemas.get("soltadas") as Array).size() == gems_antes + 1, "T12 doble daño: no se soltó gema")
+	# (b) morir() repetido tras la muerte: ninguna segunda señal.
+	e.call("morir")
+	_exige(senal_a.size() == 1, "T12 doble daño: morir() repetido emitió otra señal")
+	for i in 60:
+		_sim_paso()
+	# (c) Spawn + muerte en el mismo frame: la ventana en que el rastreo
+	# perezoso del check perdía señales (muerte antes de cualquier observe
+	# del nodo). Señal, baja y gema se emiten sin un solo frame de por medio.
+	var e2: Node2D = sub.call("pedir")
+	if e2 == null:
+		fallos.append("T12: el sub-pool de gusano está agotado (doble daño c)")
+		return
+	var senal_c: Array = []
+	e2.connect("muerta", func(t: String, _p: Vector2, _el: bool) -> void: senal_c.append(t))
+	var bajas_c := int(_gs.get("bajas"))
+	var gems_c: int = (gemas.get("soltadas") as Array).size()
+	e2.call("reset", jugador.global_position + Vector2(24.0, 0.0), {"vida": 30.0,
+			"velocidad": 0.0, "dano_contacto": 0.0, "grid": grid, "jugador": jugador, "pool": sub})
+	e2.call("recibir_dano", 1000.0) # sin _sim_paso en medio: mismo frame
+	_exige(senal_c.size() == 1, "T12 doble daño: spawn+muerte en el mismo frame no emitió señal (%d)" % senal_c.size())
+	_exige(int(_gs.get("bajas")) == bajas_c + 1, "T12 doble daño: spawn+muerte en el mismo frame no registró baja")
+	_exige((gemas.get("soltadas") as Array).size() == gems_c + 1, "T12 doble daño: spawn+muerte en el mismo frame no soltó gema")
+	for i in 60:
+		_sim_paso()
+	# (d) Dos armas de anillo en el mismo tick de física: la primera mata y la
+	# segunda encuentra al enemigo fuera de la rejilla (no hay doble muerte).
+	var e3: Node2D = sub.call("pedir")
+	if e3 == null:
+		fallos.append("T12: el sub-pool de gusano está agotado (doble daño d)")
+		return
+	var senal_d: Array = []
+	e3.connect("muerta", func(t: String, _p: Vector2, _el: bool) -> void: senal_d.append(t))
+	var bajas_d := int(_gs.get("bajas"))
+	var gems_d: int = (gemas.get("soltadas") as Array).size()
+	e3.call("reset", jugador.global_position + Vector2(24.0, 0.0), {"vida": 10.0,
+			"velocidad": 0.0, "dano_contacto": 0.0, "grid": grid, "jugador": jugador, "pool": sub})
+	_equipar_armas(arsenal, ["res://resources/weapons/firewall_dll.tres", \
+			"res://resources/weapons/great_firewall.tres"])
+	arsenal.call("_physics_process", PASO_FIJO) # un solo tick: disparan las dos
+	_exige(senal_d.size() == 1, "T12 doble daño: dos anillos en el mismo tick produjeron %d muertes (esperaba 1)" % senal_d.size())
+	_exige(int(_gs.get("bajas")) == bajas_d + 1, "T12 doble daño: dos anillos en el mismo tick no registraron una baja")
+	_exige((gemas.get("soltadas") as Array).size() == gems_d + 1, "T12 doble daño: dos anillos en el mismo tick soltaron más de una gema")
+	for i in 60:
+		_sim_paso()
 
 ## (S4) Reproducción en la escena real: etapa núcleo con semilla fija — el jefe
 ## Kernel Corrupto del minuto 7 debe spawnar y ACTIVARSE de verdad (nodo dentro
