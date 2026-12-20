@@ -392,7 +392,7 @@ func _check_t2_hud() -> void:
 	await process_frame
 	# Con run real: la ranura de weapon lleva name y level (Ping.exe N.1).
 	_gs.call("set_state", 0)
-	_gs.set("stage_requested", -1)
+	_gs.set("stage_solicitada", -1)
 	var main = load("res://scenes/main.tscn").instantiate()
 	main.set("skip_menu", true)
 	root.add_child(main)
@@ -407,7 +407,7 @@ func _check_t2_hud() -> void:
 	_exige(passives_row != null and _t2_text_arbol(passives_row).contains(tr("HUD_EMPTY")), \
 			"S5: la row de passives sin passives no muestra la ranura VACÍA")
 	main.queue_free()
-	_gs.set("stage_requested", -1)
+	_gs.set("stage_solicitada", -1)
 	_gs.call("set_state", 0)
 	await process_frame
 
@@ -425,7 +425,7 @@ func _t2_text_arbol(n: Node) -> String:
 ## REINTENTAR (n) táctiles y OMITIR · +50 XP otorgando +50 XP reales.
 func _check_t2_panel() -> void:
 	_gs.call("set_state", 0)
-	_gs.set("stage_requested", -1)
+	_gs.set("stage_solicitada", -1)
 	var main = load("res://scenes/main.tscn").instantiate()
 	main.set("run_seed", SEMILLA_FIJA)
 	main.set("skip_menu", true)
@@ -485,7 +485,7 @@ func _check_t2_panel() -> void:
 	_exige(int(_gs.get("xp")) == 50, "S6: OMITIR no otorgó +50 XP (xp = %d)" % int(_gs.get("xp")))
 	_exige(not bool(panel.call("is_open")), "S6: el panel no se cerró al skip")
 	main.queue_free()
-	_gs.set("stage_requested", -1)
+	_gs.set("stage_solicitada", -1)
 	_gs.call("set_state", 0)
 	await process_frame
 
@@ -2413,7 +2413,7 @@ func _simular_nucleo() -> void:
 	var main = load("res://scenes/main.tscn").instantiate()
 	main.set("run_seed", SEMILLA_FIJA)
 	main.set("skip_menu", true)
-	_gs.set("stage_requested", 4) # núcleo: main lo lee al arrancar
+	_gs.set("stage_solicitada", 4) # núcleo: main lo lee al arrancar
 	root.add_child(main)
 	await process_frame
 	await process_frame
@@ -2422,7 +2422,7 @@ func _simular_nucleo() -> void:
 	if player == null or pool == null:
 		fallos.append("núcleo: main.tscn sin Jugador o sin Enemigos/Pool")
 		main.queue_free()
-		_gs.set("stage_requested", -1)
+		_gs.set("stage_solicitada", -1)
 		await process_frame
 		return
 	player.set("invulnerable", true)
@@ -2453,7 +2453,7 @@ func _simular_nucleo() -> void:
 			% [float(_gs.get("time")), int(_gs.get("kills")), int(_gs.get("level")), \
 				max_active, int(pool.get("total")), not bosses.is_empty()])
 	main.queue_free()
-	_gs.set("stage_requested", -1) # no interferir con otras simulaciones
+	_gs.set("stage_solicitada", -1) # no interferir con otras simulaciones
 	await process_frame
 
 # --- Bugfix táctil web (T9, S1-S3): grupo del joystick + entrada en navegador --
@@ -2999,7 +2999,7 @@ func _check_cementerio_s4_placa() -> void:
 				"S4: la bar de miniboss del HUD no refleja health (%.1f)" \
 				% (bar.value if bar != null else -1.0))
 	main.queue_free()
-	_gs.set("stage_requested", -1)
+	_gs.set("stage_solicitada", -1)
 	_gs.call("set_state", 0)
 	await process_frame
 
@@ -3015,7 +3015,7 @@ func _check_cementerio_s4_placa() -> void:
 func _check_hud_visibilidad() -> void:
 	print("-- Bugfix pantalla de inicio: visibilidad del HUD por estado --")
 	_gs.call("set_state", 0) # MENU
-	_gs.set("stage_requested", -1) # main arranca con el menú, no con stage fija
+	_gs.set("stage_solicitada", -1) # main arranca con el menú, no con stage fija
 	var main = load("res://scenes/main.tscn").instantiate()
 	root.add_child(main)
 	await process_frame
@@ -3057,7 +3057,7 @@ func _check_hud_visibilidad() -> void:
 	_exige(not hud.visible, "finalizar (estado FIN) no ocultó el HUD")
 	# Limfooterza.
 	main.queue_free()
-	_gs.set("stage_requested", -1)
+	_gs.set("stage_solicitada", -1)
 	_gs.call("set_state", 0)
 	await process_frame
 
@@ -3169,7 +3169,7 @@ func _cementerio2_text_crudo(node: Node, path: String, claves: Dictionary) -> vo
 ## simulación es de paso fijo determinista (T12/S3, sin pacing real).
 func _check_cementerio2_s2() -> void:
 	_gs.call("set_state", 0)
-	_gs.set("stage_requested", 2) # stage 3 de la campaña: Nube
+	_gs.set("stage_solicitada", 2) # stage 3 de la campaña: Nube
 	var main = load("res://scenes/main.tscn").instantiate()
 	main.set("run_seed", SEMILLA_NUBE)
 	main.set("skip_menu", true)
@@ -3189,7 +3189,7 @@ func _check_cementerio2_s2() -> void:
 		fallos.append("S2: main.tscn sin Jugador/Enemigos/Pool/Spawner")
 		_sim_descongelar()
 		main.queue_free()
-		_gs.set("stage_requested", -1)
+		_gs.set("stage_solicitada", -1)
 		_gs.call("set_state", 0)
 		await process_frame
 		return
@@ -3332,7 +3332,7 @@ func _check_cementerio2_s2() -> void:
 			"S2: el pool cambió de tamaño o liberó nodes durante la simulación")
 	# Limfooterza.
 	main.queue_free()
-	_gs.set("stage_requested", -1)
+	_gs.set("stage_solicitada", -1)
 	_gs.call("set_state", 0)
 	await process_frame
 
@@ -3368,7 +3368,7 @@ const FUENTES_DANO_T12: Array = [
 func _check_integridad_death() -> void:
 	print("-- T12/S1: integridad de la death (señal + kill + gem por fuente) --")
 	_gs.call("set_state", 0)
-	_gs.set("stage_requested", 0)
+	_gs.set("stage_solicitada", 0)
 	var main = load("res://scenes/main.tscn").instantiate()
 	main.set("run_seed", SEMILLA_FIJA)
 	main.set("skip_menu", true)
@@ -3393,7 +3393,7 @@ func _check_integridad_death() -> void:
 		fallos.append("T12: main.tscn sin nodes para la comprobación de integridad")
 		_sim_descongelar()
 		main.queue_free()
-		_gs.set("stage_requested", -1)
+		_gs.set("stage_solicitada", -1)
 		_gs.call("set_state", 0)
 		await process_frame
 		return
@@ -3427,7 +3427,7 @@ func _check_integridad_death() -> void:
 	gems.queue_free()
 	gems_real.add_to_group("gems")
 	main.queue_free()
-	_gs.set("stage_requested", -1)
+	_gs.set("stage_solicitada", -1)
 	_gs.call("set_state", 0)
 	await process_frame
 
@@ -3612,7 +3612,7 @@ func _check_doble_dano(pools: Node, grid: Node, player: Node,
 ## del árbol, active y visible, health > 0) y la bar de boss del HUD showse.
 func _check_cementerio_s4_nucleo() -> void:
 	_gs.call("set_state", 0)
-	_gs.set("stage_requested", 4) # núcleo: main lo lee al arrancar
+	_gs.set("stage_solicitada", 4) # núcleo: main lo lee al arrancar
 	var main = load("res://scenes/main.tscn").instantiate()
 	main.set("run_seed", SEMILLA_FIJA)
 	main.set("skip_menu", true)
@@ -3625,7 +3625,7 @@ func _check_cementerio_s4_nucleo() -> void:
 	if player == null or spawner == null:
 		fallos.append("cementerio S4 núcleo: main.tscn sin Jugador/Spawner")
 		main.queue_free()
-		_gs.set("stage_requested", -1)
+		_gs.set("stage_solicitada", -1)
 		_gs.call("set_state", 0)
 		await process_frame
 		return
@@ -3663,6 +3663,6 @@ func _check_cementerio_s4_nucleo() -> void:
 				"S4: la bar de boss del HUD no refleja health (%.1f)" \
 				% (bar.value if bar != null else -1.0))
 	main.queue_free()
-	_gs.set("stage_requested", -1)
+	_gs.set("stage_solicitada", -1)
 	_gs.call("set_state", 0)
 	await process_frame
