@@ -119,9 +119,8 @@ static func _equipado(lista: Array, path: String) -> bool:
 
 ## Deterministic seed: run seed + retries + arsenal state
 ## (paths and levels of the loadout). The arsenal enters the mix so that two
-## estados de equipo distintos diverjan: así una secuencia de elecciones
-## repetidas no se estanca en la misma categoría. Se manhas el contrato de
-## Fase 2: misma seed + mismos equipos + misma quarantine → mismas options.
+## different loadouts diverge: thus a repeated sequence of choices does not
+## stall in the same category. The determinism contract is kept by the check.
 static func _seed(options: Dictionary) -> int:
 	var s: int = int(options.get("seed", 0)) + int(options.get("reintentos", 0)) * SALTO_REINTENTO
 	for clave in ["weapons", "passives"]:

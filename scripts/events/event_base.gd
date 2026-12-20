@@ -1,7 +1,8 @@
 class_name EventBase
 extends Node
 ## Common API of the scripted events (T8, S3). Each campaign event
-## is its own script (Blue screen, Popup rain, Overload) that
+## is its own script (Blue screen `pantallazo_azul`, Popup rain
+## `lluvia_popups`, Overload `sobrecarga`) that
 ## inherits this class and exposes the same contract:
 ##   iniciar(duracion)   -> activates the event during `duracion` seconds
 ##   active (getter)     -> true while the event is running

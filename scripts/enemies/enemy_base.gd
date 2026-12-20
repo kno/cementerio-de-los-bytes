@@ -12,7 +12,7 @@ extends Node2D
 ##   esta_muerto()      -> true if the instance is dying or already died
 ##   receive_dano(amount, critico) -> bool (true if it died this time)
 ##   aturdir(duracion)  -> the enemy does not move for that time (EMP Pulse)
-##   seed(seed)   -> deterministic seed ("world" group)
+##   reseed(seed) -> deterministic seed ("world" group)
 ##   iniciar(...)       -> legacy form (used by the Phase 1 spawner)
 ##
 ## Keys of `stats` (Dictionary for reset):

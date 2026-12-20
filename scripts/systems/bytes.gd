@@ -1,5 +1,5 @@
 extends Node2D
-## Bytes: XP gems dropped by worms. Pickup with magnet (radius),
+## Bytes: XP gems dropped by enemies on death. Pickup with magnet (radius),
 ## chain that raises the byte sfx pitch and XP with curve in GameState
 ## (level_up signal; the upgrade screen is phase 2).
 

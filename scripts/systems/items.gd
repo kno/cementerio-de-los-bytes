@@ -7,7 +7,7 @@ extends Node2D
 ## They appear near the player every 60-90 s (max 3 at once); picked by
 ## touching them. Scale pulse + glow for legibility among 300 enemies.
 ## Pre-instanced pool (no instantiate in hot paths), same discipline as
-## gems y enemies. Sembrado determinista vía grupo "world".
+## gems and enemies. Deterministic seeding via the "world" group.
 
 signal item_recogido(type: String, posicion: Vector2)
 

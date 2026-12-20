@@ -1,8 +1,8 @@
 class_name NodePool
 extends Node2D
 ## Pool of pre-instanced nodes: no instantiate/free in hot paths.
-## Antes de entrar al árbol asignar `escena` y `tamano` (exportados en .tscn);
-## en _ready() se instancian all las copias, ocultas y sin procesar.
+## Before entering the tree, assign `escena` and `tamano` (exported in
+## .tscn); _ready() instantiates all copies, hidden and unprocessed.
 
 @export var escena: PackedScene
 @export_range(1, 1024) var tamano := 8
