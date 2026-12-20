@@ -1,11 +1,11 @@
 extends Node
-## Helper de plataforma: centraliza las consultas a OS.has_feature().
+## Platform helper: centralizes OS.has_feature() queries.
 
-## Detección de pantalla táctil cacheada en _ready(): en el export Web, OS
-## no has las features android/ios y DisplayServer.is_touchscreen_available()
-## no refleja el táctil del navegador, así que se consulta
-## navigator.maxTouchPoints vía JavaScriptBridge (con guarda para entornos
-## sin el singleton, p. ej. headless). Bugfix táctil web T9/S1-S2.
+## Touchscreen detection cached in _ready(): in the Web export OS lacks the
+## android/ios features and DisplayServer.is_touchscreen_available() does not
+## reflect the browser touchscreen, so navigator.maxTouchPoints is queried via
+## JavaScriptBridge (guarded for environments without the singleton, e.g.
+## headless). Web touch bugfix T9/S1-S2.
 var _touch_cache := false
 var _cache_listo := false
 
@@ -14,8 +14,8 @@ func _ready() -> void:
 		_touch_cache = _max_touch_points_web() > 0 or DisplayServer.is_touchscreen_available()
 	_cache_listo = true
 
-## navigator.maxTouchPoints en web; 0 si no hay JavaScriptBridge o el eval
-## no devuelve valor (guarda: nunca se lanza fuera de Web).
+## navigator.maxTouchPoints on web; 0 when JavaScriptBridge is missing or the
+## eval returns no value (guard: never throws outside Web).
 func _max_touch_points_web() -> int:
 	var jsb = Engine.get_singleton("JavaScriptBridge")
 	if jsb == null:
@@ -34,8 +34,8 @@ func is_mobile() -> bool:
 func is_desktop() -> bool:
 	return OS.has_feature("pc")
 
-## Hay pantalla táctil (móvil, o web con puntos táctiles en el navegador).
-## En headless/escritorio sin táctil devuelve false.
+## True when a touchscreen is present (mobile, or web with browser touch
+## points). Returns false on headless/touchless desktop.
 func has_touch() -> bool:
 	if _cache_listo:
 		return _touch_cache

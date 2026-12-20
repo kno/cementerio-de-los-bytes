@@ -1,5 +1,5 @@
 extends Node
-## Estado global de la run y señales shared entre sistemas.
+## Global run state and signals shared between systems.
 
 signal state_changed(nuevo: State)
 signal level_up(level: int)
@@ -9,38 +9,38 @@ signal kills_changed(kills: int)
 enum State { MENU, JUGANDO, PAUSA, FIN }
 
 const PALETTE: Palette = preload("res://resources/palette.tres")
-## Duración por defecto de una run (bar de scan 0-100 %). La stage
-## activa (StageData.duracion_segundos) la fija main.gd al iniciar.
+## Default run duration (scan bar 0-100 %). The active stage
+## (StageData.duracion_segundos) is set by main.gd at start.
 const DURACION_PARTIDA := 15.0 * 60.0
-## Nivel de infección (T8, S5): 0-100. Sube con el time de stage
-## (INFECTION_POR_SEG), los events guionizados (+8, lo suma el spawner)
-## y la death de élites (+5, también el spawner). La penalización
-## proporcional elegida es de ritmo de spawn: el spawner divide su intervalo
-## por (1 + infección/200), hasta +50 % de spawns a infección 100 (ver
-## scripts/systems/spawner.gd). Baja con los items que limpian el sistema
-## (Backup -20, Defrag -10; ver scripts/systems/items.gd). Se resetea al
-## empezar cada stage (new_run).
-const INFECTION_POR_SEG := 0.05 # subida base por segundo de stage (~27 a los 540 s)
+## Infection level (T8, S5): 0-100. Rises with stage time
+## (INFECTION_POR_SEG), scripted events (+8, added by the spawner)
+## and elite deaths (+5, also the spawner). The chosen proportional
+## penalty is on spawn rate: the spawner divides its interval by
+## (1 + infection/200), up to +50 % spawns at infection 100 (see
+## scripts/systems/spawner.gd). It drops with system-cleaning items
+## (Backup -20, Defrag -10; see scripts/systems/items.gd). Reset at
+## the start of each stage (new_run).
+const INFECTION_POR_SEG := 0.05 # base rise per stage second (~27 at 540 s)
 
 var state: State = State.MENU
 var level := 1
 var xp := 0
 var kills := 0
 var time := 0.0
-## Duración de la run en curso (la fija la StageData de la stage).
+## Duration of the current run (set by the stage's StageData).
 var run_duration := DURACION_PARTIDA
-## Etapa solicitada para la próxima carga de main.tscn (-1 = show el menú);
-## la usan el flujo de menús y los buttons de results (recarga de escena).
+## Stage requested for the next main.tscn load (-1 = show the menu);
+## used by the menu flow and the results buttons (scene reload).
 var stage_solicitada := -1
-## Fase 2: seed del roll determinista de mejoras (S7), reintentos
-## acumulados (Reintentar/quarantine) y options en quarantine de ESTA
-## run (se excluyen de rolls futuros). El panel de level bloquea la
-## acción de pausa mientras está abierto.
+## Phase 2: seed of the deterministic upgrade roll (S7), accumulated
+## retries (Retry/quarantine) and options quarantined for THIS run
+## (excluded from future rolls). The level panel blocks the pause
+## action while open.
 var seed := 0
 var reintentos := 0
 var quarantine: Array[String] = []
 var panel_level := false
-## Nivel de infección 0-100 (T8, S5; ver la constante INFECTION_POR_SEG).
+## Infection level 0-100 (T8, S5; see the INFECTION_POR_SEG constant).
 var infection := 0.0
 
 func _ready() -> void:
@@ -61,7 +61,7 @@ func set_state(nuevo: State) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("pause"):
 		if panel_level:
-			return # el panel de level gestiona su propia pausa
+			return # the level panel manages its own pause
 		if state == State.JUGANDO:
 			set_state(State.PAUSA)
 		elif state == State.PAUSA:
@@ -75,9 +75,9 @@ func new_run(forced_seed := -1) -> void:
 	reintentos = 0
 	quarantine.clear()
 	panel_level = false
-	infection = 0.0 # el medidor se resetea al empezar cada stage (S5)
+	infection = 0.0 # the meter resets at the start of each stage (S5)
 	if forced_seed >= 0:
-		seed = forced_seed # pruebas deterministas
+		seed = forced_seed # deterministic tests
 	else:
 		var r := RandomNumberGenerator.new()
 		r.randomize()
@@ -85,13 +85,13 @@ func new_run(forced_seed := -1) -> void:
 	_seed_world()
 	set_state(State.JUGANDO)
 
-## Siembra los RNG del world (grupo "world") desde la seed de la run.
-## El juego real usa seed aleatoria por run; tools/check_project.gd usa
-## seed fija y así la simulación queda determinista.
+## Seeds the world RNGs (group "world") from the run seed.
+## The real game uses a random seed per run; tools/check_project.gd uses
+## a fixed seed so the simulation stays deterministic.
 func _seed_world() -> void:
 	get_tree().call_group("world", "reseed", seed)
 
-## El panel de subida de level pausa el juego mientras está abierto.
+## The level-up panel pauses the game while open.
 func open_panel_level() -> void:
 	panel_level = true
 	set_state(State.PAUSA)
@@ -101,7 +101,7 @@ func close_panel_level() -> void:
 	if state == State.PAUSA:
 		set_state(State.JUGANDO)
 
-## XP necesaria para pasar del level actual al siguiente.
+## XP needed to go from the current level to the next one.
 func xp_necesaria() -> int:
 	return 5 + (level - 1) * 3
 
@@ -113,11 +113,11 @@ func gain_xp(cantidad: int) -> void:
 		level_up.emit(level)
 	xp_changed.emit(xp, xp_necesaria())
 
-## Sube la infección (events, deaths de élite...) con tope 0-100.
+## Raises infection (events, elite deaths...) clamped to 0-100.
 func add_infection(cantidad: float) -> void:
 	infection = clampf(infection + cantidad, 0.0, 100.0)
 
-## Baja la infección (items que limpian el sistema) con suelo en 0.
+## Lowers infection (system-cleaning items) with a floor at 0.
 func reduce_infection(cantidad: float) -> void:
 	infection = clampf(infection - cantidad, 0.0, 100.0)
 
@@ -125,33 +125,33 @@ func register_kill() -> void:
 	kills += 1
 	kills_changed.emit(kills)
 
-## Progreso del scan, de 0.0 a 1.0 (según la duración de la stage activa).
+## Scan progress, from 0.0 to 1.0 (against the active stage duration).
 func progress_scan() -> float:
 	return clampf(time / maxf(1.0, run_duration), 0.0, 1.0)
 
-## Helpers de conveniencia para otros scripts (los enums no se acceden bien
-## a través de la instancia del autoload).
+## Convenience helpers for other scripts (enums are not accessed cleanly
+## through the autoload instance).
 func jugando() -> bool:
 	return state == State.JUGANDO
 
-## El HUD solo debe verse durante la run: JUGANDO y PAUSA (con el panel de
-## level abierto el juego está pausado, pero el HUD sigue visible debajo del
-## panel). En MENÚ y FIN se oculta para que sus bars no se dibujen encima de
-## los texts de los menús (bugfix pantalla de inicio web).
+## The HUD must only be visible during the run: JUGANDO and PAUSA (with the
+## level panel open the game is paused, but the HUD stays visible under the
+## panel). In MENU and FIN it is hidden so its bars are not drawn over the
+## menu texts (web start-screen bugfix).
 func hud_debe_verse() -> bool:
 	return state == State.JUGANDO or state == State.PAUSA
 
 func ha_terminado() -> bool:
 	return state == State.FIN
 
-## Vuelve al estado de menú (flujo de campaña, T7).
+## Returns to the menu state (campaign flow, T7).
 func volver_al_menu() -> void:
 	set_state(State.MENU)
 
-## Termina la run (FIN): la usan la victoria (scan 100 %) y la death.
+## Ends the run (FIN): used by victory (scan 100 %) and death.
 func finalizar() -> void:
 	set_state(State.FIN)
 
-## Dificultad 0..1 a lo largo de la stage; la usa el spawner.
+## Difficulty 0..1 along the stage; used by the spawner.
 func dificultad() -> float:
 	return clampf(time / maxf(1.0, run_duration), 0.0, 1.0)
