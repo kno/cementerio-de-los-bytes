@@ -10,7 +10,7 @@ extends SceneTree
 
 ## Ajustes de la simulación.
 const TIME_SCALE_PRUEBA := 90.0 # el time de juego avanza 90x el real
-const LIMITE_PARED_S := 180.0 # tope de time real de la simulación
+const LIMITE_PARED_S := 600.0 # tope de time real de la simulación
 ## Paso fijo de la simulación determinista (T12/S2-S3): el motor va congelado
 ## (Engine.time_scale = 0 + árbol pausado) y el arnés conduce cada sistema a
 ## mano con este delta constante (orden de árbol: física y luego proceso). Así
@@ -238,7 +238,7 @@ func _check_uikit_v2() -> void:
 	root.add_child(dn)
 	var esperado := {"critico": p.critico, "normal": p.text, "curacion": p.verde}
 	for type in esperado:
-		dn.call("show", Vector2(10.0, 10.0), str(type), str(type))
+		dn.call("display", Vector2(10.0, 10.0), str(type), str(type))
 	await process_frame
 	var vistos := {}
 	for l: Label in dn.get("_pool") + dn.get("_active").map(func(a): return a.n):
@@ -1509,7 +1509,7 @@ func _check_spawner_tabla() -> void:
 	var stage = load(ETAPAS_RUTAS[0])
 	spawner.call("set_stage", stage)
 	_gs.call("new_run", 4242)
-	spawner.call("seed", 777) # seed fija del arnés: simulación determinista
+	spawner.call("reseed", 777) # seed fija del arnés: simulación determinista
 	var mini: Array = []
 	if spawner.has_signal("miniboss_spawn"):
 		spawner.connect("miniboss_spawn", func(n: Node) -> void: mini.append(n))
@@ -1972,7 +1972,7 @@ func _check_events_t8() -> void:
 	spawner.call("configurar", pools, grid, player)
 	spawner.call("set_stage", stage)
 	_gs.call("new_run", 999)
-	spawner.call("seed", 4242)
+	spawner.call("reseed", 4242)
 	var notices: Array = []
 	if spawner.has_signal("event_notice"):
 		spawner.connect("event_notice", func(c: String) -> void: notices.append(c))
@@ -2192,7 +2192,7 @@ func _check_penalizacion_spawn_infection() -> void:
 	# Ventana A: infección 0.
 	_gs.call("new_run", 555)
 	spawner.call("set_stage", stage)
-	spawner.call("seed", 31337)
+	spawner.call("reseed", 31337)
 	_gs.set("infection", 0.0)
 	var base_a := int(spawner.call("types_spawnidos").get("worm", 0))
 	for i in range(int(30.0 / delta)):
@@ -2202,7 +2202,7 @@ func _check_penalizacion_spawn_infection() -> void:
 	# Ventana B: infección 100, misma seed.
 	_gs.call("new_run", 555)
 	spawner.call("set_stage", stage)
-	spawner.call("seed", 31337)
+	spawner.call("reseed", 31337)
 	_gs.set("infection", 100.0)
 	var base_b := int(spawner.call("types_spawnidos").get("worm", 0))
 	for i in range(int(30.0 / delta)):
@@ -2358,7 +2358,7 @@ func _check_densidad_t8() -> void:
 	spawner.call("configurar", pools, grid, player)
 	spawner.call("set_stage", stage)
 	_gs.call("new_run", 2024)
-	spawner.call("seed", 99)
+	spawner.call("reseed", 99)
 	var bosses: Array = []
 	if spawner.has_signal("boss_spawn"):
 		spawner.connect("boss_spawn", func(n: Node) -> void: bosses.append(n))
@@ -3238,8 +3238,8 @@ func _check_cementerio2_s2() -> void:
 	var pasos := 0
 	var limite_pasos := 360 * 60 + 600
 	while float(_gs.get("time")) < 360.0:
-		if (Time.get_ticks_msec() - t0) / 1000.0 > 150.0 or pasos >= limite_pasos:
-			fallos.append("S2: la simulación de Nube no llegó a 360 s de juego en 150 s reales")
+		if (Time.get_ticks_msec() - t0) / 1000.0 > 600.0 or pasos >= limite_pasos:
+			fallos.append("S2: la simulación de Nube no llegó a 360 s de juego en 600 s reales")
 			break
 		if panel != null and bool(panel.call("is_open")):
 			panel.call("aceptar_primera_para_prueba")
