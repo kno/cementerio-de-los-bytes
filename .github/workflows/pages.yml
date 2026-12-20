@@ -33,9 +33,11 @@ jobs:
           unzip -q godot.zip
           curl -sSL -o templates.tpz \
             "https://github.com/godotengine/godot/releases/download/4.8-stable/Godot_v4.8-stable_export_templates.tpz"
-          mkdir -p "$HOME/.local/share/godot/export_templates/4.8-stable"
-          unzip -q templates.tpz \
-            -d "$HOME/.local/share/godot/export_templates/4.8-stable"
+          mkdir -p /tmp/tpl
+          unzip -q templates.tpz -d /tmp/tpl
+          VDIR=$(find /tmp/tpl -maxdepth 2 -type d -name "4.8*" | head -1)
+          mkdir -p "$HOME/.local/share/godot/export_templates"
+          cp -r "$VDIR" "$HOME/.local/share/godot/export_templates/4.8.stable"
           chmod +x Godot_v4.8-stable_linux.x86_64
           ./Godot_v4.8-stable_linux.x86_64 --version
 
