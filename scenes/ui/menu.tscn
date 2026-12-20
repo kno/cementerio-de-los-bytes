@@ -41,7 +41,7 @@ theme_override_font_sizes/font_size = 8
 
 [node name="Spacer1" type="Control" parent="Margen/Column"]
 layout_mode = 2
-custom_minimum_size = Vector2(0, 6)
+custom_minimum_size = Vector2(0, 2)
 
 [node name="Console" type="PanelContainer" parent="Margen/Column"]
 unique_name_in_owner = true
@@ -54,7 +54,7 @@ theme_override_font_sizes/font_size = 9
 
 [node name="Spacer2" type="Control" parent="Margen/Column"]
 layout_mode = 2
-custom_minimum_size = Vector2(0, 6)
+custom_minimum_size = Vector2(0, 2)
 
 [node name="PlayButton" type="Button" parent="Margen/Column"]
 unique_name_in_owner = true
@@ -81,7 +81,7 @@ theme_override_font_sizes/font_size = 8
 
 [node name="Spacer3" type="Control" parent="Margen/Column"]
 layout_mode = 2
-custom_minimum_size = Vector2(0, 6)
+custom_minimum_size = Vector2(0, 2)
 
 [node name="Record" type="Label" parent="Margen/Column"]
 unique_name_in_owner = true
