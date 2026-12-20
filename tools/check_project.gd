@@ -718,9 +718,10 @@ func _clave_filtrada(s: String, prefijos: Array) -> bool:
 
 # --- T5 (S3): category variety in the roll --------------------------------------
 
-## Con arsenal mixto (>=3 categorías disponibles) las 3 options salen de
+## With a mixed arsenal (>=3 categories available) the 3 options come from
 ## categorías distintas (varias seeds). Con arsenal casi completo solo
-## quedan categorías de mejora y la quarantine se respeta.
+## distinct categories when there is variety; if not, only upgrade
+## categories remain and the quarantine is respected.
 func _check_roll_variedad() -> void:
 	print("-- T5: variedad de categorías en el roll (S3) --")
 	var path_script := "res://scripts/systems/roll.gd"
@@ -1712,7 +1713,7 @@ func _check_flujo_ui() -> void:
 	await process_frame
 
 ## (S8) Progreso persistente: crypto-bits, desbloqueo progresivo y mejor
-## result sobreviven a save/load en user:// (con restauración del estado).
+## results survive save/load in user:// (with state restoration).
 func _check_save_progreso() -> void:
 	var sm: Node = root.get_node_or_null("SaveManager")
 	_exige(sm != null, "autoload SaveManager no accesible")
@@ -1737,7 +1738,7 @@ func _check_save_progreso() -> void:
 	sm.call("load_data")
 	_exige(bool(sm.call("stage_unlocked", 2)), "el desbloqueo de stage no persistió")
 	_exige(not bool(sm.call("stage_unlocked", 3)), "se desbloqueó una stage vecina por error")
-	# Mejor result: conserva el mejor de cada stage.
+	# Best result: keeps the best of each stage.
 	sm.get("data")["best_result"] = [[], [], [], [], []]
 	sm.call("register_result", 0, {"kills": 10, "time_sec": 100.0, "level": 3, "victoria": true, "crypto": 5})
 	sm.call("register_result", 0, {"kills": 5, "time_sec": 50.0, "level": 2, "victoria": false, "crypto": 1})
@@ -1746,12 +1747,12 @@ func _check_save_progreso() -> void:
 	sm.call("register_result", 0, {"kills": 20, "time_sec": 90.0, "level": 4, "victoria": true, "crypto": 9})
 	mejor = sm.call("get_best_result", 0)
 	_exige(mejor.size() >= 4 and int(mejor[0]) == 20, "mejor result: no actualizó con uno mejor (%s)" % JSON.stringify(mejor))
-	# Restauración del estado original.
+	# Restoration of the original state.
 	sm.set("data", snapshot)
 	sm.call("save_data")
 
-## (S8) La bar de boss del HUD refleja la health del boss (daño simulado) y el
-## rótulo de élite aparece en los minibosses.
+## (S8) The HUD boss bar reflects the boss health (simulated damage) and the
+## elite label appears on minibosses.
 func _check_bar_boss() -> void:
 	if not ResourceLoader.exists("res://scenes/enemies/kernel_corrupt.tscn"):
 		return # ya reportado como falta
@@ -1782,7 +1783,7 @@ func _check_bar_boss() -> void:
 		_exige(is_equal_approx(bar.value, 100.0), "la bar de boss no arrancó en 100 (%.1f)" % bar.value)
 		boss.call("receive_dano", float(boss.get("max_health")) * 0.5)
 		_exige(absf(bar.value - 50.0) < 1.0, "la bar de boss no refleja el daño (%.1f)" % bar.value)
-	# Rótulo de élite para minibosses (enemy normal con elite=true).
+	# Elite label for minibosses (normal enemy with elite=true).
 	var worm: Node2D = load("res://scenes/worm.tscn").instantiate()
 	root.add_child(worm)
 	await process_frame
@@ -1793,7 +1794,7 @@ func _check_bar_boss() -> void:
 	var etiq: Label = hud.get_node_or_null("%BossLabel")
 	_exige(etiq != null and str(etiq.text).contains(tr("ENEMY_ELITE")), \
 			"sin rótulo de élite para el miniboss (%s)" % (etiq.text if etiq != null else "sin node"))
-	# El boss muere -> señal boss_muerto y la bar se oculta.
+	# The boss dies -> boss_dead signal and the bar hides.
 	var hidden := [false]
 	boss.connect("boss_dead", func(_p: Vector2) -> void:
 			hud.call("hide_boss")
@@ -1831,7 +1832,7 @@ func _check_fase3_t8() -> void:
 	await _check_densidad_t8()
 	await _simular_nucleo()
 
-## ¿El script de `path` declara el método `metodo`? (sin instanciar)
+## Does the script of `path` declare the method `metodo`? (without instantiating)
 func _script_has_metodo(path: String, metodo: String) -> bool:
 	if not FileAccess.file_exists(path):
 		return false
@@ -1843,16 +1844,16 @@ func _script_has_metodo(path: String, metodo: String) -> bool:
 			return true
 	return false
 
-## Estáticos: scripts, artefacto basura borrado, tablas de events, sfx,
-## sprites y texts de T8.
+## Statics: scripts, deleted garbage artifact, event tables, sfx,
+## sprites and texts of T8.
 func _check_t8_estaticos() -> void:
 	for r in RUTAS_EVENTOS_T8:
 		_exige(FileAccess.file_exists(r), "falta " + r)
 	_exige(FileAccess.file_exists("res://scripts/systems/items.gd"), "falta scripts/systems/items.gd")
-	# Artefacto basura de T7 (name equivocado; ningún código lo carga).
+	# Garbage artifact of T7 (wrong name; no code loads it).
 	_exige(not FileAccess.file_exists("res://resources/stages/placa_corrupta.tres"),
 			"resources/stages/placa_corrupta.tres no debe existir (artefacto de T7)")
-	# Cada stage programa al menos un event y sólo con claves válidas.
+	# Each stage schedules at least one event and only with valid keys.
 	for path in ETAPAS_RUTAS:
 		if not ResourceLoader.exists(path):
 			continue
@@ -1865,34 +1866,34 @@ func _check_t8_estaticos() -> void:
 			if not claves_tramo.is_empty():
 				con_events = true
 		_exige(con_events, "%s: ningún tramo programa events" % path)
-	# API común de los events (level de script): iniciar(duracion).
+	# Common API of the events (script level): iniciar(duracion).
 	for r in RUTAS_EVENTOS_T8:
 		_exige(_script_has_metodo(r, "iniciar"), r + " sin iniciar(duracion)")
-	# Los pools exponen los enemies active (Pantallazo los congela).
+	# The pools expose the active enemies (Blue screen freezes them).
 	_exige(_script_has_metodo("res://scripts/systems/node_pool.gd", "nodes_in_use"),
 			"NodePool sin nodes_in_use()")
 	_exige(_script_has_metodo("res://scripts/systems/enemy_pools.gd", "enemies_active"),
 			"EnemyPools sin enemies_active()")
-	# El player se cura (item Backup).
+	# The player heals (Backup item).
 	_exige(_script_has_metodo("res://scripts/player/player.gd", "curar"), "player.gd sin curar(cantidad)")
-	# GameState: medidor de infección con reset por stage.
+	# GameState: infection meter with reset per stage.
 	_exige(_gs != null and _gs.get("infection") != null, "GameState sin campo infection")
 	_exige(_script_has_metodo("res://scripts/autoload/game_state.gd", "add_infection"),
 			"GameState sin add_infection(cantidad)")
 	_exige(_script_has_metodo("res://scripts/autoload/game_state.gd", "reduce_infection"),
 			"GameState sin reduce_infection(cantidad)")
-	# main.tscn aloja el node de items.
+	# main.tscn hosts the items node.
 	var main_txt := FileAccess.get_file_as_string("res://scenes/main.tscn")
 	_exige(main_txt.contains("Objetos"), "main.tscn sin node Objetos")
 	# Sfx placeholder nuevos (T8).
 	for n in ["event_notice", "backup", "defrag", "formatear", "infection"]:
 		_exige(_hay_audio("sfx", n + "_1"), "falta sfx " + n + "_1")
 		_exige(_hay_audio("sfx", n + "_2"), "falta sfx " + n + "_2")
-	# Sprites de los items y icono de infección.
+	# Sprites of the items and infection icon.
 	for r in ["sprites/item_backup.png", "sprites/item_defrag.png", "sprites/item_formatear.png"]:
 		_exige(FileAccess.file_exists("res://assets/" + r), "falta assets/" + r)
 	_exige(FileAccess.file_exists("res://assets/sprites/icon_infection.png"), "falta assets/sprites/icon_infection.png")
-	# Textos es/en (notices de event, items e infección).
+	# es/en texts (event notices, items and infection).
 	var claves := ["EVENTO_PANTALLAZO_AZUL", "EVENTO_LLUVIA_POPUPS", "EVENTO_SOBRECARGA", \
 			"OBJETO_BACKUP", "OBJETO_DEFRAG", "OBJETO_FORMATEAR", "HUD_INFECTION"]
 	TranslationServer.set_locale("es")
@@ -1903,16 +1904,16 @@ func _check_t8_estaticos() -> void:
 		_exige(tr(c) != c and tr(c) != "", "falta traducción en de " + c)
 	TranslationServer.set_locale("es")
 
-## (S3) API común de los events de forma aislada: iniciar(fin), active y
-## señal finalizado (una sola vez al expirar).
+## (S3) Common API of the events in isolation: iniciar(fin), active and
+## finalizado signal (once only on expiry).
 func _check_events_api() -> void:
 	for clave in EVENTOS_T8:
 		var path := "res://scripts/events/%s.gd" % clave
 		if not FileAccess.file_exists(path):
 			continue # ya reportado como falta
 		var e = load(path).new()
-		# Sin add al árbol: la cuenta atrás se conduce a mano para que el
-		# motor no se mezcle con la comprobación.
+		# Without add to the tree: the countdown is driven by hand so the
+		# engine does not mix with the check.
 		_exige(e.has_method("iniciar"), "%s sin iniciar(duracion)" % clave)
 		_exige(e.has_signal("finalizado"), "%s sin señal finalizado" % clave)
 		var fin: Array = []
@@ -1929,9 +1930,9 @@ func _check_events_api() -> void:
 				"%s: finalizado no se emitió una sola vez (%s)" % [clave, JSON.stringify(fin)])
 		e.queue_free()
 
-## (S3) Integración: el spawner dispara los events de la tabla de la stage
-## activa (seed fija), con notice, efecto reversible (Pantallazo congela y
-## reduce spawns) y oleadas de Lluvia/Overload.
+## (S3) Integration: the spawner fires the events of the active stage's table
+## (fixed seed), with notice, reversible effect (Blue screen freezes and
+## reduces spawns) and Rain/Overload waves.
 func _check_events_t8() -> void:
 	print("-- T8: events guionizados (S3) --")
 	_check_events_api()
@@ -1942,8 +1943,8 @@ func _check_events_t8() -> void:
 			and ResourceLoader.exists(path_stage)):
 		return # ya reportado como falta
 	var sd_script = load(path_stage)
-	# Etapa de prueba: roster sólo worms (todo lo demás viene de events),
-	# densidad kill y los 3 events programados en el tramo 0.
+	# Test stage: roster only worms (everything else comes from events),
+	# kill density and the 3 events scheduled in segment 0.
 	var stage = sd_script.new()
 	stage.set("name_clave", "STAGE_PLACA_BASE")
 	stage.set("path_tileset", "res://assets/tilesets/placa_base.png")
@@ -1983,7 +1984,7 @@ func _check_events_t8() -> void:
 		var event_node: Node = spawner.get_node_or_null("Eventos/" + clave)
 		if event_node != null and event_node.has_signal("finalizado"):
 			event_node.connect("finalizado", func(c: String) -> void: finalizados.append(c))
-	# Observación del congelamiento (Pantallazo) y de su reversibilidad.
+	# Observation of the freezing (Blue screen) and its reversibility.
 	var congelado_observado := false
 	var modificador_observado := 0.0
 	var muestra_congelada: Node2D = null
@@ -2005,7 +2006,7 @@ func _check_events_t8() -> void:
 						muestra_congelada = e
 						break
 			if t_verificacion < 0.0:
-				# El congelamiento dura 2 s: se comprueba 3.5 s después de
+				# The freezing lasts 2 s: checked 3.5 s after
 				# verlo active (ya expirado y reversible).
 				t_verificacion = float(_gs.get("time")) + 3.5
 		elif t_verificacion > 0.0 and float(_gs.get("time")) >= t_verificacion:
@@ -2670,25 +2671,25 @@ func _check_tactil_web() -> void:
 # --- viewport y sin la conversión la base del joystick flotante aparece
 # --- desplazada del dedo tocado (el error crece con la distancia al origin).
 
-## (a) Unitario de la matemática con transformaciones sintéticas: la escala
-## headless es 1 (identidad), así que el desplazamiento no es reproducible
-## headless directamente; la transformación sintética (escala 3, con y sin
-## offset) ejerce la conversión ventana -> canvas que aplica el fix.
-## (b) Integración (path táctil, vía _input real con parse_input_event): el
-## origin y el stick del stick deben ser la posición ENTREGADA por el pipeline
-## pasada por la transformación viva del viewport (ct_inv). Arnés: en headless
-## la cola de Input pre-convierte las posiciones inyectadas por la escala
-## entera ventana/viewport (540x960 -> /3) antes de entregarlas a _input, y la
-## ct del canvas puede cambiar entre frames (artefacto headless observado:
-## offset y ~0.32 px, no determinista); por eso un oyente captura, por
-## event, la posición entregada JUNTO con la ct de ese instante, y la
-## expectativa se calcula con ellas (el _input del oyente y el del joystick
-## corren de forma sincrónica en el mismo frame, con la misma ct). Con la escala viva del
-## canvas = 1 esta parte es guarda de regresión del cableado; la
-## discriminación de la conversión la llevan el unitario (a) y la inspección
-## de código (d).
-## (c) Integración (path ratón-web): igual con _input_ratón directo (la
-## llamada directa no pasa por el pipeline: la posición entregada es la
+## (a) Unit test of the math with synthetic transforms: the headless scale
+## is 1 (identity), so the offset is not reproducible
+## headless directly; the synthetic transform (scale 3, with and without
+## offset) exercises the window -> canvas conversion the fix applies.
+## (b) Integration (touch path, via real _input with parse_input_event): the
+## origin and the stick must be the position DELIVERED by the pipeline
+## passed through the live viewport transform (ct_inv). Harness: in headless
+## the Input queue pre-converts injected positions by the integer
+## window/viewport scale (540x960 -> /3) before delivering them to _input, and the
+## canvas ct can change between frames (observed headless artifact:
+## offset and ~0.32 px, non-deterministic); therefore an listener captures, per
+## event, the delivered position TOGETHER with the ct of that instant, and the
+## expectation is computed with them (the listener's _input and the joystick's
+## run synchronously in the same frame, with the same ct). With the live canvas
+## scale = 1 this part is a regression guard of the wiring; the
+## discrimination of the conversion is carried by the unit test (a) and the
+## code inspection (d).
+## (c) Integration (mouse-web path): same with direct _input_ratón (the
+## direct call does not pass through the pipeline: the delivered position is the
 ## enviada), con la ct releída al inicio de la región síncrona;
 ## Platform.is_web() no es falseable en headless.
 ## (d) Inspección de código: las tres paths (táctil abajo, arrastre y ratón
