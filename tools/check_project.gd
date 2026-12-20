@@ -2690,10 +2690,10 @@ func _check_tactil_web() -> void:
 ## code inspection (d).
 ## (c) Integration (mouse-web path): same with direct _input_ratón (the
 ## direct call does not pass through the pipeline: the delivered position is the
-## enviada), con la ct releída al inicio de la región síncrona;
-## Platform.is_web() no es falseable en headless.
-## (d) Inspección de código: las tres paths (táctil abajo, arrastre y ratón
-## web) deben pasar por el helper _pos_en_canvas.
+## delivered), with the ct re-read at the start of the synchronous region;
+## Platform.is_web() is not falseable in headless.
+## (d) Code inspection: the three paths (touch down, drag and mouse
+## web) must go through the _pos_en_canvas helper.
 func _check_joystick_canvas() -> void:
 	print("-- Joystick en espacio canvas: conversión ventana -> dibujo (T12) --")
 	var path_script := "res://scripts/systems/touch_joystick.gd"
@@ -2704,17 +2704,17 @@ func _check_joystick_canvas() -> void:
 	_exige(s != null, "no se pudo cargar touch_joystick.gd")
 	if s == null:
 		return
-	# (a) Matemática sintética del helper estático (ver unidad abajo). El guard
-	# evita un error de llamada seca (mata la coroutine y da un falso CHECK
-	# OK); has_method cubre métodos estáticos (comprobado en 4.8).
+	# (a) Synthetic math of the static helper (see unit below). The guard
+	# avoids a bare-call error (kills the coroutine and gives a false CHECK
+	# OK); has_method covers static methods (checked in 4.8).
 	if s.has_method("ventana_a_canvas"):
 		_check_ventana_a_canvas_unitario(s)
 	else:
 		_exige(false, \
 				"T12a: touch_joystick.gd sin ventana_a_canvas(pos, transform) (helper estático testeable)")
-	# (d) Inspección de código: cada path debe convertir su posición con el
-	# helper (en headless la escala del canvas es 1 y no hay otra forma de
-	# exigir el cableado de las tres paths).
+	# (d) Code inspection: each path must convert its position with the
+	# helper (in headless the canvas scale is 1 and there is no other way to
+	# demand the wiring of the three paths).
 	var fuente := FileAccess.get_file_as_string(path_script)
 	for trecho in ["_pos_en_canvas(toque.position)", "_pos_en_canvas(arrastre.position)", \
 			"_pos_en_canvas(button.position)", "_pos_en_canvas(m.position)"]:
@@ -3295,7 +3295,7 @@ func _check_cementerio2_s2() -> void:
 	main.set("skip_menu", true)
 	# The engine freezes IMMEDIATELY (choose_stage resumes the tree in
 	# set_state): any engine frame before the fixed step would move the
-	# enemies y avanzaría el time con el delta real (pacing) y rompería la
+	# enemies and would advance time with the real delta (pacing) and break the
 	# reproducibilidad (T12/S3).
 	root.add_child(main)
 	_sim_congelar()
@@ -3332,10 +3332,10 @@ func _check_cementerio2_s2() -> void:
 	_s2_deaths_total = 0
 	# PRE-CONNECTION (T12/S1): the death signal is wired to ALL sub-pool
 	# instances BEFORE the simulation. The previous lazy tracking
-	# (conectar en la primera observación del node) perdía emisiones de
-	# enemies que morían antes de su primera muestra (spawn + death en el
-	# mismo frame): "deaths con señal != kills" y devoluciones al pool
-	# flageladas sin death injustamente.
+	# (connecting at the node's first observation) lost emissions of
+	# enemies that died before their first sample (spawn + death in the
+	# same frame): "deaths with signal != kills" and pool returns
+	# unjustly flagged without death.
 	for type_pre in pools.call("types"):
 		var sub_pre: Node = pools.get_node_or_null("Pool_" + str(type_pre))
 		if sub_pre == null:
@@ -3344,12 +3344,12 @@ func _check_cementerio2_s2() -> void:
 		nodes_pre.append_array(sub_pre.call("nodes_in_use"))
 		for e_pre in nodes_pre:
 			e_pre.connect("death", _cementerio2_on_death.bind(e_pre))
-	# Simulación determinista (T12/S3): el motor ya va congelado desde el
-	# add_child; los pasos se conducen a mano con PASO_FIJO y el muestreo de
-	# uso se toma por lote. El primer frame del motor tras congelar entrega a
-	# GameState (ALWAYS) un delta residual del pacing real: se re-zero
-	# time/infección (new_run los dejó a 0) para que el paso fijo
-	# arranque desde un estado reproducible.
+	# Deterministic simulation (T12/S3): the engine already runs frozen since
+	# add_child; steps are driven by hand with PASO_FIJO and the usage
+	# sampling is taken per batch. The first engine frame after freezing gives
+	# GameState (ALWAYS) a residual delta of real pacing: time/infection are
+	# re-zeroed (new_run left them at 0) so the fixed step
+	# starts from a reproducible state.
 	_gs.set("time", 0.0)
 	_gs.set("infection", 0.0)
 	_sim_recompute_nodes()
@@ -3398,13 +3398,13 @@ func _check_cementerio2_s2() -> void:
 							fantasma_invalido.append({"t": roundf(float(_gs.get("time"))), "alfa": alfa})
 				elif not en_grid:
 					fuera_rejilla.append({"type": type_e, "t": roundf(float(_gs.get("time")))})
-		# Población por type (máximo observado).
+		# Population per type (maximum observed).
 		var t_juego: float = float(_gs.get("time"))
 		if int(t_juego) != ultimo_seg:
 			ultimo_seg = int(t_juego)
 			for type_p in pop:
 				pop_max[type_p] = maxi(int(pop_max.get(type_p, 0)), int(pop[type_p]))
-		# Salidas del uso: ¿hubo una death que las explique?
+		# Exits of usage: was there a death explaining them?
 		for id_salida in en_uso_antes:
 			if en_uso.has(id_salida):
 				continue
@@ -3415,7 +3415,7 @@ func _check_cementerio2_s2() -> void:
 		en_uso_antes = en_uso
 		await process_frame
 	_sim_descongelar()
-	# El pool no cambia de tamaño y ningún node en uso fue liberado.
+	# The pool does not change size and no node in use was freed.
 	var totales_ok := true
 	for type in pools.call("types"):
 		var sub: Node = pools.get_node_or_null("Pool_" + str(type))
@@ -3425,7 +3425,7 @@ func _check_cementerio2_s2() -> void:
 	for id_fin in en_uso_antes:
 		if not is_instance_valid(en_uso_antes[id_fin]["node"]):
 			invalidos += 1
-	# --- Reporte de evidencia -----------------------------------------------
+	# --- Evidence report ---------------------------------------------------
 	var types_spawnidos: Dictionary = spawner.call("types_spawnidos")
 	print("   S2 nube (seed %d, %.0f s de juego): población máx por type %s"
 			% [SEMILLA_NUBE, float(_gs.get("time")), JSON.stringify(pop_max)])
@@ -3456,21 +3456,21 @@ func _check_cementerio2_s2() -> void:
 	_gs.call("set_state", 0)
 	await process_frame
 
-## Cable de la señal death de la simulación S2: acumula el total de deaths y
-## marca el node (toda devolución al pool debe tener una death que la explique).
+## Wire of the death signal of simulation S2: accumulates the total deaths and
+## marks the node (every pool return must have a death explaining it).
 func _cementerio2_on_death(_type: String, _pos: Vector2, _es_elite: bool, node: Node) -> void:
 	_s2_deaths_total += 1
 	_s2_muertos[node.get_instance_id()] = true
 
-# --- T12 (S1): integridad de la death — TODA death pasa por morir() ----------
+# --- T12 (S1): death integrity — EVERY death passes through morir() ----------
 
 ## Regla: toda death de enemy pasa por EnemyBase.morir() -> señal death ->
 ## GameState.register_kill() + gems (grupo "gems".soltar). La matriz mata
 ## cada uno de los 6 types por cada fuente de daño disponible contra enemies
-## (los 5 modos de weapon + los 2 efectos de área de items) y exige: señal
-## death exactamente una vez (con su type), +1 kill y +1 gem en la posición
-## del enemy. La Chispa es FX puro (sin daño) y el contacto daña al player
-## (no a enemies): ninguna daña enemies y no entra en la matriz. Además se
+## (the 5 weapon modes + the 2 area effects of items) and demands: death signal
+## exactly once (with its type), +1 kill and +1 gem at the enemy's
+## position. The Spark is pure FX (no damage) and contact damages the player
+## (not enemies): none damages enemies and none enters the matrix. Besides
 ## comprueba la idempotencia del doble daño en el mismo frame (una death,
 ## una señal, una kill, una gem) y la ventana spawn + death en el mismo
 ## frame (la que el rastreo perezoso del check perdía).
