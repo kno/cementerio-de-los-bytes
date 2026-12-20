@@ -2515,6 +2515,41 @@ func _check_tienda() -> void:
 	(sm2.get("data") as Dictionary)["crypto_bits"] = 0
 	sm2.call("save_data")
 
+func _check_personajes() -> void:
+	print("-- Fase 4 T17: personajes (selección + stats + persistencia) --")
+	var sm: Node = root.get_node_or_null("SaveManager")
+	if sm == null:
+		fallos.append("personajes: SaveManager ausente")
+		return
+	_exige(str(sm.call("get_character")) == "sentinel" or str(sm.call("get_character")) != "",
+			"personajes: get_character inválido")
+	_exige(bool(sm.call("is_character_unlocked", "sentinel")), "sentinel debe estar desbloqueado")
+	_exige(not bool(sm.call("is_character_unlocked", "honeypot")), "honeypot no debería estar desbloqueado")
+	sm.call("add_crypto_bits", 400)
+	_exige(bool(sm.call("buy_character", 300)), "compra de personaje sin fondos falló")
+	sm.call("unlock_character", "honeypot")
+	sm.call("set_character", "honeypot")
+	_exige(str(sm.call("get_character")) == "honeypot", "selección no persistió en memoria")
+	var f := FileAccess.open("user://save.json", FileAccess.READ)
+	if f:
+		var parsed = JSON.parse_string(f.get_as_text())
+		_exige(parsed is Dictionary and str((parsed as Dictionary).get("character", "")) == "honeypot" \
+				and ((parsed as Dictionary).get("characters_unlocked", []) as Array).has("honeypot"), \
+				"personaje no persistido en save.json")
+	# stats aplicados al arrancar: honeypot vida_mult 1.3 -> 130
+	var player = load("res://scenes/player.tscn").instantiate()
+	root.add_child(player)
+	await process_frame
+	_exige(is_equal_approx(float(player.get("max_health")), 130.0), \
+			"player no aplicó vida del personaje (max_health=%s)" % str(player.get("max_health")))
+	player.queue_free()
+	await process_frame
+	# restaurar
+	(sm.get("data") as Dictionary)["character"] = "sentinel"
+	(sm.get("data") as Dictionary)["characters_unlocked"] = ["sentinel"]
+	(sm.get("data") as Dictionary)["crypto_bits"] = 0
+	sm.call("save_data")
+
 func _check_tactil_web() -> void:
 	print("-- Bugfix táctil web (T9, S1-S3): grupo + entrada del joystick --")
 	# (0) Platform.has_touch() no revienta en headless y devuelve bool.

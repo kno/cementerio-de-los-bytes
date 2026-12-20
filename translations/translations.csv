@@ -130,3 +130,14 @@ SHOP_VELOCIDAD_NAME,Overclock de servo,Servo overclock
 SHOP_VELOCIDAD_DESC,+5 % de velocidad por nivel.,+5 % speed per level.
 SHOP_IMAN_NAME,Imán de datos,Data magnet
 SHOP_IMAN_DESC,+15 % de radio de recogida por nivel.,+15 % pickup radius per level.
+PANEL_CHAR_TITLE,Elige personaje,Choose character
+CHAR_SENTINEL_NAME,SENTINEL.exe,SENTINEL.exe
+CHAR_SENTINEL_DESC,El antivirus base: estadísticas equilibradas.,The base antivirus: balanced stats.
+CHAR_ROOT_NAME,Root_Admin,Root_Admin
+CHAR_ROOT_DESC,Menos vida, más daño: para expertos.,Less health, more damage: for experts.
+CHAR_HONEY_NAME,Honeypot,Honeypot
+CHAR_HONEY_DESC,Más vida e imán, menos daño y velocidad.,More health and magnet, less damage and speed.
+CHAR_STATS,Vida %d%% · Daño %d%% · Vel %d%% · Imán %d%%,Health %d%% · Damage %d%% · Speed %d%% · Magnet %d%%
+BTN_SELECT,Elegir,Select
+BTN_SELECTED,Elegido,Selected
+BTN_UNLOCK_COST,Desbloquear · %d,Unlock · %d

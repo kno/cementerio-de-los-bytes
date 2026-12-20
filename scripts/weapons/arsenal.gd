@@ -397,3 +397,6 @@ func _aplicar_tienda() -> void:
 	if sm == null:
 		return
 	dano_mult *= 1.0 + 0.05 * float(sm.get_shop_level("dano"))
+	var ch = CharacterDataLoader.load_character(str(sm.get_character()))
+	if ch != null:
+		dano_mult *= float(ch.dano_mult)

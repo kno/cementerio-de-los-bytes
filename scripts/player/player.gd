@@ -163,3 +163,12 @@ func _aplicar_tienda() -> void:
 	health = max_health
 	magnet_mult += 0.15 * float(sm.get_shop_level("iman"))
 	speed_mult += 0.05 * float(sm.get_shop_level("velocidad"))
+	# Phase 4 T17: multipliers and tint of the selected character.
+	var ch = CharacterDataLoader.load_character(str(sm.get_character()))
+	if ch != null:
+		max_health *= float(ch.vida_mult)
+		health = max_health
+		speed_mult *= float(ch.velocidad_mult)
+		magnet_mult *= float(ch.magnet_mult)
+		if _sprite != null:
+			_sprite.modulate = Color(ch.tinte)

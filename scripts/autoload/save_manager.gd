@@ -16,6 +16,8 @@ var data := {
 	"settings": {"locale": "es", "vibration": true, "efectos_visual": true},
 	"crypto_bits": 0,
 	"shop_levels": {},
+	"character": "sentinel",
+	"characters_unlocked": ["sentinel"],
 	"stage_unlocked": [true, false, false, false, false],
 	"best_result": [[], [], [], [], []],
 }
@@ -148,5 +150,36 @@ func buy_upgrade(upgrade: Resource) -> bool:
 	var arr: Dictionary = data.get("shop_levels", {})
 	arr[id] = lvl + 1
 	data["shop_levels"] = arr
+	save_data()
+	return true
+
+
+# --- Playable characters (Phase 4, T17) -----------------------------------------
+
+## Id of the selected character ("sentinel" when never chosen).
+func get_character() -> String:
+	return str(data.get("character", "sentinel"))
+
+func set_character(id: String) -> void:
+	data["character"] = id
+	save_data()
+
+func is_character_unlocked(id: String) -> bool:
+	var arr: Array = data.get("characters_unlocked", [])
+	return arr.has(id)
+
+func unlock_character(id: String) -> void:
+	if is_character_unlocked(id):
+		return
+	var arr: Array = data.get("characters_unlocked", [])
+	arr.append(id)
+	data["characters_unlocked"] = arr
+	save_data()
+
+## Buys the character with crypto-bits when affordable; true on success.
+func buy_character(cost: int) -> bool:
+	if get_crypto_bits() < cost:
+		return false
+	data["crypto_bits"] = maxi(0, get_crypto_bits() - cost)
 	save_data()
 	return true

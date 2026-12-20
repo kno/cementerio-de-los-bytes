@@ -85,7 +85,7 @@ func _show_menu() -> void:
 	AudioManager.play_menu_music(0.6)
 	var menu = load(RUTA_MENU).instantiate()
 	_flujo.add_child(menu)
-	menu.jugar_solicitado.connect(_show_seleccion)
+	menu.jugar_solicitado.connect(_show_character_select)
 	menu.shop_solicitado.connect(_show_shop)
 	menu.salir_solicitado.connect(func() -> void: get_tree().quit())
 	# Opciones: placeholder hasta la fase 6 (el menú muestra un notice propio).
@@ -283,3 +283,12 @@ func _show_shop() -> void:
 	var shop = load("res://scenes/ui/shop_panel.tscn").instantiate()
 	_flujo.add_child(shop)
 	shop.cerrado.connect(_show_menu)
+
+
+## Phase 4 T17: character selection before stage selection.
+func _show_character_select() -> void:
+	_limpiar_flujo()
+	var sel = load("res://scenes/ui/character_select.tscn").instantiate()
+	_flujo.add_child(sel)
+	sel.elegido.connect(func(_id: String) -> void: _show_seleccion())
+	sel.volver_solicitado.connect(_show_menu)

@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="CharacterData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/systems/character_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "sentinel"
+nombre_clave = "CHAR_SENTINEL_NAME"
+descripcion_clave = "CHAR_SENTINEL_DESC"
+vida_mult = 1.0
+dano_mult = 1.0
+velocidad_mult = 1.0
+magnet_mult = 1.0
+tinte = "#39FF14"
+costo_desbloqueo = 0
