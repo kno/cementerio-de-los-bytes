@@ -1,10 +1,10 @@
 extends CharacterBody2D
-## SENTINEL.exe: personaje del player. Movimiento unificado (teclado, mando y
-## joystick táctil flotante -> un único Vector2), daño por contacto con
-## invulnerabilidad breve, flash/glitch al receive daño (efecto desactivable
-## con el ajuste "efectos_visual"). El disparo lo gestiona el Arsenal hijo
+## SENTINEL.exe: the player character. Unified movement (keyboard, gamepad and
+## floating touch joystick -> a single Vector2), contact damage with
+## brief invulnerability, flash/glitch on receiving damage (effect disableable
+## with the "efectos_visual" setting). Firing is managed by the child Arsenal
 ## (Fase 2): weapons, passives y evoluciones; aquí sólo health, movimiento y
-## contacto, más el radius de imán que exponen las gems (bytes.gd).
+## contact, plus the magnet radius exposed by the gems (bytes.gd).
 
 signal health_changed(health: float, max_health: float)
 signal player_muerto
@@ -18,10 +18,10 @@ const DURACION_FLASH := 0.3
 
 var health := HEALTH_MAX
 var max_health := HEALTH_MAX
-## Multiplicador del radius de imán de gems (lo fija el arsenal con SSD).
+## Magnet radius multiplier for gems (set by the arsenal with SSD).
 var magnet_mult := 1.0
 var speed_mult := 1.0
-## Gancho de prueba usado por tools/check_project.gd para simular runs.
+## Test hook used by tools/check_project.gd to simulate runs.
 var invulnerable := false
 
 var _grid: SpatialGrid
@@ -44,11 +44,11 @@ func _ready() -> void:
 	_reproducir("idle")
 	add_to_group("player")
 	_arsenal = $Arsenal
-	# La RAM extra (passive) aumenta la health máxima; se cura el mismo delta.
+	# Extra RAM (passive) raises max health; the same delta is healed.
 	_arsenal.health_ganada.connect(_health_ganada)
 	health_changed.emit(health, max_health)
 
-## Lo llama main.gd al configurar la run.
+## Called by main.gd when configuring the run.
 func configurar(grid: SpatialGrid, projectiles: NodePool, waves: NodePool, sparks: NodePool) -> void:
 	_grid = grid
 	_arsenal.configurar(grid, projectiles, waves, sparks)
@@ -82,7 +82,7 @@ func _physics_process(delta: float) -> void:
 	velocity = dir * VELOCIDAD * speed_mult
 	move_and_slide()
 	_invocacion = maxf(0.0, _invocacion - delta)
-	# Daño por contacto vía rejilla espacial (sin física).
+	# Contact damage via spatial grid (no physics).
 	if _grid != null and _invocacion <= 0.0 and not invulnerable:
 		if not _grid.consultar_circulo(global_position, RADIO_CONTACTO).is_empty():
 			receive_dano(DANO_CONTACTO)
@@ -112,7 +112,7 @@ func _reproducir(estado: String) -> void:
 	_sprite.play(estado)
 
 func _process(delta: float) -> void:
-	# Flash/glitch al receive daño (efecto simple desactivable).
+	# Flash/glitch on receiving damage (simple disableable effect).
 	if _flash > 0.0:
 		_flash -= delta
 		if _efectos:
@@ -125,7 +125,7 @@ func _process(delta: float) -> void:
 		_sprite.modulate.a = 1.0
 		_sprite.position = Vector2.ZERO
 
-## Cura (item Backup, T8/S4): restaura health hasta el máximo y notifica.
+## Heals (Backup item, T8/S4): restores health to the max and notifies.
 func curar(cantidad: float) -> void:
 	if health <= 0.0:
 		return

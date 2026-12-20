@@ -1,8 +1,8 @@
 extends CanvasLayer
-## Números de daño flotantes con las cifras del UI Kit v2 (Press Start 2P).
-## Tipos según el kit: "critico" (CRÍTICO #FF4D5E, más grande),
+## Floating damage numbers with the UI Kit v2 figures (Press Start 2P).
+## Types per kit: "critico" (CRITICAL #FF4D5E, bigger),
 ## "normal" (TEXTO #E6EEFF) y "curacion" (HEALTH #7CFF5B).
-## Pool de labels; suben y se desvanecen.
+## Pool of labels; they rise and fade.
 
 const POOL := 20
 const DURACION := 0.7
@@ -10,7 +10,7 @@ const ALTURA := 16.0
 
 var _pool: Array[Label] = []
 var _active: Array[Dictionary] = [] # {n: Label, t: float}
-## Fuente de cifras del kit (titulares/cifras en mayúsculas, S2).
+## Kit figures font (headings/figures in uppercase, S2).
 var _fuente_cifras: FontFile
 
 func _ready() -> void:
@@ -29,7 +29,7 @@ func _ready() -> void:
 		add_child(l)
 		_pool.append(l)
 
-## pos_world en coordenadas de world; type según los constantes de arriba.
+## pos_world in world coordinates; type per the constants above.
 func display(pos_world: Vector2, text: String, type := "normal") -> void:
 	var l: Label
 	if _pool.is_empty():

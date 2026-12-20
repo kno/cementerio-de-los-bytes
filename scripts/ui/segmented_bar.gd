@@ -1,17 +1,17 @@
 class_name SegmentedBar
 extends Control
 ## Barra segmentada reutilizable (UI Kit v2 "SENTINEL.EXE", S3): segmento
-## de 12 px y hueco de 3 px, bordes duros de píxel sin antialiasing.
-## La usa la UI (HUD, panel de level, boss) para HEALTH, XP, SCAN,
-## INFECTIÓN y bars de boss. El color de relleno sigue el significado
-## de la paleta (un color por significado: verde=HEALTH, magenta=INFECTIÓN,
-## cian=SISTEMA, …); el consumidor lo fija desde GameState.PALETTE.
+## of 12 px and a 3 px gap, hard pixel borders without antialiasing.
+## The UI uses it (HUD, level panel, boss) for HEALTH, XP, SCAN,
+## INFECTION and boss bars. The fill color follows the palette meaning
+## (one color per meaning: green=HEALTH, magenta=INFECTION,
+## cyan=SYSTEM, ...); the consumer sets it from GameState.PALETTE.
 
 const ANCHO_SEGMENTO := 12.0 # segmento del kit: 12 px
 const HUECO := 3.0 # hueco del kit: 3 px
 const ALTO := 8.0 # alto de la bar (proporción del segmento)
 
-## Número total de segmentos (el 100 %).
+## Total number of segments (the 100 %).
 @export var segmentos_total := 10
 ## Segmentos rellenos (0..segmentos_total); dispara redraw.
 @export var segmentos_llenos := 0:
@@ -28,7 +28,7 @@ func _ready() -> void:
 func _ancho_total() -> float:
 	return segmentos_total * ANCHO_SEGMENTO + maxf(0.0, float(segmentos_total - 1)) * HUECO
 
-## Fija el relleno por proporción 0..1 (atajo para bars de progreso).
+## Sets the fill by proportion 0..1 (shortcut for progress bars).
 func set_proption(por_ciento: float) -> void:
 	segmentos_llenos = int(round(clampf(por_ciento, 0.0, 1.0) * segmentos_total))
 

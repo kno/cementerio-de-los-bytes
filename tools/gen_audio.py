@@ -39,7 +39,7 @@ def generar_ogg(destino, duracion, sintetizar, semilla=7):
     for i in range(n):
         t = i / SR
         mono += envolver(1.0, sintetizar(t, i), i)
-    # Estéreo: ambos canales idénticos (los existentes también lo son).
+    # Stereo: both channels identical (the existing ones are too).
     stereo = bytearray()
     for i in range(0, len(mono), 2):
         stereo += mono[i:i + 2]
@@ -72,7 +72,7 @@ def crear(nombre, carpeta, duracion, sintetizar, semilla):
     generar_ogg(destino, duracion, sintetizar, semilla)
 
 
-# --- Recetas de síntesis -------------------------------------------------------
+# --- Synthesis recipes ----------------------------------------------------------
 
 def cuadrada(fases):
     def fn(t, i):
@@ -105,22 +105,22 @@ def mezclar(*fns):
     return fn
 
 
-# --- SFX nuevos de Fase 2 (2 variantes cada uno) ------------------------------
+# --- New Phase 2 SFX (2 variants each) ------------------------------------------
 
 def main():
     if shutil.which("ffmpeg") is None:
         raise SystemExit("ffmpeg no encontrado en el PATH")
     sfx = [
-        # Barrido bajo de onda cuadrada: el anillo quema.
+        # Low square-wave sweep: the ring burns.
         ("disparo_firewall_1", 0.20, mezclar(cuadrada((90, 14)), ruido(18))),
         ("disparo_firewall_2", 0.20, mezclar(cuadrada((75, 12)), ruido(15))),
-        # Estallido de ruido + seno descendente: la onda EMP.
+        # Noise burst + descending sine: the EMP wave.
         ("disparo_emp_1", 0.28, mezclar(ruido(16), sine_sweep(420, 70, 9))),
         ("disparo_emp_2", 0.28, mezclar(ruido(14, 5), sine_sweep(360, 60, 8))),
-        # Zap agudo: el rayo de escaneo.
+        # Sharp zap: the scan beam.
         ("disparo_scan_1", 0.16, sine_sweep(1100, 1900, 22)),
         ("disparo_scan_2", 0.16, sine_sweep(900, 1700, 20)),
-        # Blip corto del dron.
+        # Short blip of the drone.
         ("disparo_dron_1", 0.09, cuadrada((660, 30))),
         ("disparo_dron_2", 0.09, cuadrada((590, 28))),
         # golpe pesado: sudo strike.
@@ -139,19 +139,19 @@ def main():
 def _main_fase3_t8():
     """Sfx placeholder de Fase 3 (T8): eventos, objetos e infección."""
     sfx = [
-        # Alarma de dos tonos: aviso de evento guionizado.
+        # Two-tone alarm: scripted event notice.
         ("evento_aviso_1", 0.4, mezclar(sine_sweep(520, 880, 6), cuadrada((260, 6)))),
         ("evento_aviso_2", 0.4, mezclar(sine_sweep(466, 784, 6), cuadrada((233, 6)))),
-        # Arpegio ascendente suave: el Backup cura.
+        # Soft ascending arpeggio: Backup heals.
         ("backup_1", 0.35, sine_sweep(520, 780, 5)),
         ("backup_2", 0.35, sine_sweep(440, 660, 5)),
-        # Barrido mecánico: el Defrag limpia el disco.
+        # Mechanical sweep: Defrag cleans the disk.
         ("defrag_1", 0.3, mezclar(cuadrada((140, 10)), ruido(18))),
         ("defrag_2", 0.3, mezclar(cuadrada((120, 9)), ruido(16, 5))),
-        # Impacto grave: el Formatear daña en área.
+        # Deep impact: Formatear does area damage.
         ("formatear_1", 0.4, mezclar(sine_sweep(120, 40, 8), ruido(20, 7))),
         ("formatear_2", 0.4, mezclar(sine_sweep(100, 34, 7), ruido(18, 13))),
-        # Pulso grave y sostenido: aviso de infección alta.
+        # Deep sustained pulse: high infection notice.
         ("infeccion_1", 0.6, cuadrada((65, 4))),
         ("infeccion_2", 0.6, cuadrada((58, 3.5))),
     ]
@@ -162,7 +162,7 @@ def _main_fase3_t8():
 def _main_fase3():
     """Sfx placeholder de Fase 3 (T6): enemigos nuevos y jefe Kernel Corrupto."""
     sfx = [
-        # Blip corto ascendente: el popup aparece.
+        # Short ascending blip: the popup appears.
         ("aparicion_popup_1", 0.12, cuadrada((880, 20))),
         ("aparicion_popup_2", 0.12, cuadrada((990, 20))),
         # Estallido medio con descenso: el popup explota al morir.
