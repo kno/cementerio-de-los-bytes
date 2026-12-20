@@ -63,11 +63,15 @@ theme_override_constants/separation = 4
 [node name="AchButton" type="Button" parent="Margen/Column/HBoxFila"]
 unique_name_in_owner = true
 layout_mode = 2
+theme_override_font_sizes/font_size = 8
+size_flags_horizontal = 3
 text = "BTN_ACH"
 
 [node name="ShopButton" type="Button" parent="Margen/Column/HBoxFila"]
 unique_name_in_owner = true
 layout_mode = 2
+theme_override_font_sizes/font_size = 8
+size_flags_horizontal = 3
 text = "BTN_SHOP"
 
 [node name="PlayButton" type="Button" parent="Margen/Column"]
