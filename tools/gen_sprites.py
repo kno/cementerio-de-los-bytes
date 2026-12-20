@@ -13,7 +13,7 @@ import zlib
 
 RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
-# Character -> (r, g, b). '.' = transparente. Paleta fija del juego.
+# Character -> (r, g, b). '.' = transparent. Fixed game palette.
 PAL = {
     "f": (0x0B, 0x0F, 0x1A),  # fondo
     "p": (0x14, 0x1B, 0x2E),  # panel
@@ -123,7 +123,7 @@ def sprite(ruta, g):
     print("generado: assets/" + ruta)
 
 
-# --- Iconos de armas (16x16, assets/ui) --------------------------------------
+# --- Weapon icons (16x16, assets/ui) -------------------------------------------
 
 def icono_ping():
     g = lienzo(16, 16)
@@ -217,7 +217,7 @@ def icono_deep_scan():
     return g
 
 
-# --- Iconos de pasivos (16x16, assets/ui) ------------------------------------
+# --- Passive icons (16x16, assets/ui) ------------------------------------------
 
 def icono_ram():
     g = lienzo(16, 16)
@@ -287,7 +287,7 @@ def icono_power():
 
 def proyectil_sudo():
     g = lienzo(12, 12)
-    # Flecha roja apuntando a la derecha.
+    # Red arrow pointing right.
     for x in range(1, 9):
         rect(g, x, 5, x, 6, "r")
     linea(g, 7, 2, 10, 5, "r")
@@ -353,7 +353,7 @@ def troyano_death(paso):
 
 
 def _popup_ventana(g, cursor_x):
-    # Ventana: borde cian, interior panel, barra de título con botón rojo.
+    # Window: cyan border, panel interior, title bar with red button.
     rect(g, 2, 3, 13, 13, "c")
     rect(g, 3, 4, 12, 12, "p")
     rect(g, 3, 4, 12, 5, "C")
@@ -376,7 +376,7 @@ def popup_death(paso):
 
 
 def _spam_sobre(g, jx):
-    # Sobre pequeño naranja con jitter horizontal (vibración del enjambre).
+    # Small orange envelope with horizontal jitter (swarm vibration).
     rect(g, 4 + jx, 5, 11 + jx, 11, "n")
     rect(g, 5 + jx, 6, 10 + jx, 6, "a")
     linea(g, 4 + jx, 5, 7 + jx, 8, "a")
@@ -397,7 +397,7 @@ def spam_death(paso):
 
 
 def _bug_cuerpo(g):
-    # Bicho verde con ojos magenta y antenas.
+    # Green bug with magenta eyes and antennae.
     circulo(g, 8, 8, 4, "V")
     circulo(g, 8, 8, 3, "v")
     rect(g, 7, 7, 7, 7, "m")
@@ -423,8 +423,8 @@ def bug_death(paso):
 
 
 def _ransomware_cuerpo(g, brillo_x):
-    # Candado amarillo (élite): cuerpo, argolla gris con brillo móvil y ojo
-    # de cerradura negro.
+    # Yellow padlock (elite): body, gray shackle with moving shine and black
+    # keyhole eye.
     rect(g, 4, 7, 11, 13, "a")
     rect(g, 5, 8, 10, 9, "n")
     linea(g, 5, 7, 5, 4, "g")
@@ -447,8 +447,8 @@ def ransomware_death(paso):
 
 
 def _kernel_cuerpo(g, paso):
-    # Chip corrupto 32x32: cuerpo gris oscuro, pines, núcleo magenta que
-    # palpita y grietas de corrupción (claras/obscuras según el frame).
+    # Corrupt chip 32x32: dark gray body, pins, pulsing magenta core and
+    # corruption cracks (light/dark per frame).
     rect(g, 6, 6, 25, 25, "G")
     rect(g, 8, 8, 23, 23, "p")
     for x in range(9, 23, 3):
@@ -488,10 +488,10 @@ def proyectil_jefe():
     return g
 
 
-# --- Fase 3 (T8): objetos en el suelo e icono de infección -------------------
+# --- Phase 3 (T8): ground objects and infection icon ---------------------------
 
 def item_backup():
-    # Disco verde con cruz blanca: el Backup cura vida.
+    # Green disk with white cross: Backup heals health.
     g = lienzo(16, 16)
     rect(g, 3, 3, 12, 12, "V")
     rect(g, 4, 4, 11, 11, "v")
@@ -501,7 +501,7 @@ def item_backup():
 
 
 def item_defrag():
-    # Platillos concéntricos cian: el Defrag limpia el disco.
+    # Concentric cyan platters: Defrag cleans the disk.
     g = lienzo(16, 16)
     anillo(g, 8, 8, 6, 1, "C")
     anillo(g, 8, 8, 3, 1, "c")
@@ -510,7 +510,7 @@ def item_defrag():
 
 
 def item_formatear():
-    # Estallido rojo con rayos: el Formatear daña en área.
+    # Red burst with rays: Formatear does area damage.
     g = lienzo(16, 16)
     circulo(g, 8, 8, 3, "R")
     circulo(g, 8, 8, 2, "r")
@@ -524,7 +524,7 @@ def item_formatear():
 
 
 def icono_infeccion():
-    # Virus magenta con púas: medidor de Nivel de infección.
+    # Spiky magenta virus: infection level meter.
     g = lienzo(16, 16)
     circulo(g, 8, 8, 4, "M")
     circulo(g, 8, 8, 3, "m")
@@ -574,12 +574,12 @@ def main():
         sprite(f"sprites/kernel_corrupto_walk_{paso}.png", kernel_walk(paso))
         sprite(f"sprites/kernel_corrupto_death_{paso}.png", kernel_death(paso))
     sprite("sprites/proyectil_jefe.png", proyectil_jefe())
-    # Fase 3 (T8): objetos en el suelo e icono de infección del HUD.
+    # Phase 3 (T8): ground objects and the HUD infection icon.
     sprite("sprites/item_backup.png", item_backup())
     sprite("sprites/item_defrag.png", item_defrag())
     sprite("sprites/item_formatear.png", item_formatear())
-    # El icono de infección vive en assets/sprites/ (superficie autorizada);
-    # el HUD lo referencia desde scenes/hud.tscn.
+    # The infection icon lives in assets/sprites/ (authorized surface);
+    # the HUD references it from scenes/hud.tscn.
     sprite("sprites/icono_infeccion.png", icono_infeccion())
 
 

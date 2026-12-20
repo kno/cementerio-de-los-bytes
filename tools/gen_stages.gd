@@ -1,10 +1,10 @@
 extends SceneTree
-## Genera los 5 .tres de StageData de la campaña (T7, S6).
+## Generates the 5 campaign StageData .tres (T7, S6).
 ## Uso: godot --headless --path /Volumes/Externo/survivor -s tools/gen_stages.gd
 ##
-## Las tablas son authored (curva fija guionizada por tramos de minuto, sin
-## director adaptativo — consenso del género, ver FASES.md). Reescribir los
-## .tres de resources/stages/ con los data de aquí abajo.
+## The tables are authored (fixed scripted curve per minute segments, no
+## adaptive director — genre consensus, see FASES.md). Rewrite the
+## .tres in resources/stages/ with the data down here.
 
 const RUTA_SCRIPT := "res://scripts/systems/stage_data.gd"
 const SALIDA := "res://resources/stages/"
@@ -59,7 +59,7 @@ func _initialize() -> void:
 		return
 	quit(0)
 
-## Validación extra del generador: types del roster/miniboss/boss existentes.
+## Extra generator validation: existing roster/miniboss/boss types.
 func _validate_roster(dato: Dictionary) -> Array[String]:
 	var errores: Array[String] = []
 	for t in dato["tramos"]:
@@ -74,7 +74,7 @@ func _validate_roster(dato: Dictionary) -> Array[String]:
 		errores.append("%s: el boss debe ser kernel_corrupt" % dato["name_clave"])
 	return errores
 
-## Copia profunda de los tramos (los Dictionary del dato base no se comparten).
+## Deep copy of the segments (the base data's Dictionaries are not shared).
 func _copiar_tramos(tramos: Array) -> Array:
 	var copia: Array = []
 	for t in tramos:
@@ -82,7 +82,7 @@ func _copiar_tramos(tramos: Array) -> Array:
 	return copia
 
 ## ---------------------------------------------------------------------------
-## Datos authored de las 5 stages.
+## Authored data of the 5 stages.
 ## ---------------------------------------------------------------------------
 
 func _r(type: String, peso: float, lote: int, elite := false) -> Dictionary:
@@ -123,7 +123,7 @@ func _data_stages() -> Array:
 						["pantallazo_azul", "lluvia_popups"]),
 			],
 		},
-		# 2. Disco Duro: muros de Troyano. Miniboss: enjambre élite de Troyanos.
+		# 2. Hard Disk: Trojan walls. Miniboss: elite Trojan swarm.
 		{
 			"name_clave": "STAGE_DISCO_DURO",
 			"path_tileset": "res://assets/tilesets/disco_duro.png",
@@ -143,7 +143,7 @@ func _data_stages() -> Array:
 						["lluvia_popups", "sobrecarga"]),
 			],
 		},
-		# 3. Nube: lluvia de Popup y enjambres de Spam. Miniboss: Popup gigante.
+		# 3. Cloud: Popup rain and Spam swarms. Miniboss: giant Popup.
 		{
 			"name_clave": "STAGE_NUBE",
 			"path_tileset": "res://assets/tilesets/nube.png",
@@ -163,8 +163,8 @@ func _data_stages() -> Array:
 						["lluvia_popups", "sobrecarga"]),
 			],
 		},
-		# 4. Placa Base — sector corrupto: variación difícil del mapa 1.
-		# Miniboss: Bug royal (enjambre élite de Bugs).
+		# 4. Mainboard — corrupt sector: hard variation of map 1.
+		# Miniboss: royal Bug (elite Bug swarm).
 		{
 			"name_clave": "STAGE_PLACA_CORRUPTA",
 			"salida": "placa_base_corrupta",
@@ -185,7 +185,7 @@ func _data_stages() -> Array:
 						["sobrecarga", "lluvia_popups"]),
 			],
 		},
-		# 5. Núcleo del Sistema: boss final Kernel Corrupto al minuto 7.
+		# 5. System Core: final boss Corrupt Kernel at minute 7.
 		{
 			"name_clave": "STAGE_NUCLEO",
 			"path_tileset": "res://assets/tilesets/nucleo.png",

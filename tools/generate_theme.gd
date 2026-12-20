@@ -1,10 +1,10 @@
 extends SceneTree
-## Genera resources/theme/main_theme.tres (Theme único global) con el UI Kit v2
+## Generates resources/theme/main_theme.tres (single global Theme) with UI Kit v2
 ## "SENTINEL.EXE" (paleta resources/palette.gd, fuentes assets/fonts):
-## - IBM Plex Mono por defecto: consola, cuerpo y labels (12-14 px).
-## - Press Start 2P en la variación "Title": titulares y cifras, mayúsculas.
+## - IBM Plex Mono by default: console, body and labels (12-14 px).
+## - Press Start 2P in the "Title" variation: headings and figures, uppercase.
 ## - Botones primario/secundario (variaciones BotonPrimario/BotonSecundario)
-##   con hover/pressed/disabled/focus y tamaño táctil >= 44 px.
+##   with hover/pressed/disabled/focus and touch size >= 44 px.
 ## - Paneles #0C1424 con borde #1E2B45 de píxel duro (bisel: bordes duros
 ##   de 1 px sin antialiasing, esquinas rectas).
 ## - Tooltips sobre background con borde de sistema.
