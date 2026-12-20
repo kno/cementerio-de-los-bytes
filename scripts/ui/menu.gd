@@ -39,6 +39,12 @@ func _ready() -> void:
 	%QuitButton.text = tr("MENU_QUIT")
 	# Ventana de consola: las 4 líneas de arranque se escriben solas (S4).
 	_consola = %ConsoleText
+	# Altura reservada con el texto completo: el efecto de escritura no
+	# desplaza los botones (S2 del ajuste multirresolución).
+	_consola.text = _consola_text
+	var h := _consola.get_combined_minimum_size().y
+	_consola.text = ""
+	_consola.custom_minimum_size = Vector2(0, h)
 	_consola.text = ""
 	_consola_text = "\n".join([
 			tr("TITLE_CONSOLA_MEM"), tr("TITLE_CONSOLA_MONTAR"),
@@ -49,6 +55,13 @@ func _ready() -> void:
 		%QuitButton.disabled = true
 		%QuitReason.text = tr("MENU_SALIR_WEB")
 		%QuitReason.visible = true
+	# S1: los labels largos hacen autowrap y ancho mínimo 0: en canvas
+	# estrechos (p. ej. 390x844 con escala entera) el menú no desborda.
+	for nn in [%Header, %Title, %Copyright, %Console, %Record]:
+		var lb := nn as Label
+		if lb != null:
+			lb.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			lb.custom_minimum_size = Vector2(0, lb.custom_minimum_size.y)
 	_refrescar_record()
 	UIManager.apply_safe_area($Margen)
 	%PlayButton.pressed.connect(func() -> void:
