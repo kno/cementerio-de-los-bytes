@@ -1,27 +1,27 @@
 extends Node2D
-## Escena principal (T7, S8): recibe la stage y gestiona el flujo completo de
-## campaña: menú → selección de stage → run → victoria/derrota con
-## results. El background TileMap y el parallax los construye la StageData de la
-## stage activa; el spawner lee su tabla de oleadas (scripts/systems/spawner.gd).
+## Main scene (T7, S8): receives the stage and manages the full campaign
+## flow: menu → stage selection → run → victory/defeat with
+## results. The TileMap background and parallax are built by the active stage's
+## StageData; the spawner reads its wave table (scripts/systems/spawner.gd).
 ##
-## Ganchos de prueba (tools/check_project.gd): `seed_run` fija y
-## `skip_menu` (iniciar la run directamente sin pasar por los menús).
+## Test hooks (tools/check_project.gd): fixed `seed_run` and
+## `skip_menu` (start the run directly without passing through the menus).
 
 const RUTA_MENU := "res://scenes/ui/menu.tscn"
 const RUTA_SELECCION := "res://scenes/ui/stage_select.tscn"
 const RUTA_RESULTADOS := "res://scenes/ui/results.tscn"
-## Cripto-bits de bonus por victoria (los de élites/ransomware los suma el
-## spawner durante la run; la tienda es fase 4).
+## Bonus crypto-bits per victory (the elite/ransomware ones are added by
+## the spawner during the run; the shop is phase 4).
 const CRIPTO_VICTORIA := 25
 const CRIPTO_VICTORIA_JEFE := 100
 
 var grid: SpatialGrid
-## Semilla forzada de la run (pruebas deterministas, ver
-## tools/check_project.gd); -1 = seed aleatoria por run (juego real).
+## Forced run seed (deterministic tests, see
+## tools/check_project.gd); -1 = random seed per run (real game).
 var run_seed := -1
-## Índice de stage de esta run (lo usa skip_menu y las pruebas).
+## Stage index of this run (used by skip_menu and the tests).
 var stage_index := 0
-## true = iniciar la run directamente, sin menú (gancho de pruebas).
+## true = start the run directly, without menu (test hook).
 var skip_menu := false
 
 var _pool_enemys: EnemyPools
@@ -51,7 +51,7 @@ func _ready() -> void:
 	_items = $Objetos
 	_hud = $HUD
 	_flujo = $Flujo
-	# Cableado entre sistemas (todo ya está pre-instanciado por los pools).
+	# Wiring between systems (everything already pre-instanced by the pools).
 	_player.configurar(grid, _projectiles, _waves, _sparks)
 	_spawner.configurar(_pool_enemys, grid, _player)
 	_gems.configurar(_player)

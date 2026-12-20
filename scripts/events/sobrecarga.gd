@@ -1,8 +1,8 @@
 class_name Overload
 extends EventBase
-## Overload (T8, S3): oleada rápida de Bug/Spam con notice. Dos tandas
-## caen en poco time alrededor del player (las spawnea el spawner en el
-## ring normal de cámara). El notice (banner + sfx) lo gestiona main.gd/HUD.
+## Overload (T8, S3): fast Bug/Spam wave with notice. Two batches
+## fall in little time around the player (spawned by the spawner in the
+## normal camera ring). The notice (banner + sfx) is managed by main.gd/HUD.
 
 const RETARDO_SEGUNDA_OLEADA := 3.0 # segundos entre la primera y la segunda tanda
 const OLEADA_INICIAL := {"bug": 4, "spam": 6}
@@ -16,7 +16,7 @@ func _init() -> void:
 	duracion = 6.0
 	clave = "sobrecarga"
 
-## Recibe el spawner (spawn_por_event); null tolerado (API check sin deps).
+## Receives the spawner (spawn_por_event); null tolerated (API check without deps).
 func configurar(spawner: Node) -> void:
 	_spawner = spawner
 
@@ -33,7 +33,7 @@ func _al_procesar(delta: float) -> void:
 		_segunda_lanzada = true
 		_lanzar_oleada(OLEADA_FINAL)
 
-## Suelta una tanda del roster de la sobrecarga (Bug + Spam).
+## Drops one batch of the overload roster (Bug + Spam).
 func _lanzar_oleada(oleada: Dictionary) -> void:
 	if _spawner == null or not _spawner.has_method("spawn_por_event"):
 		return

@@ -1,7 +1,7 @@
 extends Node2D
-## Chispa de impacto: ráfaga puntual de CPUParticles2D (one_shot). La gestiona
-## un NodePool: se reutiliza con restart() en cada impacto, sin instantiate en
-## caliente. El color lo fija el weapon que impactó.
+## Impact spark: one-shot CPUParticles2D burst. Managed by
+## a NodePool: reused with restart() on each impact, no instantiate in
+## hot paths. The color is set by the weapon that hit.
 
 var _particulas: CPUParticles2D
 
@@ -21,7 +21,7 @@ func _ready() -> void:
 	add_child(_particulas)
 	set_process(false) # no hay lógica por frame: las partículas se solas
 
-## Lo llama el Arsenal/wave al impactar un enemy.
+## Called by the Arsenal/wave when hitting an enemy.
 func iniciar(pos: Vector2, color: Color) -> void:
 	global_position = pos
 	_particulas.color = color

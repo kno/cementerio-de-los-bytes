@@ -1,10 +1,10 @@
 class_name PopupRain
 extends EventBase
-## Lluvia de popups (T8, S3): durante X segundos caen Popups desde arriba de
-## la cámara (el spawner los aparece sobre la cabeza del player, con
+## Popup rain (T8, S3): for X seconds Popups fall from above the
+## camera (the spawner spawns them over the player's head, with
 ## dispersión horizontal; después persiguen como cualquier enemy). El notice
-## visual/sonoro (banner + sfx + ducking) lo gestiona main.gd/HUD al disparar
-## el event; aquí sólo está el efecto de spawn.
+## audio/visual (banner + sfx + ducking) managed by main.gd/HUD when the
+## event fires; here only the spawn effect lives.
 
 const INTERVALO := 0.7 # segundos entre popups
 const DISPERSION_X := 90.0 # dispersión horizontal alrededor del player
@@ -18,7 +18,7 @@ func _init() -> void:
 	duracion = 8.0
 	clave = "lluvia_popups"
 
-## Recibe el spawner (spawn_por_event); null tolerado (API check sin deps).
+## Receives the spawner (spawn_por_event); null tolerated (API check without deps).
 func configurar(spawner: Node) -> void:
 	_spawner = spawner
 

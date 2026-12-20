@@ -1,11 +1,11 @@
 class_name BlueScreen
 extends EventBase
-## Pantallazo azul (T8, S3): pantalla azul breve con glitch y efecto
-## mecánico — all los enemies active se congelan 2 s y el spawn se
-## reduce a la mitad mientras el event está active. Ambos efectos son
-## reversibles (el aturdimiento expira solo; modificador_spawn vuelve a 1.0
-## al finalizar). La parte visual respeta el ajuste existente "efectos_visual"
-## (el efecto mecánico se manhas siempre).
+## Blue screen (T8, S3): brief blue screen with glitch and a
+## mechanical effect — all active enemies freeze 2 s and spawn is
+## halved while the event is active. Both effects are
+## reversible (the stun expires by itself; modificador_spawn returns to 1.0
+## on finish). The visual part respects the existing "efectos_visual"
+## setting (the mechanical effect always applies).
 
 const DURACION_CONGELACION := 2.0 # segundos que se congelan los enemies
 const DURACION_GLITCH := 0.6 # parpadeo/jitter de la pantalla azul
@@ -22,21 +22,21 @@ func _init() -> void:
 	duracion = 5.0
 	clave = "pantallazo_azul"
 
-## Recibe el pool de enemies (para congelarlos); null tolerado (el API
-## check lo instancia sin dependencias).
+## Receives the enemy pool (to freeze them); null tolerated (the API
+## check instantiates it without dependencies).
 func configurar(pool: EnemyPools) -> void:
 	_pool = pool
 
 func _al_iniciar() -> void:
 	_rng.randomize() # sólo variación visual (no afecta la determinidad de la run)
-	# Efecto mecánico: congela all los enemies active (reversible: el
-	# aturdimiento de EnemyBase expira solo).
+	# Mechanical effect: freezes all active enemies (reversible: EnemyBase's
+	# stun expires by itself).
 	if _pool != null:
 		for e in _pool.enemies_active():
 			if e.has_method("aturdir"):
 				e.call("aturdir", DURACION_CONGELACION)
 	modificador_spawn = MULT_SPAWN
-	# Efecto visual (desactivable vía el ajuste existente "efectos_visual").
+	# Visual effect (disableable via the existing "efectos_visual" setting).
 	if bool(SaveManager.get_setting("efectos_visual", true)):
 		_build_overlay()
 
@@ -45,7 +45,7 @@ func _al_procesar(delta: float) -> void:
 		return
 	_glitch_t -= delta
 	if _glitch_t > 0.0:
-		# Glitch: parpadeo de alfa y jitter aleatorio de la pantalla azul.
+		# Glitch: alpha flicker and random jitter of the blue screen.
 		_rect.color.a = ALFA_AZUL * (0.55 + _rng.randf() * 0.45)
 		_rect.position = Vector2(_rng.randf_range(-3.0, 3.0), _rng.randf_range(-2.0, 2.0))
 	else:
@@ -58,7 +58,7 @@ func _al_finalizar() -> void:
 		_overlay = null
 		_rect = null
 
-## Pantalla azul a pantalla completa (capa propia por encima del HUD).
+## Full-screen blue screen (own layer above the HUD).
 func _build_overlay() -> void:
 	var palette: Palette = GameState.PALETTE
 	_overlay = CanvasLayer.new()
