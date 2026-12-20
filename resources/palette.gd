@@ -1,26 +1,52 @@
 class_name Palette
 extends Resource
-## Paleta fija del juego (máx. 16 colores). Todo el arte, el Theme y la UI
-## deben usar únicamente estos colores.
+## Paleta fija del juego (UI Kit v2 "SENTINEL.EXE", aprobada por el usuario;
+## sustituye a la paleta previa a la elección entre los 3 artboards de
+## design/cementerio-grafico/). Todo el arte, el Theme y la UI deben usar
+## únicamente estos colores.
+##
+## Reglas del kit (documentadas en odd/tasks/cementerio-uikit-v2.md, S1):
+## - Un significado por color: cada color significa una sola cosa (ver abajo).
+## - Máximo dos acentos por pantalla fuera del campo de juego.
+##
+## Significados fijos del kit:
+##   FONDO     #070A12  fondo (campo de juego, pantallas, overlays)
+##   PANEL     #0C1424  fondo de paneles y tarjetas
+##   LÍNEA     #1E2B45  bordes y separadores (bisel de píxel duro, 1 px)
+##   TEXTO     #E6EEFF  texto legible
+##   SISTEMA   #3DE0FF  acento de sistema/UI (cian): interactivo, foco
+##   VIDA      #7CFF5B  vida y curación (verde)
+##   ALERTA    #FFC933  avisos y advertencias (amarillo)
+##   INFECCIÓN #FF3EC8  infección y parásitos (magenta)
+##   CRÍTICO   #FF4D5E  daño crítico y peligro (rojo)
+##
+## Alias de compatibilidad (sin significado propio; se conservan para no
+## romper consumidores existentes): blanco→texto, gris→texto,
+## gris_oscuro→linea, cian_oscuro→linea, naranja→alerta (lo usa
+## scripts/enemies/spam.gd, fuera del alcance de T1; pendiente de recorte).
+## `negro` sólo para sombras de píxel. Los alias viejos verde_oscuro,
+## magenta_oscuro y rojo_oscuro se eliminaron: ningún consumidor los usaba
+## (el kit v2 los retira).
 
-@export var fondo := Color("0B0F1A")
-@export var panel := Color("141B2E")
-@export var gris_oscuro := Color("2A3350")
-@export var gris := Color("8A94A8")
-@export var blanco := Color("E8F0FF")
-@export var verde := Color("39FF14")
-@export var verde_oscuro := Color("0F7A12")
-@export var cian := Color("00E5FF")
-@export var cian_oscuro := Color("007F94")
-@export var magenta := Color("FF2BD6")
-@export var magenta_oscuro := Color("8A1675")
-@export var amarillo := Color("FFD400")
-@export var naranja := Color("FF8A00")
-@export var rojo := Color("FF3B30")
-@export var rojo_oscuro := Color("8A1F1A")
-@export var negro := Color("000000")
+@export var fondo := Color("070A12")
+@export var panel := Color("0C1424")
+@export var linea := Color("1E2B45")
+@export var texto := Color("E6EEFF")
+@export var cian := Color("3DE0FF") # SISTEMA
+@export var verde := Color("7CFF5B") # VIDA
+@export var amarillo := Color("FFC933") # ALERTA
+@export var magenta := Color("FF3EC8") # INFECCIÓN
+@export var critico := Color("FF4D5E") # CRÍTICO
+@export var rojo := Color("FF4D5E") # CRÍTICO (alias histórico)
+# --- Alias de compatibilidad (ver docstring) ---
+@export var blanco := Color("E6EEFF")
+@export var gris := Color("E6EEFF")
+@export var gris_oscuro := Color("1E2B45")
+@export var cian_oscuro := Color("1E2B45")
+@export var naranja := Color("FFC933") # ALERTA (alias de compatibilidad)
+@export var negro := Color("000000") # sombras de píxel
 
 ## Devuelve todos los colores de la paleta (para validar el límite de 16).
 func colores() -> Array[Color]:
-	return [fondo, panel, gris_oscuro, gris, blanco, verde, verde_oscuro, cian,
-		cian_oscuro, magenta, magenta_oscuro, amarillo, naranja, rojo, rojo_oscuro, negro]
+	return [fondo, panel, linea, texto, cian, verde, amarillo, magenta, critico,
+		rojo, blanco, gris, gris_oscuro, cian_oscuro, naranja, negro]

@@ -140,14 +140,10 @@ func _process(delta: float) -> void:
 	elif GameState.infeccion < 60.0:
 		_infeccion_alertada = false
 
-## Color de la barra de infección según el nivel (paleta fija).
-func _color_infeccion(valor: float) -> Color:
-	var palette: Palette = GameState.PALETTE
-	if valor >= 70.0:
-		return palette.rojo
-	if valor >= 40.0:
-		return palette.amarillo
-	return palette.verde
+## Color de la barra de infección según el nivel (UI Kit v2, S1: INFECCIÓN es
+## magenta; un significado por color, así que el tramo no cambia el color).
+func _color_infeccion(_valor: float) -> Color:
+	return GameState.PALETTE.magenta
 
 ## Aviso de evento guionizado (T8, S3): subtítulo accesible reutilizando la
 ## etiqueta Aviso del HUD (la misma de "¡Subida de nivel!").

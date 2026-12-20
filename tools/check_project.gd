@@ -35,6 +35,7 @@ func _initialize() -> void:
 	_comprobar_buses()
 	_comprobar_paleta()
 	_comprobar_theme()
+	await _comprobar_uikit_v2()
 	_comprobar_assets()
 	_comprobar_audio()
 	_comprobar_traducciones()
@@ -96,12 +97,17 @@ func _comprobar_paleta() -> void:
 	_exige(p != null, "falta resources/palette.tres")
 	if p:
 		_exige(p.colores().size() <= 16, "la paleta tiene más de 16 colores")
-		_exige(p.fondo == Color("0B0F1A"), "paleta: fondo incorrecto")
-		_exige(p.verde == Color("39FF14"), "paleta: verde incorrecto")
-		_exige(p.cian == Color("00E5FF"), "paleta: cian incorrecto")
-		_exige(p.magenta == Color("FF2BD6"), "paleta: magenta incorrecto")
-		_exige(p.amarillo == Color("FFD400"), "paleta: amarillo incorrecto")
-		_exige(p.rojo == Color("FF3B30"), "paleta: rojo incorrecto")
+		# UI Kit v2 (SENTINEL.EXE, T1/S1): hex exactos con significado fijo.
+		_exige(p.fondo == Color("070A12"), "paleta: fondo != #070A12")
+		_exige(p.get("panel") == Color("0C1424"), "paleta: panel != #0C1424")
+		_exige(p.get("linea") == Color("1E2B45"), "paleta: linea != #1E2B45")
+		_exige(p.get("texto") == Color("E6EEFF"), "paleta: texto != #E6EEFF")
+		_exige(p.cian == Color("3DE0FF"), "paleta: cian/sistema != #3DE0FF")
+		_exige(p.verde == Color("7CFF5B"), "paleta: verde/vida != #7CFF5B")
+		_exige(p.amarillo == Color("FFC933"), "paleta: amarillo/alerta != #FFC933")
+		_exige(p.magenta == Color("FF3EC8"), "paleta: magenta/infeccion != #FF3EC8")
+		_exige(p.get("critico") == Color("FF4D5E"), "paleta: critico != #FF4D5E")
+		_exige(p.rojo == Color("FF4D5E"), "paleta: rojo != #FF4D5E")
 
 func _comprobar_theme() -> void:
 	var t = load("res://resources/theme/main_theme.tres") as Theme
@@ -113,6 +119,22 @@ func _comprobar_theme() -> void:
 		_exige(t.has_stylebox("background", "ProgressBar") and t.has_stylebox("fill", "ProgressBar"), "theme: falta ProgressBar")
 		_exige(t.has_stylebox("panel", "TooltipPanel"), "theme: falta TooltipPanel")
 		_exige(t.default_font != null, "theme: sin fuente por defecto")
+		# UI Kit v2 (T1/S2): las dos fuentes del kit presentes y aplicadas.
+		_exige(FileAccess.file_exists("res://assets/fonts/PressStart2P-Regular.ttf"), "falta assets/fonts/PressStart2P-Regular.ttf")
+		_exige(FileAccess.file_exists("res://assets/fonts/IBMPlexMono-Regular.ttf"), "falta assets/fonts/IBMPlexMono-Regular.ttf")
+		_exige(FileAccess.file_exists("res://assets/fonts/OFL-PressStart2P.txt"), "falta licencia OFL de Press Start 2P")
+		_exige(FileAccess.file_exists("res://assets/fonts/OFL-IBMPlexMono.txt"), "falta licencia OFL de IBM Plex Mono")
+		_exige(t.get_font("font", "Titulo") != null, "theme: sin fuente de titulares (variacion Titulo)")
+		# Botones primario/secundario (T1/S3) con tamaño táctil >= 44 px.
+		for v in ["BotonPrimario", "BotonSecundario"]:
+			_exige(t.has_stylebox("normal", v), "theme: falta stylebox normal en " + v)
+		var b := Button.new()
+		b.theme = t
+		b.text = "JUGAR"
+		root.add_child(b)
+		var min_h := b.get_combined_minimum_size().y
+		b.queue_free()
+		_exige(min_h >= 44.0, "theme: botón con tamaño táctil %.0f px < 44" % min_h)
 
 func _comprobar_assets() -> void:
 	var lista := [
@@ -125,7 +147,7 @@ func _comprobar_assets() -> void:
 	for r in ["sprites/ping_proyectil.png", "sprites/byte_gema.png", "tilesets/placa_base.png",
 			"ui/icono_vida.png", "ui/icono_xp.png", "ui/icono_bajas.png", "ui/icono_escaneo.png"]:
 		_exige(FileAccess.file_exists("res://assets/" + r), "falta assets/" + r)
-	for f in ["VT323-Regular.ttf"]:
+	for f in ["PressStart2P-Regular.ttf", "IBMPlexMono-Regular.ttf"]:
 		_exige(FileAccess.file_exists("res://assets/fonts/" + f), "falta fuente " + f)
 
 func _comprobar_audio() -> void:
@@ -157,6 +179,66 @@ func _comprobar_traducciones() -> void:
 func _comprobar_docs() -> void:
 	for d in ["ASSETS.md", "AUDIO.md", "CREDITS.md"]:
 		_exige(FileAccess.file_exists("res://" + d), "falta " + d)
+
+# --- UI Kit v2 (T1, S1-S3): paleta/theme/fuentes aplicados sin hex sueltos ----
+
+## Hex de la paleta vieja que no debe quedar suelto en scripts/ui ni escenas UI
+## (fuera de resources/palette.gd y los generadores de tools/).
+const HEX_VIEJOS: Array[String] = ["0B0F1A", "39FF14", "00E5FF", "FF2BD6", "FFD400", "FF3B30"]
+const RUTAS_UI_AUDITADAS: Array[String] = [
+	"res://scenes/hud.tscn", "res://scenes/level_up_panel.tscn",
+]
+
+func _comprobar_uikit_v2() -> void:
+	print("-- UI Kit v2 (T1): consumidores sin hex sueltos + números de daño --")
+	var archivos: Array[String] = []
+	for d in ["res://scripts/ui/", "res://scenes/ui/"]:
+		var dir := DirAccess.open(d)
+		if dir == null:
+			fallos.append("no se pudo abrir " + d)
+			continue
+		dir.list_dir_begin()
+		var n := dir.get_next()
+		while n != "":
+			if not dir.current_is_dir() and (n.ends_with(".gd") or n.ends_with(".tscn")):
+				archivos.append(d + n)
+			n = dir.get_next()
+		dir.list_dir_end()
+	archivos.append_array(RUTAS_UI_AUDITADAS)
+	for r in archivos:
+		var txt := FileAccess.get_file_as_string(r).to_upper()
+		for h in HEX_VIEJOS:
+			_exige(not txt.contains(h), "hex viejo #%s suelto en %s (usar resources/palette.gd)" % [h, r])
+	# Barra segmentada reutilizable (S3): segmento 12 px, hueco 3 px.
+	var bs_path := "res://scripts/ui/barra_segmentada.gd"
+	_exige(ResourceLoader.exists(bs_path), "falta scripts/ui/barra_segmentada.gd")
+	if ResourceLoader.exists(bs_path):
+		var bs = load(bs_path)
+		var mapa_bs: Dictionary = bs.get_script_constant_map()
+		_exige(float(mapa_bs.get("ANCHO_SEGMENTO", 0.0)) == 12.0, "barra_segmentada: segmento != 12 px")
+		_exige(float(mapa_bs.get("HUECO", 0.0)) == 3.0, "barra_segmentada: hueco != 3 px")
+	# Números de daño (S1): crítico=#FF4D5E, normal=#E6EEFF, curación=#7CFF5B.
+	var p = GameState.PALETTE
+	if p.get("critico") == null or p.get("texto") == null:
+		return # paleta aún sin las propiedades del kit; ya reportado
+	var dn := CanvasLayer.new()
+	dn.set_script(load("res://scripts/ui/damage_numbers.gd"))
+	root.add_child(dn)
+	var esperado := {"critico": p.critico, "normal": p.texto, "curacion": p.verde}
+	for tipo in esperado:
+		dn.call("mostrar", Vector2(10.0, 10.0), str(tipo), str(tipo))
+	await process_frame
+	var vistos := {}
+	for l: Label in dn.get("_pool") + dn.get("_activos").map(func(a): return a.n):
+		var t := str(l.text)
+		if esperado.has(t):
+			vistos[t] = l.get_theme_color("font_color")
+	dn.queue_free()
+	for tipo in esperado:
+		_exige(vistos.has(tipo), "damage_numbers: no se encontró la etiqueta de tipo '%s'" % tipo)
+		if vistos.has(tipo):
+			_exige(vistos[tipo] == esperado[tipo], \
+					"damage_numbers: color de '%s' es %s, se esperaba %s" % [tipo, vistos[tipo], esperado[tipo]])
 
 # --- Fase 1, T2: estáticos ----------------------------------------------------
 

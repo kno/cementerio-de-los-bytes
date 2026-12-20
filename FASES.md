@@ -129,6 +129,16 @@
 
 ---
 
+## Decisión de diseño: UI Kit v2 "SENTINEL.EXE" (adoptado por el usuario, T1)
+
+El usuario entregó el PDF "SENTINEL.EXE – Diseño de juego" (4 páginas; imágenes extraídas en `/tmp/sentinel_imgs/img-000..003.png`). El kit v2 **aprueba una dirección única de terminal retro 1994 y sustituye la elección entre los 3 artboards de `design/cementerio-grafico/`** (decisión queda cerrada; no se elige artboard). T1 (`odd/tasks/cementerio-uikit-v2.md`, S1-S3) implementa los fundamentos:
+
+- **Paleta (S1)** con significado fijo: FONDO #070A12, PANEL #0C1424, LÍNEA #1E2B45, TEXTO #E6EEFF, SISTEMA #3DE0FF (cian), VIDA #7CFF5B (verde), ALERTA #FFC933 (amarillo), INFECCIÓN #FF3EC8 (magenta), CRÍTICO #FF4D5E (rojo). Regla del kit documentada en `resources/palette.gd`: un significado por color; ≤2 acentos por pantalla fuera del campo de juego. Alias de compatibilidad sin significado propio: blanco/gris→texto, gris_oscuro/cian_oscuro→linea, naranja→alerta (lo usa `scripts/enemies/spam.gd`, fuera del alcance de T1). `resources/palette.tres` mantiene 16 colores (límite).
+- **Fuentes (S2)**: Press Start 2P (titulares/cifras, mayúsculas 12-36 px) e IBM Plex Mono (consola/etiquetas, cuerpo 13 px), ambas OFL descargadas a `assets/fonts/` con sus licencias; Theme global regenerado (variación `Titulo`, IBM Plex Mono por defecto).
+- **Componentes (S3)**: botones primario/secundario (variaciones `BotonPrimario`/`BotonSecundario`) con hover/pressed/disabled/focus y táctil ≥44 px; paneles #0C1424 con borde #1E2B45 biselado de píxel (bordes duros de 1 px, sin antialiasing); barra segmentada reutilizable `scripts/ui/barra_segmentada.gd` (segmento 12 px, hueco 3 px); tooltips sobre fondo con borde de sistema. Números de daño con los colores del kit: crítico #FF4D5E, normal #E6EEFF, curación #7CFF5B (Press Start 2P). La barra de infección del HUD usa magenta (INFECCIÓN), un significado por color.
+
+Verificación T1: `tools/check_project.gd` ampliado (hex exactos del kit, fuentes y licencias presentes, botones ≥44 px medidos, sin hex viejos sueltos en scripts/ui y escenas UI, colores de los números de daño); `--import`, `--quit-after 300` y check completo verdes.
+
 ## Mapa de pantallas UI (dónde se crea cada una)
 
 Todas las pantallas viven en `scenes/ui/*.tscn` con su script en `scripts/ui/*.gd`, comparten el Theme global y se navegan desde `UIManager` (autoload) con transiciones fade/glitch. El HUD de partida (`scenes/hud.tscn`) es la única excepción: vive dentro de la escena de juego.

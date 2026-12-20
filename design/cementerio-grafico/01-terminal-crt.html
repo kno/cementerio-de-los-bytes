@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cementerio de los Bytes — Dirección 01: Terminal CRT</title>
+<style>
+  :root{
+    --fondo:#0B0F1A; --verde:#39FF14; --cian:#00E5FF; --magenta:#FF2BD6;
+    --amarillo:#FFD400; --rojo:#FF3B30; --gris:#7e93a8; --negro:#04060a;
+    --mono:ui-monospace,"SF Mono",Menlo,Consolas,"Liberation Mono",monospace;
+    --glow-v:0 0 6px rgba(57,255,20,.75); --glow-c:0 0 6px rgba(0,229,255,.75);
+    --dura:1px 1px 0 #000;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:#05070d;color:var(--verde);font-family:var(--mono);
+    min-height:100vh;display:flex;flex-direction:column;align-items:center;padding:28px 16px 48px}
+  header{text-align:center}
+  h1{font-size:15px;letter-spacing:.22em;text-transform:uppercase;color:var(--cian);margin-bottom:6px;text-shadow:var(--glow-c)}
+  p.brief{font-size:12px;color:var(--gris);max-width:820px;text-align:center;margin:0 auto 26px;line-height:1.6}
+  .boards{display:flex;gap:26px;flex-wrap:wrap;justify-content:center}
+  .board{width:340px}
+  .board h2{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--amarillo);margin:0 0 8px 2px}
+  .tradeoff{font-size:10.5px;color:var(--gris);margin:8px 2px 0;line-height:1.5}
+  /* ── Marco CRT: bisel de plástico + pantalla curva ── */
+  .phone{position:relative;width:340px;height:604px;border-radius:22px;
+    background:linear-gradient(160deg,#1a2231 0%,#0d1320 45%,#080c15 100%);
+    padding:14px;box-shadow:0 16px 44px rgba(0,0,0,.65),inset 0 1px 0 rgba(120,150,190,.18)}
+  .phone::after{content:"";position:absolute;left:50%;bottom:5px;width:44px;height:4px;transform:translateX(-50%);
+    border-radius:2px;background:#060a12;box-shadow:0 0 6px rgba(0,229,255,.35)}
+  .screen{position:relative;width:100%;height:100%;overflow:hidden;background:var(--fondo);
+    border-radius:14px/16px;image-rendering:pixelated;
+    box-shadow:inset 0 0 34px rgba(0,0,0,.85),inset 0 0 90px rgba(0,229,255,.05),0 0 0 2px #060a12}
+  /* scanlines + viñeta + blur de cristal */
+  .screen::before{content:"";position:absolute;inset:0;pointer-events:none;z-index:9;
+    background:repeating-linear-gradient(0deg,rgba(0,0,0,.26) 0 1px,transparent 1px 3px);
+    mix-blend-mode:multiply}
+  .screen::after{content:"";position:absolute;inset:0;pointer-events:none;z-index:10;
+    background:radial-gradient(115% 90% at 50% 42%,transparent 58%,rgba(0,0,0,.62) 100%)}
+  .flicker{position:absolute;inset:0;z-index:8;pointer-events:none;background:rgba(180,255,220,.028);
+    animation:flick 4s steps(1) infinite}
+  @keyframes flick{0%,100%{opacity:.4}7%{opacity:.9}8%{opacity:.2}9%{opacity:.7}42%{opacity:.5}61%{opacity:1}62%{opacity:.3}63%{opacity:.8}}
+  .rollbar{position:absolute;left:0;right:0;height:56px;z-index:7;pointer-events:none;
+    background:linear-gradient(180deg,transparent,rgba(140,255,230,.05),transparent);
+    animation:roll 7s linear infinite}
+  @keyframes roll{from{top:-15%}to{top:110%}}
+  /* ── tipografía terminal ── */
+  .glow{text-shadow:var(--glow-v)}
+  .glow-c{text-shadow:var(--glow-c)}
+  .ln{font-size:10px;line-height:1.75;color:var(--verde);letter-spacing:.06em}
+  .ln.dim{color:var(--gris)}
+  .ln.warn{color:var(--amarillo);text-shadow:0 0 6px rgba(255,212,0,.5)}
+  .ln.bad{color:var(--rojo);text-shadow:0 0 6px rgba(255,59,48,.6)}
+  .cursor{display:inline-block;width:7px;height:11px;background:var(--verde);vertical-align:-2px;margin-left:4px;
+    box-shadow:var(--glow-v);animation:blink 1s steps(1) infinite}
+  @keyframes blink{50%{opacity:0}}
+  .btn{display:block;width:100%;text-align:left;font-family:var(--mono);font-size:12px;
+    color:var(--verde);background:transparent;border:1px solid #23405a;padding:8px 10px;margin-top:7px;
+    letter-spacing:.1em;text-transform:uppercase;cursor:pointer;text-shadow:var(--dura)}
+  .btn:hover{border-color:var(--verde);box-shadow:0 0 8px rgba(57,255,20,.4)}
+  .btn:focus-visible{outline:2px solid var(--amarillo);outline-offset:2px}
+  .btn::before{content:"> ";color:var(--cian)}
+  .btn[aria-disabled="true"]{color:var(--gris);border-color:#233;cursor:not-allowed;text-shadow:none}
+  /* ── sprites incrustados (sheets 4 frames, steps) ── */
+  .spr{position:absolute;image-rendering:pixelated;background-repeat:no-repeat}
+  .walk{animation:walk .56s steps(4) infinite}
+  .walk2{animation:walk2 .56s steps(4) infinite}
+  .walk-k{animation:walkk .7s steps(4) infinite}
+  .die{animation:walk .5s steps(4) infinite}
+  @keyframes walk{from{background-position:0 0}to{background-position:-64px 0}}
+  @keyframes walk2{from{background-position:0 0}to{background-position:-128px 0}}
+  @keyframes walkk{from{background-position:0 0}to{background-position:-192px 0}}
+  .flip{transform:scaleX(-1)}
+  /* ── suelo con rejilla de fósforo ── */
+  .floor{position:absolute;inset:0;
+    background:
+      repeating-linear-gradient(0deg,rgba(0,229,255,.07) 0 1px,transparent 1px 24px),
+      repeating-linear-gradient(90deg,rgba(57,255,20,.06) 0 1px,transparent 1px 24px),
+      radial-gradient(80% 60% at 50% 100%,rgba(57,255,20,.05),transparent)}
+  /* ── HUD de lecturas ── */
+  .hud{position:absolute;inset:0;padding:10px;font-size:10px;z-index:4}
+  .hud .top{display:flex;justify-content:space-between;color:var(--cian);letter-spacing:.08em;text-shadow:var(--dura),var(--glow-c)}
+  .bar-line{display:flex;align-items:center;gap:6px;margin-top:4px}
+  .bar-line label{width:52px;color:var(--gris);letter-spacing:.08em;text-shadow:var(--dura)}
+  .bar-line img{width:12px;height:12px;image-rendering:pixelated}
+  .seg{display:flex;gap:2px;flex:1}
+  .seg i{height:8px;flex:1;background:#132030;border:1px solid #1d3348}
+  .seg i.on.v{background:var(--verde);border-color:var(--verde);box-shadow:0 0 5px rgba(57,255,20,.7)}
+  .seg i.on.c{background:var(--cian);border-color:var(--cian);box-shadow:0 0 5px rgba(0,229,255,.7)}
+  .seg i.on.m{background:var(--magenta);border-color:var(--magenta);box-shadow:0 0 5px rgba(255,43,214,.7)}
+  .val{width:46px;text-align:right;color:var(--verde);text-shadow:var(--dura),var(--glow-v)}
+  .arena{position:absolute;left:0;right:0;top:118px;bottom:88px;z-index:2}
+  .shot{position:absolute;width:22px;height:8px;z-index:3;
+    background:linear-gradient(90deg,transparent,rgba(0,229,255,.55));
+    animation:shotR 1.6s linear infinite}
+  .shot i{position:absolute;right:0;top:0;width:8px;height:8px;image-rendering:pixelated}
+  .shot.l{animation:shotL 1.9s linear infinite;background:linear-gradient(270deg,transparent,rgba(255,59,48,.5))}
+  @keyframes shotR{from{left:8%;opacity:0}12%{opacity:1}88%{opacity:1}to{left:78%;opacity:0}}
+  @keyframes shotL{from{left:84%;opacity:0}12%{opacity:1}88%{opacity:1}to{left:14%;opacity:0}}
+  .gem{position:absolute;width:16px;height:16px;image-rendering:pixelated;z-index:3;
+    animation:bob 1.2s ease-in-out infinite}
+  @keyframes bob{50%{transform:translateY(-3px)}}
+  .dmg{position:absolute;font-size:11px;font-weight:700;color:var(--amarillo);z-index:5;
+    text-shadow:var(--dura),0 0 6px rgba(255,212,0,.6);animation:float 1.8s ease-out infinite}
+  .dmg.crit{color:var(--magenta);animation:float 1.8s ease-out infinite,aberr 2.6s steps(1) infinite}
+  @keyframes float{0%{transform:translateY(4px);opacity:0}14%{opacity:1}to{transform:translateY(-16px);opacity:0}}
+  /* aberración cromática breve: solo un instante del ciclo */
+  @keyframes aberr{0%,4%{text-shadow:2px 0 var(--rojo),-2px 0 var(--cian),var(--dura)}5%,100%{text-shadow:var(--dura),0 0 6px rgba(255,43,214,.6)}}
+  .glitch{position:absolute;left:0;right:0;height:3px;z-index:8;pointer-events:none;opacity:0;
+    background:linear-gradient(90deg,rgba(255,43,214,.5),rgba(0,229,255,.5));mix-blend-mode:screen;
+    animation:glitch 3.4s steps(1) infinite}
+  @keyframes glitch{0%,92%{opacity:0;top:20%}93%{opacity:.8;top:34%}95%{opacity:.5;top:58%}97%,100%{opacity:0;top:70%}}
+  .ringfx{position:absolute;width:56px;height:56px;border:2px solid rgba(0,229,255,.65);border-radius:50%;z-index:3;
+    box-shadow:0 0 10px rgba(0,229,255,.4),inset 0 0 8px rgba(0,229,255,.25);animation:pulse 2.2s ease-out infinite}
+  @keyframes pulse{from{transform:scale(.7);opacity:.9}to{transform:scale(1.25);opacity:0}}
+  .foot{position:absolute;left:12px;right:12px;bottom:8px;display:flex;justify-content:space-between;
+    font-size:10px;color:var(--gris);letter-spacing:.08em;z-index:5;text-shadow:var(--dura)}
+  /* ── menú: arranque + mundo al fondo ── */
+  .bootwrap{position:absolute;inset:0;padding:16px 16px 0;z-index:4}
+  .win{position:relative;background:rgba(10,16,26,.88);border:1px solid var(--cian);
+    box-shadow:0 0 12px rgba(0,229,255,.3),inset 0 0 24px rgba(0,229,255,.05)}
+  .win .bar{display:flex;align-items:center;gap:6px;padding:5px 8px;background:#101a29;border-bottom:1px solid var(--cian)}
+  .win .bar b{font-size:10px;letter-spacing:.12em;color:var(--cian);flex:1;text-transform:uppercase;text-shadow:var(--glow-c)}
+  .win .bar i{width:9px;height:9px;border:1px solid var(--gris);display:inline-block}
+  .win .bar i.x{border-color:var(--rojo)}
+  .win .body{padding:12px 12px 14px}
+  .menu-world{position:absolute;left:0;right:0;bottom:0;height:118px;z-index:2;border-top:1px solid rgba(57,255,20,.25)}
+  /* ── panel de nivel ── */
+  .modal{position:absolute;inset:0;background:rgba(4,7,12,.78);display:flex;align-items:center;justify-content:center;z-index:6}
+  .modal .win{width:296px}
+  .opt{border:1px solid #23405a;padding:7px 8px;margin-top:6px;font-size:10.5px;background:rgba(13,20,32,.7)}
+  .opt .hd{display:flex;align-items:center;gap:7px}
+  .opt .hd img{width:16px;height:16px;image-rendering:pixelated;filter:drop-shadow(0 0 3px rgba(0,229,255,.6))}
+  .opt b{color:var(--cian);letter-spacing:.06em;text-shadow:var(--dura),var(--glow-c)}
+  .opt span{display:block;color:var(--gris);margin-top:3px}
+  .opt .row{display:flex;gap:6px;margin-top:6px}
+  .opt .row button{flex:1;font-family:var(--mono);font-size:9.5px;padding:5px;background:#101a29;
+    color:var(--verde);border:1px solid #23405a;cursor:pointer;letter-spacing:.08em;text-transform:uppercase}
+  .opt .row button:hover{border-color:var(--verde);box-shadow:0 0 6px rgba(57,255,20,.35)}
+  .opt .row button:focus-visible{outline:2px solid var(--amarillo);outline-offset:1px}
+  .opt .row button.q{color:var(--amarillo)}
+  .opt .row button.q:hover{border-color:var(--amarillo);box-shadow:0 0 6px rgba(255,212,0,.35)}
+  .legend{font-size:10.5px;color:var(--gris);max-width:860px;margin:26px auto 0;line-height:1.7}
+  .legend b{color:var(--cian)}
+  @media (prefers-reduced-motion:reduce){
+    *{animation:none !important;transition:none !important}
+    .glitch,.rollbar{display:none}
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>Cementerio de los Bytes · Dirección 01 — Terminal CRT</h1>
+  <p class="brief">Todo el juego es una consola: monitor CRT con curvatura, scanlines, glow de fósforo y aberración
+  cromática en los golpes. El HUD son lecturas superpuestas con sombra dura; el menú es un arranque real con prompt
+  y cursor. Identidad más fuerte de las tres; a costa de legibilidad menor en móviles de baja densidad.</p>
+</header>
+
+<main class="boards">
+  <!-- Menú -->
+  <section class="board" aria-labelledby="b1h">
+    <h2 id="b1h">01 · Menú principal</h2>
+    <div class="phone"><div class="screen">
+      <div class="flicker" aria-hidden="true"></div><div class="rollbar" aria-hidden="true"></div>
+      <div class="menu-world" aria-hidden="true">
+        <div class="floor"></div>
+        <span class="spr walk2" style="left:30%;bottom:26px;width:32px;height:32px;background-size:128px 32px;background-image:url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAAAQCAYAAACm53kpAAAA+UlEQVR42s2XvRHCMAyFZU4dNQ3ZgGMBFqIhO/iyg2lYgUFYgGMDaKipTZW7/FmJ/eKf18nJFzt6ks8mmpF9kiVAKB9bGypcsQ1QoxFt5AmbWonPUX7iB9SRFJIAiefJ0fNl+u3bddmsCD9IoLoTke646GnAHM+u75z2u178+Hy9Mg/xCQ3gUnsfNWB7qHrx7/X2aIGACdfmU4mhUnMJ5VdIoMtxOQHtBiL1kDbWuRGhfAYDeEkfhrrhzWcwgGOWIcqnMIBHhxRtrFhCUvmifAYD5FJqFzuMl5ZyCJ/4JFreXaC7wKZWo3hlvvjLUJ5zwDBTnhcYmE+oP7f4nwtLaVOWAAAAAElFTkSuQmCC)"></span>
+        <span class="spr walk flip" style="left:66%;bottom:30px;width:16px;height:16px;background-size:64px 16px;background-image:url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAAAQCAYAAACm53kpAAAA2ElEQVR42u2UuxGEMAxE1zO0AEWYLmiCmCJEEbgIYgrCRXBF+BK4ER/5bAIS9ELZq9XHY0BRFEV5F0NFYagoAIDJER1j/eJMqubf3RzNdmc7z/UJtQ+YLFxDKGIJeJzKbp9lskBD4WgY0YgDTNFwHyq7nX+K5rTA1oPK9QWE2v8O3WeE2PQFZrYmOiiJdQP94gz3l5DqMrMV9dFeJgu0/jyA5AK2BHcLEBpIXgDzz10A9yhipjx+eOoBDQEYo8lPmosBZmm4B/NP1lx4mKc+rqc97moURXkXX4HvsxMIYynlAAAAAElFTkSuQmCC)"></span>
+        <span class="spr" style="left:82%;bottom:28px;width:16px;height:16px;background-size:64px 16px;background-image:url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAAAQCAYAAACm53kpAAAAjklEQVR42mNgGAUjGzBiE/xvbfAfq+KjFxiJMXQo6WfCacrMC9jZxIIhon/EpwAUgS55qf/EWFD28BlWhwxF/SzokqUyYng1dz95hVd+qOlnGum1AAupIUwIDDX9LHjyCXr+IsngoaIfZwCQauFQ1T/iywAMoGUc8B+ZxiU2XPVjVUSURiqZM9D2j4KRBgCrm4fyR0LbzwAAAABJRU5ErkJggg==);animation:walk .8s steps(4) infinite reverse"></span>
+      </div>
+      <div class="bootwrap">
+        <div class="win">
+          <div class="bar"><b>SENTINEL.exe — consola</b><i></i><i class="x"></i></div>
+          <div class="body">
+            <p class="ln">SENTINEL.EXE v1.0 · (C) 1994 BYTEWORKS</p>
+            <p class="ln dim">MEM CHK 640K OK · FÓSFORO OK</p>
+            <p class="ln dim">MONTAR /dev/SECTOR-7 ... OK</p>
+            <p class="ln warn">ALERTA: 128 PROCESOS PARÁSITOS EN /SYS</p>
+            <p class="ln bad glow" style="color:var(--rojo)">INFECCIÓN CRÍTICA · ESCANEO REQUERIDO</p>
+            <nav aria-label="Menú principal" style="margin-top:10px">
+              <button class="btn glow">JUGAR<span class="cursor" aria-hidden="true"></span></button>
+              <button class="btn">OPCIONES</button>
+              <button class="btn" aria-disabled="true">SALIR (WEB)</button>
+            </nav>
+          </div>
+        </div>
+      </div>
+      <div class="foot"><span>v1.0 · SECTOR-7</span><span>AUDIO: ON</span></div>
+    </div></div>
+    <p class="tradeoff">Tradeoff: nostalgia de terminal máxima y coherencia total con la premisa; texto denso puede
+    cansar en pantallas pequeñas y el glow consume GPU en móviles justos.</p>
+  </section>
+
+  <!-- Combate / HUD -->
+  <section class="board" aria-labelledby="b2h">
+    <h2 id="b2h">02 · Combate y HUD</h2>
+    <div class="phone"><div class="screen">
+      <div class="flicker" aria-hidden="true"></div><div class="rollbar" aria-hidden="true"></div><div class="glitch" aria-hidden="true"></div>
+      <div class="hud">
+        <div class="top"><span>ESCANE 42%</span><span>BAJAS 0128</span><span>T 04:32</span></div>
+        <div class="bar-line"><label>VIDA</label><span class="seg"><i class="on v"></i><i class="on v"></i><i class="on v"></i><i class="on v"></i><i class="on v"></i><i class="on v"></i><i class="on v"></i><i></i></span><span class="val">70/100</span></div>
+        <div class="bar-line"><label>XP</label><span class="seg"><i class="on c"></i><i class="on c"></i><i class="on c"></i><i></i><i></i><i></i><i></i><i></i></span><span class="val">N.4</span></div>
+        <div class="bar-line"><label>INFECC</label><img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAaklEQVR42mNgGHTgv/a1/+TIEVSISzMTIcO6xErx2sqCTZDxqhYjTGOpaCIDAwPD/+7X84kPhy6x0v//ta9hYGyuwekFxqtaWNkY6kgOYTSv0s4LVElQMJfAaLJSJMzZJBmASzE5AU17AADc5Fyr2Ac8+AAAAABJRU5ErkJggg==" alt=""><span class="seg"><i class="on m"></i><i class="on m"></i><i></i><i></i><i></i><i></i><i></i><i></i></span><span class="val">25%</span></div>
+      </div>
+      <div class="arena" aria-label="Arena de combate">
+        <div class="floor"></div>
+        <!-- jugador animado (run, 4 frames) con anillo de firewall -->
+        <span class="ringfx" style="left:calc(50% - 28px);top:calc(50% - 24px)" aria-hidden="true"></span>
+        <span class="spr walk2" style="left:calc(50% - 16px);top:calc(50% - 16px);width:32px;height:32px;background-size:128px 32px;background-image:url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAAAQCAYAAACm53kpAAAA20lEQVR42u2WsQ0CMQxFbeQVaJiBBViIhtshuh1CwwoMwgLMQMMQoSEITqfYBttBgt/llPj5O04uAIzKGQp8oG9fj5IAuObnPZRyO+FxQK0BTz5xAfAIAOmpihID293898NebcCbT+YG7tqsli/j0+Uq3/ZAPrkYMFAUn7wMRBfsXT65GFC0am8+mRqoF1jrDKdc2IsskE8uBibnWLybHfhkasD4Hojgk6mBcUBIuTRbWPEQiuCjy0uuxqhzp2Pvl6SCT2IQl5iV5pLWFFCpBfyl+MVEdUEP3q/qBiTvpf2bedemAAAAAElFTkSuQmCC);filter:drop-shadow(0 0 5px rgba(57,255,20,.55))" aria-hidden="true"></span>
+        <!-- 5 tipos de enemigos + élite -->
+        <span class="spr walk" style="left:16%;top:14%;width:16px;height:16px;background-size:64px 16px;background-image:url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAAAQCAYAAACm53kpAAAA2ElEQVR42u2UuxGEMAxE1zO0AEWYLmiCmCJEEbgIYgrCRXBF+BK4ER/5bAIS9ELZq9XHY0BRFEV5F0NFYagoAIDJER1j/eJMqubf3RzNdmc7z/UJtQ+YLFxDKGIJeJzKbp9lskBD4WgY0YgDTNFwHyq7nX+K5rTA1oPK9QWE2v8O3WeE2PQFZrYmOiiJdQP94gz3l5DqMrMV9dFeJgu0/jyA5AK2BHcLEBpIXgDzz10A9yhipjx+eOoBDQEYo8lPmosBZmm4B/NP1lx4mKc+rqc97moURXkXX4HvsxMIYynlAAAAAElFTkSuQmCC)" aria-hidden="true"></span>
+        <span class="spr walk flip" style="left:72%;top:20%;width:16px;height:16px;background-size:64px 16px;background-image:url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAAAQCAYAAACm53kpAAAAe0lEQVR42u2VsQ3AIAwEDfI4TJLRMpAnyT6koAkRFjYULviTkLD0/4UlHiIAADiY9B3qQ5VEUV5EqfT6EZEZKz7uJmnCIWJcaWTGgi+rQvndPURmOH083aQsPq7IDIcvq+VQ2tkqmMAMq4/VIrr3GzYyw+rL+AgBACfzAljyMLCa+t0BAAAAAElFTkSuQmCC)" aria-hidden="true"></span>
+        <span class="spr walk" style="left:24%;top:70%;width:16px;height:16px;background-size:64px 16px;background-image:url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAAAQCAYAAACm53kpAAAAjklEQVR42mNgGAUjGzBiE/xvbfAfq+KjFxiJMXQo6WfCacrMC9jZxIIhon/EpwAUgS55qf/EWFD28BlWhwxF/SzokqUyYng1dz95hVd+qOlnGum1AAupIUwIDDX9LHjyCXr+IsngoaIfZwCQauFQ1T/iywAMoGUc8B+ZxiU2XPVjVUSURiqZM9D2j4KRBgCrm4fyR0LbzwAAAABJRU5ErkJggg==);animation-duration:.72s" aria-hidden="true"></span>
+        <span class="spr walk flip" style="left:78%;top:64%;width:16px;height:16px;background-size:64px 16px;background-image:url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAAAQCAYAAACm53kpAAAAk0lEQVR42mNgGAWjYBSMZMCITfDFh///Fy1ZiSFelhPBSIyhXVNW/I+LCWdAN4MU/QwMDAzoZpCqH90MYvWjGIBPbDjoZxrpWQAjAP5fYfgPo5Exshw+MNT0M2I1YBsO070YGBh1GBgJOmAI6R/xWYAFV0gxMDAwMOrAQ5U0MIT0j6YAAvmJIjAU9I/4FDAKRjoAANTQlmE4Z36ZAAAAAElFTkSuQmCC);animation-duration:.64s" aria-hidden="true"></span>
+        <span class="spr walk" style="left:56%;top:10%;width:16px;height:16px;background-size:64px 16px;background-image:url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAAAQCAYAAACm53kpAAAAwElEQVR42mNgGAWjAANoGQf8J0ZsuOrH0ECy5iGkn4mQQfxVQv8pSU2DXT8jIY1arUwM16r/MTAwMDB8bHvHSKrFg10/Iy7NWq2YieNa9T+iHDGU9DMh5xMYhokd0zmEQuNShy5HjH5ceultPyO2goP/zBGcofvRxAYSmmc3MOIqdIjRj88MetrPhM0AWJ7BloRwlazIDiJGPz4P0NN+FmwG8LvjLjnRHY5Njhz9A2X/iK8Fhnw9Tmv9o2AUDHMAALAnAXJqRewpAAAAAElFTkSuQmCC);animation-duration:.5s" aria-hidden="true"></span>
+        <span class="spr walk-k" style="left:8%;bottom:4%;width:48px;height:48px;background-size:192px 48px;background-image:url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAAAgCAYAAADaInAlAAACRklEQVR42u2av07DMBDGL1X6Bg0gFio2mJAYO6OujJVYyM6aPESzsoexI2sfoCMSEwxIqCyIku4MrVomF8dx479JkHPfVFVOfvms8519CQCq1fJ0L9wOLra5G82evToffHxynOPHH5+18l3x38E1gBJH2/1kq/sb+f+bjxmg5cIAwE0gX+eX11bT2MvTo9ImBfn18DEDtFy+aMD317sR4ODo1Oh65FfL9/ftNh/Sye7/rN+BYL5RArPX0PeO70aeaLdL82N/CeN1T4nPXmPCd9m/cA9AIlBlEuixJAJ1ayDhq0wCPdYW31X/0nuAYL6BrJ8fHq+Gwsi3dhZe9yD2l0K+zmpps3+pEsBOQvJ2VXiIcXdaat4kBRYm4ecGAACiIATIYMcvM2+D76J/6RLAi7ooCCHJ0j9Id7p3E2KaAml+FISF8UmW1sZ3yb/2MTAKQljMzrgPU5cWs7PG2K7490QpiI5AEv3EPNHh4HW3EtgoJBF4G45AJwWyfDLhLH/fKrDNd82/dgkgk1BmvuoUSPhNlABX/GuXgCRLc+abEDHfhFzxr1QCyo4fvOiznQJ5q7Bs9VXNd8G/cgmgjzrxapgD845B1lMgddRh+bxjkG2+a/6VSkChvclEHa9ZYlOF9ibD5zVLbMpF/9KNINkOF5kEdqxpI0S2w0UmgR1rynfVv1QJMHkZYiMFmrwMscF32b9UvtLpbdvsh+v09m2+D3DZv/B7ANP32aZCfrV8/CIIJZFO8LNs/Cwc5aYwAFAoFAqFaqd+AUZ3af/Lm9NCAAAAAElFTkSuQmCC);filter:drop-shadow(0 0 6px rgba(255,43,214,.45))" aria-hidden="true"></span>
+        <!-- gusano en desintegración -->
+        <span class="spr die" style="left:44%;top:66%;width:16px;height:16px;background-size:64px 16px;background-image:url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAAAQCAYAAACm53kpAAAAwElEQVR42u2UQQrEIAxFcwov4fm8hOcr3iAwy7nB72IaJxM0SFvoLPJBCmJiXvojUSgUCoVCa2JAvjUV1FRwJd3rDfwF1whG9moqQG4gBpDbZ22E3ozj7AhOA0qsF9P32G8Mcuu5b21iB8zt+4c1uFpy3sZrtwjQMI5Vg9jAOA2wd94KbQvVVhcnYCNM7XxAzYqsqfxAu7mcETw7esO6JJlcOnKALW46/8otegQs0Cz28bdgxYJLj+QTd4dCodAJ7W+7HwyMFo1xAAAAAElFTkSuQmCC);filter:drop-shadow(0 0 4px rgba(255,43,214,.7))" aria-hidden="true"></span>
+        <!-- proyectiles con estela -->
+        <span class="shot" style="top:44%" aria-hidden="true"><i style="background-image:url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAYAAADED76LAAAAPklEQVR42mNgIAk8/f+f4en//8hCTHBW/ZT/2NiMcJ0MDAwvuCGCEl+hstKMjEzE218/5T/cDcjWEXIkQQAACTgeoNRrGXEAAAAASUVORK5CYII=);background-size:8px 8px"></i></span>
+        <span class="shot" style="top:58%;animation-delay:.8s" aria-hidden="true"><i style="background-image:url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAYAAADED76LAAAAPklEQVR42mNgIAk8/f+f4en//8hCTHBW/ZT/2NiMcJ0MDAwvuCGCEl+hstKMjEzE218/5T/cDcjWEXIkQQAACTgeoNRrGXEAAAAASUVORK5CYII=);background-size:8px 8px"></i></span>
+        <span class="shot l" style="top:30%;animation-delay:.4s" aria-hidden="true"><i style="background-image:url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAwAAAAMCAYAAABWdVznAAAAOklEQVR42mNgGFDw39rgP/01MTIwMDB0yUv9Z2BgYCiVEcOqgfHoBcb/Vxj+M+owMDINvOdpp5hqAAChkBV6MAjvaQAAAABJRU5ErkJggg==);background-size:12px 12px;width:12px;height:12px"></i></span>
+        <!-- gemas de XP -->
+        <img class="gem" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAYAAADED76LAAAAUklEQVR42mNgQAKW/0X+W/4X+Y8sxoQsiY3NhCyw/uNrBnRFjOhGogOma9X/cErC5firhP7DHAjD/FVCECuwOYyBgYHhOOMbRgwj+auE4DphAADWHCrTCuEEqwAAAABJRU5ErkJggg==" alt="" style="left:36%;top:38%">
+        <img class="gem" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAYAAADED76LAAAAUklEQVR42mNgQAKW/0X+W/4X+Y8sxoQsiY3NhCyw/uNrBnRFjOhGogOma9X/cErC5firhP7DHAjD/FVCECuwOYyBgYHhOOMbRgwj+auE4DphAADWHCrTCuEEqwAAAABJRU5ErkJggg==" alt="" style="left:62%;top:52%;animation-delay:.3s">
+        <img class="gem" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAYAAADED76LAAAAUklEQVR42mNgQAKW/0X+W/4X+Y8sxoQsiY3NhCyw/uNrBnRFjOhGogOma9X/cErC5firhP7DHAjD/FVCECuwOYyBgYHhOOMbRgwj+auE4DphAADWHCrTCuEEqwAAAABJRU5ErkJggg==" alt="" style="left:30%;top:56%;animation-delay:.6s">
+        <img class="gem" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAYAAADED76LAAAAUklEQVR42mNgQAKW/0X+W/4X+Y8sxoQsiY3NhCyw/uNrBnRFjOhGogOma9X/cErC5firhP7DHAjD/FVCECuwOYyBgYHhOOMbRgwj+auE4DphAADWHCrTCuEEqwAAAABJRU5ErkJggg==" alt="" style="left:70%;top:38%;animation-delay:.9s">
+        <!-- números de daño -->
+        <span class="dmg" style="left:64%;top:14%">-12</span>
+        <span class="dmg crit" style="left:30%;top:62%">-31!</span>
+      </div>
+      <div class="foot"><span>PING.exe N.2 · FIREWALL N.1</span><span>DEF: /SECTOR-7</span></div>
+    </div></div>
+    <p class="tradeoff">Tradeoff: barras segmentadas legibles a un vistazo y estética de monitor viejo; el marco
+    de arena queda pequeño entre lecturas — exige tipografía compacta y disciplinada.</p>
+  </section>
+
+  <!-- Subida de nivel -->
+  <section class="board" aria-labelledby="b3h">
+    <h2 id="b3h">03 · Actualización disponible</h2>
+    <div class="phone"><div class="screen">
+      <div class="flicker" aria-hidden="true"></div>
+      <div class="arena" style="top:0;bottom:0" aria-hidden="true">
+        <div class="floor"></div>
+        <span class="spr walk2" style="left:calc(50% - 16px);top:62%;width:32px;height:32px;background-size:128px 32px;background-image:url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAAAQCAYAAACm53kpAAAA+UlEQVR42s2XvRHCMAyFZU4dNQ3ZgGMBFqIhO/iyg2lYgUFYgGMDaKipTZW7/FmJ/eKf18nJFzt6ks8mmpF9kiVAKB9bGypcsQ1QoxFt5AmbWonPUX7iB9SRFJIAiefJ0fNl+u3bddmsCD9IoLoTke646GnAHM+u75z2u178+Hy9Mg/xCQ3gUnsfNWB7qHrx7/X2aIGACdfmU4mhUnMJ5VdIoMtxOQHtBiL1kDbWuRGhfAYDeEkfhrrhzWcwgGOWIcqnMIBHhxRtrFhCUvmifAYD5FJqFzuMl5ZyCJ/4JFreXaC7wKZWo3hlvvjLUJ5zwDBTnhcYmE+oP7f4nwtLaVOWAAAAAElFTkSuQmCC)"></span>
+        <span class="spr walk" style="left:12%;top:30%;width:16px;height:16px;background-size:64px 16px;background-image:url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAAAQCAYAAACm53kpAAAAe0lEQVR42u2VsQ3AIAwEDfI4TJLRMpAnyT6koAkRFjYULviTkLD0/4UlHiIAADiY9B3qQ5VEUV5EqfT6EZEZKz7uJmnCIWJcaWTGgi+rQvndPURmOH083aQsPq7IDIcvq+VQ2tkqmMAMq4/VIrr3GzYyw+rL+AgBACfzAljyMLCa+t0BAAAAAElFTkSuQmCC)"></span>
+        <span class="spr walk flip" style="left:80%;top:24%;width:16px;height:16px;background-size:64px 16px;background-image:url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAAAQCAYAAACm53kpAAAAwElEQVR42mNgGAWjAANoGQf8J0ZsuOrH0ECy5iGkn4mQQfxVQv8pSU2DXT8jIY1arUwM16r/MTAwMDB8bHvHSKrFg10/Iy7NWq2YieNa9T+iHDGU9DMh5xMYhokd0zmEQuNShy5HjH5ceultPyO2goP/zBGcofvRxAYSmmc3MOIqdIjRj88MetrPhM0AWJ7BloRwlazIDiJGPz4P0NN+FmwG8LvjLjnRHY5Njhz9A2X/iK8Fhnw9Tmv9o2AUDHMAALAnAXJqRewpAAAAAElFTkSuQmCC)"></span>
+        <img class="gem" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAYAAADED76LAAAAUklEQVR42mNgQAKW/0X+W/4X+Y8sxoQsiY3NhCyw/uNrBnRFjOhGogOma9X/cErC5firhP7DHAjD/FVCECuwOYyBgYHhOOMbRgwj+auE4DphAADWHCrTCuEEqwAAAABJRU5ErkJggg==" alt="" style="left:26%;top:70%">
+      </div>
+      <div class="modal">
+        <div class="win" role="dialog" aria-labelledby="lvl3">
+          <div class="bar"><b>ACTUALIZACION.exe</b><i></i><i class="x"></i></div>
+          <div class="body">
+            <p class="ln warn glow" id="lvl3" style="color:var(--amarillo)">NIVEL 5 · ELIGE ACTUALIZACIÓN</p>
+            <div class="opt"><div class="hd"><img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAYAAADED76LAAAAPklEQVR42mNgIAk8/f+f4en//8hCTHBW/ZT/2NiMcJ0MDAwvuCGCEl+hstKMjEzE218/5T/cDcjWEXIkQQAACTgeoNRrGXEAAAAASUVORK5CYII=" alt=""><b>PING.exe · N.2</b></div><span>Cadencia +20%, penetración +1</span>
+              <div class="row"><button>Instalar</button><button class="q">Cuarentena</button></div></div>
+            <div class="opt"><div class="hd"><img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAOElEQVR42mNgoDV48eH/f4aBBU/JcQEuTUQZRkjR0wEPE7xRRazzoOoGQRTTLhYoSgeDLt4JRRUAwcox/WveIRAAAAAASUVORK5CYII=" alt=""><b>Firewall.dll · NUEVA</b></div><span>Anillo de daño alrededor</span>
+              <div class="row"><button>Instalar</button><button class="q">Cuarentena</button></div></div>
+            <div class="opt"><div class="hd"><img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAjklEQVR42rVSMQ6AIAykXV0cSfyifyD+gS+SMLo41wFJ8KAiiXYpyXG5u7bG/F7OyxNMw6RtvXF4VBFxUsGsFETMQqThpJKD1E4WIvzHzYwtcnbTnQEoxulSVoor+4V63NM7d8SN88LVago1O6d37oi3ZwCZ7QGqzQi4Si0zbuHbO3h7iTAz7t36MD7q6ATCe1M620ePewAAAABJRU5ErkJggg==" alt=""><b>CPU Overclock · N.2</b></div><span>Cadencia global +10%</span>
+              <div class="row"><button>Instalar</button><button class="q">Cuarentena</button></div></div>
+            <div class="row" style="display:flex;gap:6px;margin-top:8px">
+              <button class="btn" style="margin:0;flex:1;text-align:center">REINTENTAR</button>
+              <button class="btn" style="margin:0;flex:1;text-align:center">OMITIR</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div></div>
+    <p class="tradeoff">Tradeoff: el panel se lee como un diálogo del propio sistema operativo (coherencia narrativa);
+    tres opciones con dos botones cada una multiplican el texto — requiere jerarquía tipográfica muy clara.</p>
+  </section>
+</main>
+
+<footer class="legend"><b>Paleta:</b> fondo #0B0F1A · verde #39FF14 · cian #00E5FF · magenta #FF2BD6 · amarillo #FFD400 ·
+rojo #FF3B30. <b>Motion:</b> cursor parpadeante, walk cycles con <code>steps(4)</code>, aberración cromática breve en
+críticos; con <code>prefers-reduced-motion</code> todo se congela en el frame inicial. <b>Foco:</b> borde amarillo
+visible en todos los controles.</footer>
+</body>
+</html>

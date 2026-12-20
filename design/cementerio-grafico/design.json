@@ -1,0 +1,9 @@
+{
+  "title": "Cementerio de los Bytes — profesionalización gráfica",
+  "brief": "Tres direcciones visuales para profesionalizar el apartado gráfico del survivor-like Godot 'Cementerio de los Bytes' (paleta fija de 6 neones sobre #0B0F1A, vertical 180x320): cada dirección aplica la identidad a menú, HUD de combate y panel de subida de nivel.",
+  "artboards": [
+    { "file": "01-terminal-crt.html", "title": "Terminal CRT", "tradeoff": "Identidad retro/terminal máxima y coherencia narrativa; legibilidad menor en móviles de baja densidad y glow costoso en GPU justas", "width": 1200, "height": 900 },
+    { "file": "02-vector-holografico.html", "title": "Vector holográfico", "tradeoff": "Legibilidad y modernidad máximas con glow solo en lo interactivo; pierde parte del alma pixel-art y exige set de iconos geométricos", "width": 1200, "height": 900 },
+    { "file": "03-pixel-alto-bit.html", "title": "Pixel alto bit", "tradeoff": "Fidelidad pixel máxima con sombras duras y LEDs; mayor coste de sprites/tilesets y posible coste de draw en móvil", "width": 1200, "height": 900 }
+  ]
+}

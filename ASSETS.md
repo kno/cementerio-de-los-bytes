@@ -171,13 +171,27 @@ variación es de dificultad (multiplicadores de StageData), no de arte.
 
 ## Fuentes (assets/fonts)
 
+UI Kit v2 "SENTINEL.EXE" (T1, S2; ambas OFL, descargadas del repositorio oficial
+[google/fonts](https://github.com/google/fonts), directorio `ofl/`):
+
 | Archivo | Tamaño | Formato |
 |---|---|---|
-| `assets/fonts/Inter-Variable.ttf` | 876576 B | TrueType (OFL) |
-| `assets/fonts/VT323-Regular.ttf` | 153116 B | TrueType (OFL) |
+| `assets/fonts/PressStart2P-Regular.ttf` | 118204 B | TrueType (OFL) |
+| `assets/fonts/OFL-PressStart2P.txt` | — | Licencia OFL (Press Start 2P) |
+| `assets/fonts/IBMPlexMono-Regular.ttf` | 135580 B | TrueType (OFL) |
+| `assets/fonts/OFL-IBMPlexMono.txt` | — | Licencia OFL (IBM Plex Mono) |
 
-Si una fuente no se pudiera descargar, el Theme usaría la fuente por defecto de Godot como fallback.
-En esta entrega **ambas se descargaron correctamente** desde el repositorio oficial google/fonts.
+Roles según el kit: **Press Start 2P** para titulares y cifras (12-36 px,
+solo mayúsculas; variación de Theme `Titulo` y números de daño) e **IBM Plex
+Mono** para consola, cuerpo y etiquetas (13 px por defecto). El Theme global
+se regenera con `godot --headless --path . -s tools/generate_theme.gd`.
+
+Legado (pre-kit v2, sin uso en el Theme): `VT323-Regular.ttf` y
+`Inter-Variable.ttf` (con sus licencias `OFL-VT323.txt` / `OFL-Inter.txt`) se
+conservan como fallback monoespácido/legible; si una fuente del kit no se
+pudiera descargar, el Theme usaría la fuente por defecto de Godot como
+fallback. En esta entrega **ambas fuentes del kit se descargaron
+correctamente** desde el repositorio oficial google/fonts.
 
 ## Otros
 
