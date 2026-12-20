@@ -28,7 +28,7 @@ static func evaluados(ctx: Dictionary) -> Array:
 
 
 static func _eval(cond: String, ctx: Dictionary) -> bool:
-	# Mini-evaluador: solo comparaciones "campo op número/bool" unidas por "and".
+	# Mini-evaluator: only "field op number/bool" comparisons joined by "and".
 	for parte in cond.split(" and "):
 		parte = parte.strip_edges()
 		if " >= " in parte:

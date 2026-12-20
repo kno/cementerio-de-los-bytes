@@ -1,7 +1,7 @@
 extends Node2D
-## Bytes: gems de XP que sueltan los worms. Recogida con imán (radius),
-## encadenado que sube el tono del sfx de byte y XP con curva en GameState
-## (señal level_up; la pantalla de mejoras es fase 2).
+## Bytes: XP gems dropped by worms. Pickup with magnet (radius),
+## chain that raises the byte sfx pitch and XP with curve in GameState
+## (level_up signal; the upgrade screen is phase 2).
 
 const POOL := 256
 const RADIO_IMAN_BASE := 42.0
@@ -29,7 +29,7 @@ func _ready() -> void:
 	_rng.randomize() # valor por defecto; la run lo siembra con seed()
 	add_to_group("gems")
 	_texture = load("res://assets/sprites/byte_gem.png")
-	# Pool pre-instanciado de gems (sin instantiate en caliente).
+	# Pre-instanced gem pool (no instantiate in hot paths).
 	for i in POOL:
 		var g := Node2D.new()
 		var s := Sprite2D.new()
@@ -39,12 +39,12 @@ func _ready() -> void:
 		add_child(g)
 		_libres.append(g)
 
-## Lo llama GameState.new_run (grupo "world") con la seed de la
-## run: variación de la suelta de gems determinista en el check.
+## Called by GameState.new_run (group "world") with the run seed:
+## gem drop variation deterministic in the check.
 func reseed(seed: int) -> void:
 	_rng.seed = seed + 303
 
-## Suelta una gem en pos (lo llama el worm al morir).
+## Drops a gem at pos (called by the worm when dying).
 func soltar(pos: Vector2) -> void:
 	if _libres.is_empty():
 		return
@@ -61,7 +61,7 @@ func _process(delta: float) -> void:
 			_cadena = 0 # el encadenado se rompe si pasan demasiado time
 	if _player == null or not is_instance_valid(_player):
 		return
-	# El radius de imán lo amplía el passive SSD (magnet_mult del player).
+	# The magnet radius is widened by the SSD passive (player magnet_mult).
 	var magnet = _player.get("magnet_mult")
 	var radius_magnet := RADIO_IMAN_BASE * (float(magnet) if magnet != null else 1.0)
 	var objetivo := _player.global_position
@@ -72,7 +72,7 @@ func _process(delta: float) -> void:
 		if d <= RADIO_RECOGIDA:
 			_recoger(g, i)
 		elif d <= radius_magnet:
-			# Imán: acelera cuanto más cerca está la gem.
+			# Magnet: accelerates the closer the gem is.
 			var paso := VEL_IMAN * delta * (1.0 + (radius_magnet - d) / radius_magnet)
 			g.global_position += to / d * paso
 			_speeds.erase(g)
@@ -92,7 +92,7 @@ func _recoger(g: Node2D, index: int) -> void:
 	_libres.append(g)
 	_cadena += 1
 	_time_cadena = CADENA_VENTANA
-	# El tono del sfx sube con la chain (se limita para no chillar).
+	# The sfx pitch rises with the chain (capped so it does not squeal).
 	var tono := minf(1.0 + (_cadena - 1) * TONO_PASO, TONO_MAX)
 	AudioManager.play_sfx("byte", 2, 0.02, 0.0, tono)
 	GameState.gain_xp(1) # la curva de XP y level_up viven en GameState

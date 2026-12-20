@@ -1,12 +1,12 @@
 class_name Objetos
 extends Node2D
-## Objetos en el suelo (T8, S4): **Backup** (cura 30 % de la health máxima),
-## **Defrag** (daña y aturde a los enemies en radius grande y kill la
-## infección) y **Formatear** (daño en área alrededor del player).
+## Ground objects (T8, S4): **Backup** (heals 30 % of max health),
+## **Defrag** (damages and stuns enemies in a large radius and clears the
+## infection) and **Formatear** (area damage around the player).
 ##
-## Aparecen cerca del player cada 60-90 s (máximo 3 a la vez); se recogen
-## al tocarlos. Pulso de escala + brillo para legibilidad entre 300 enemies.
-## Pool pre-instanciado (sin instantiate en caliente), misma disciplina que
+## They appear near the player every 60-90 s (max 3 at once); picked by
+## touching them. Scale pulse + glow for legibility among 300 enemies.
+## Pre-instanced pool (no instantiate in hot paths), same discipline as
 ## gems y enemies. Sembrado determinista vía grupo "world".
 
 signal item_recogido(type: String, posicion: Vector2)
@@ -24,14 +24,14 @@ const TEXTURAS := {
 	"defrag": "res://assets/sprites/item_defrag.png",
 	"formatear": "res://assets/sprites/item_formatear.png",
 }
-## Efectos (la regla elegida está documentada en FASES.md/README).
+## Effects (the chosen rule is documented in FASES.md/README).
 const CURA_BACKUP := 0.30 # 30 % de la health máxima
 const RADIO_DEFRAG := 90.0
 const DANO_DEFRAG := 20.0
 const ATURDIR_DEFRAG := 2.0
 const RADIO_FORMATEAR := 55.0
 const DANO_FORMATEAR := 35.0
-## Reducción de infección (S5) de los items que limpian el sistema.
+## Infection reduction (S5) of the system-cleaning items.
 const REDUCCION_BACKUP := 20.0
 const REDUCCION_DEFRAG := 10.0
 
@@ -44,7 +44,7 @@ var _acumulador := 0.0
 var _proximo := 75.0 # primer item a los ~75 s
 var _t := 0.0
 
-## Lo llama main.gd al configurar la run.
+## Called by main.gd when configuring the run.
 func configurar(player: Node2D, grid: SpatialGrid) -> void:
 	_player = player
 	_grid = grid
@@ -61,8 +61,8 @@ func _ready() -> void:
 		add_child(n)
 		_libres.append(n)
 
-## Lo llama GameState.new_run (grupo "world") con la seed de la
-## run: el spawn de items es determinista en la simulación del check.
+## Called by GameState.new_run (group "world") with the run seed:
+## item spawn deterministic in the check simulation.
 func reseed(seed: int) -> void:
 	_rng.seed = seed + 404
 
@@ -76,12 +76,12 @@ func _process(delta: float) -> void:
 		return
 	if _player == null or not is_instance_valid(_player):
 		return
-	# Pulso (escala + brillo) para legibilidad con 300 enemies en pantalla.
+	# Pulse (scale + glow) for legibility with 300 enemies on screen.
 	for a in _active:
 		var n: Node2D = a["n"]
 		n.scale = Vector2.ONE * (1.0 + 0.18 * sin(_t * 5.0))
 		(n.get_child(0) as Sprite2D).modulate.a = 0.75 + 0.25 * sin(_t * 5.0 + 1.0)
-	# Spawn por time (cada 60-90 s, item aleatorio cerca del player).
+	# Spawn by time (every 60-90 s, random item near the player).
 	_acumulador += delta
 	if _acumulador >= _proximo:
 		_acumulador = 0.0

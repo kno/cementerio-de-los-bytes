@@ -1,15 +1,15 @@
 class_name EnemyPools
 extends Node2D
-## Pools de enemies por type (T7, S7): cubren los 6 types del catálogo sin
-## instanciar ni liberar nada en caliente. Cada type has su NodePool con un
-## tamaño fijo; el total es constante tras _ready() (el check comprueba que el
-## pool no crece con los 6 types).
+## Per-type enemy pools (T7, S7): cover the 6 catalog types without
+## instantiating or freeing anything in hot paths. Each type has its NodePool
+## with a fixed size; the total is constant after _ready() (the check verifies
+## the pool does not grow with the 6 types).
 ##
-## El spawner pide por type (`request("spam")`) y pasa el sub-pool concreto en
-## stats["pool"] del reset: los enemies se devuelven solos a su sub-pool al
-## terminar su death. `active` es la suma de los sub-pools (getter).
+## The spawner requests per type (`request("spam")`) and passes the concrete
+## sub-pool in the reset's stats["pool"]: enemies return by themselves to their
+## sub-pool when their death ends. `active` is the sum of sub-pools (getter).
 
-## Escenas de cada type (el Gusano es anterior a T6: sigue en scenes/).
+## Scenes of each type (the Worm predates T6: it stays in scenes/).
 const ESCENAS := {
 	"worm": "res://scenes/worm.tscn",
 	"trojan": "res://scenes/enemies/trojan.tscn",
@@ -18,7 +18,7 @@ const ESCENAS := {
 	"bug": "res://scenes/enemies/bug.tscn",
 	"ransomware": "res://scenes/enemies/ransomware.tscn",
 }
-## Tamaño de cada sub-pool (suma 320: el presupuesto de la Fase 1).
+## Size of each sub-pool (sums 320: the Phase 1 budget).
 const TAMANOS := {
 	"worm": 120,
 	"trojan": 24,
@@ -28,9 +28,9 @@ const TAMANOS := {
 	"ransomware": 8,
 }
 
-## Total de nodes de all los sub-pools (constante tras _ready).
+## Total nodes of all sub-pools (constant after _ready).
 var total := 0
-## Población activa actual (suma de sub-pools; getter).
+## Current active population (sum of sub-pools; getter).
 var active: int:
 	get:
 		var t := 0
@@ -50,19 +50,19 @@ func _ready() -> void:
 		_pools[type] = pool
 		total += int(pool.total)
 
-## Tipos cubiertos por los pools (el check verifica los 6 del catálogo).
+## Types covered by the pools (the check verifies the 6 of the catalog).
 func types() -> Array:
 	return _pools.keys()
 
-## Nodo libre del pool del type (null si ese type está agotado).
+## Free node of the type pool (null if that type is exhausted).
 func request(type: String) -> Node2D:
 	var pool: NodePool = _pools.get(type)
 	if pool == null:
 		return null
 	return pool.request()
 
-## Devuelve un node a su sub-pool (devoluciones externas; los enemies se
-## devuelven solos a su sub-pool al terminar la death, vía stats["pool"]).
+## Returns a node to its sub-pool (external returns; enemies return by
+## themselves to their sub-pool when the death ends, via stats["pool"]).
 func return_(n: Node2D) -> void:
 	if n == null:
 		return
@@ -71,8 +71,8 @@ func return_(n: Node2D) -> void:
 			pool.return_(n)
 			return
 
-## Todos los enemies active (suma de sub-pools): los usa el Pantallazo
-## azul (T8, S3) para congelarlos y tools/check_project.gd.
+## All active enemies (sum of sub-pools): used by the Blue screen
+## (T8, S3) to freeze them and by tools/check_project.gd.
 func enemies_active() -> Array[Node2D]:
 	var result: Array[Node2D] = []
 	for pool in _pools.values():

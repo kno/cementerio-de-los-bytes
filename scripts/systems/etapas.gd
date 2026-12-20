@@ -1,8 +1,8 @@
 class_name Stages
 extends RefCounted
-## Catálogo de stages de la campaña (T7, S6): orden fijo de la campaña.
-## El desbloqueo progresivo y los mejores results viven en SaveManager.
-## Los .tres se generan con `godot --headless --path . -s tools/gen_stages.gd`.
+## Campaign stage catalog (T7, S6): fixed campaign order.
+## Progressive unlocking and best results live in SaveManager.
+## The .tres are generated with `godot --headless --path . -s tools/gen_stages.gd`.
 
 const RUTAS: Array[String] = [
 	"res://resources/stages/placa_base.tres",
@@ -15,7 +15,7 @@ const RUTAS: Array[String] = [
 static func cantidad() -> int:
 	return RUTAS.size()
 
-## StageData de la stage `index`, o null si el índice es inválido.
+## StageData of stage `index`, or null if the index is invalid.
 static func fetch(index: int) -> StageData:
 	if index < 0 or index >= RUTAS.size():
 		return null
