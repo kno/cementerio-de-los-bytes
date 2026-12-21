@@ -99,11 +99,11 @@ border_width_bottom = 1
 border_color = Color(0.11764706, 0.16862746, 0.27058825, 1)
 anti_aliasing = false
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxB8Normal"]
+[sub_resource type="StyleBoxFlat" id="StyleBoxFilaNormal"]
 content_margin_left = 4.0
-content_margin_top = 16.0
+content_margin_top = 17.0
 content_margin_right = 4.0
-content_margin_bottom = 16.0
+content_margin_bottom = 17.0
 bg_color = Color(0.047058824, 0.078431375, 0.14117648, 1)
 border_width_left = 1
 border_width_top = 1
@@ -112,11 +112,11 @@ border_width_bottom = 1
 border_color = Color(0.11764706, 0.16862746, 0.27058825, 1)
 anti_aliasing = false
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxB8Hover"]
+[sub_resource type="StyleBoxFlat" id="StyleBoxFilaHover"]
 content_margin_left = 4.0
-content_margin_top = 16.0
+content_margin_top = 17.0
 content_margin_right = 4.0
-content_margin_bottom = 16.0
+content_margin_bottom = 17.0
 bg_color = Color(0.047058824, 0.078431375, 0.14117648, 1)
 border_width_left = 1
 border_width_top = 1
@@ -125,11 +125,11 @@ border_width_bottom = 1
 border_color = Color(0.23921569, 0.8784314, 1, 1)
 anti_aliasing = false
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxB8Pressed"]
+[sub_resource type="StyleBoxFlat" id="StyleBoxFilaPressed"]
 content_margin_left = 4.0
-content_margin_top = 16.0
+content_margin_top = 17.0
 content_margin_right = 4.0
-content_margin_bottom = 16.0
+content_margin_bottom = 17.0
 bg_color = Color(0.11764706, 0.16862746, 0.27058825, 1)
 border_width_left = 1
 border_width_top = 1
@@ -138,11 +138,11 @@ border_width_bottom = 1
 border_color = Color(0.9019608, 0.93333334, 1, 1)
 anti_aliasing = false
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxB8Focus"]
+[sub_resource type="StyleBoxFlat" id="StyleBoxFilaFocus"]
 content_margin_left = 4.0
-content_margin_top = 16.0
+content_margin_top = 17.0
 content_margin_right = 4.0
-content_margin_bottom = 16.0
+content_margin_bottom = 17.0
 bg_color = Color(0, 0, 0, 0)
 border_width_left = 1
 border_width_top = 1
@@ -151,11 +151,11 @@ border_width_bottom = 1
 border_color = Color(1, 0.7882353, 0.2, 1)
 anti_aliasing = false
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxB8Disabled"]
+[sub_resource type="StyleBoxFlat" id="StyleBoxFilaDisabled"]
 content_margin_left = 4.0
-content_margin_top = 16.0
+content_margin_top = 17.0
 content_margin_right = 4.0
-content_margin_bottom = 16.0
+content_margin_bottom = 17.0
 bg_color = Color(0.02745098, 0.039215688, 0.07058824, 1)
 border_width_left = 1
 border_width_top = 1
@@ -243,55 +243,48 @@ theme_override_constants/margin_top = 8
 theme_override_constants/margin_right = 8
 theme_override_constants/margin_bottom = 8
 
-[node name="Scroll" type="ScrollContainer" parent="Margen"]
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-grow_horizontal = 2
-grow_vertical = 2
-
-[node name="Column" type="VBoxContainer" parent="Margen/Scroll"]
+[node name="Column" type="VBoxContainer" parent="Margen"]
 layout_mode = 2
-alignment = 1
+alignment = 0
 theme_override_constants/separation = 0
 
-[node name="HeaderRow" type="HBoxContainer" parent="Margen/Scroll/Column"]
+[node name="HeaderRow" type="HBoxContainer" parent="Margen/Column"]
 layout_mode = 2
 theme_override_constants/separation = 4
 
-[node name="Dot" type="ColorRect" parent="Margen/Scroll/Column/HeaderRow"]
+[node name="Dot" type="ColorRect" parent="Margen/Column/HeaderRow"]
 custom_minimum_size = Vector2(6, 6)
 color = Color(0.486, 1, 0.357, 1)
 
-[node name="Header" type="Label" parent="Margen/Scroll/Column/HeaderRow"]
+[node name="Header" type="Label" parent="Margen/Column/HeaderRow"]
 unique_name_in_owner = true
 layout_mode = 2
 horizontal_alignment = 1
 theme_override_font_sizes/font_size = 7
 size_flags_horizontal = 3
 
-[node name="FillH" type="Control" parent="Margen/Scroll/Column/HeaderRow"]
+[node name="FillH" type="Control" parent="Margen/Column/HeaderRow"]
 layout_mode = 2
 size_flags_horizontal = 1
 
-[node name="VerLabel" type="Label" parent="Margen/Scroll/Column/HeaderRow"]
+[node name="VerLabel" type="Label" parent="Margen/Column/HeaderRow"]
 layout_mode = 2
 horizontal_alignment = 2
 theme_override_font_sizes/font_size = 8
 text = "V1.0"
 
-[node name="Title" type="Label" parent="Margen/Scroll/Column"]
+[node name="Title" type="Label" parent="Margen/Column"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_type_variation = &"Title"
 horizontal_alignment = 1
 theme_override_font_sizes/font_size = 10
 autowrap_mode = 3
-[node name="TitleRow2" type="HBoxContainer" parent="Margen/Scroll/Column"]
+[node name="TitleRow2" type="HBoxContainer" parent="Margen/Column"]
 layout_mode = 2
 alignment = 1
 theme_override_constants/separation = 4
-[node name="Title2" type="Label" parent="Margen/Scroll/Column/TitleRow2"]
+[node name="Title2" type="Label" parent="Margen/Column/TitleRow2"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_type_variation = &"Title"
@@ -299,25 +292,25 @@ horizontal_alignment = 1
 theme_override_colors/font_color = Color(0.239, 0.878, 1, 1)
 theme_override_font_sizes/font_size = 10
 autowrap_mode = 2
-[node name="Cursor" type="ColorRect" parent="Margen/Scroll/Column/TitleRow2"]
+[node name="Cursor" type="ColorRect" parent="Margen/Column/TitleRow2"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(14, 22)
 color = Color(0.486, 1, 0.357, 1)
-[node name="Copyright" type="Label" parent="Margen/Scroll/Column"]
+[node name="Copyright" type="Label" parent="Margen/Column"]
 unique_name_in_owner = true
 layout_mode = 2
 horizontal_alignment = 1
 theme_override_font_sizes/font_size = 8
 
-[node name="Scene" type="PanelContainer" parent="Margen/Scroll/Column"]
+[node name="Scene" type="PanelContainer" parent="Margen/Column"]
 layout_mode = 2
 theme_override_styles/panel = SubResource("StyleBoxPanelCero")
 
-[node name="SceneBox" type="Control" parent="Margen/Scroll/Column/Scene"]
+[node name="SceneBox" type="Control" parent="Margen/Column/Scene"]
 layout_mode = 2
 custom_minimum_size = Vector2(0, 64)
 
-[node name="Beam" type="ColorRect" parent="Margen/Scroll/Column/Scene/SceneBox"]
+[node name="Beam" type="ColorRect" parent="Margen/Column/Scene/SceneBox"]
 layout_mode = 0
 offset_left = 78.0
 offset_top = 4.0
@@ -325,7 +318,7 @@ offset_right = 102.0
 offset_bottom = 54.0
 color = Color(0.239, 0.878, 1, 0.12)
 
-[node name="Tomb1" type="ColorRect" parent="Margen/Scroll/Column/Scene/SceneBox"]
+[node name="Tomb1" type="ColorRect" parent="Margen/Column/Scene/SceneBox"]
 layout_mode = 0
 offset_left = 8.0
 offset_top = 26.0
@@ -333,7 +326,7 @@ offset_right = 22.0
 offset_bottom = 59.0
 color = Color(0.16, 0.21, 0.31, 1)
 
-[node name="Tomb2" type="ColorRect" parent="Margen/Scroll/Column/Scene/SceneBox"]
+[node name="Tomb2" type="ColorRect" parent="Margen/Column/Scene/SceneBox"]
 layout_mode = 0
 offset_left = 26.0
 offset_top = 34.0
@@ -341,7 +334,7 @@ offset_right = 40.0
 offset_bottom = 59.0
 color = Color(0.16, 0.21, 0.31, 1)
 
-[node name="Tomb3" type="ColorRect" parent="Margen/Scroll/Column/Scene/SceneBox"]
+[node name="Tomb3" type="ColorRect" parent="Margen/Column/Scene/SceneBox"]
 layout_mode = 0
 offset_left = 140.0
 offset_top = 34.0
@@ -349,7 +342,7 @@ offset_right = 154.0
 offset_bottom = 59.0
 color = Color(0.16, 0.21, 0.31, 1)
 
-[node name="Tomb4" type="ColorRect" parent="Margen/Scroll/Column/Scene/SceneBox"]
+[node name="Tomb4" type="ColorRect" parent="Margen/Column/Scene/SceneBox"]
 layout_mode = 0
 offset_left = 158.0
 offset_top = 26.0
@@ -357,7 +350,7 @@ offset_right = 176.0
 offset_bottom = 59.0
 color = Color(0.16, 0.21, 0.31, 1)
 
-[node name="BugA" type="TextureRect" parent="Margen/Scroll/Column/Scene/SceneBox"]
+[node name="BugA" type="TextureRect" parent="Margen/Column/Scene/SceneBox"]
 layout_mode = 0
 offset_left = 24.0
 offset_top = 15.0
@@ -366,7 +359,7 @@ offset_bottom = 24.0
 texture = ExtResource("20_bug")
 expand = true
 
-[node name="Worm" type="TextureRect" parent="Margen/Scroll/Column/Scene/SceneBox"]
+[node name="Worm" type="TextureRect" parent="Margen/Column/Scene/SceneBox"]
 layout_mode = 0
 offset_left = 130.0
 offset_top = 12.0
@@ -375,7 +368,7 @@ offset_bottom = 19.0
 texture = ExtResource("21_worm")
 expand = true
 
-[node name="Player" type="TextureRect" parent="Margen/Scroll/Column/Scene/SceneBox"]
+[node name="Player" type="TextureRect" parent="Margen/Column/Scene/SceneBox"]
 layout_mode = 0
 offset_left = 80.0
 offset_top = 24.0
@@ -384,7 +377,7 @@ offset_bottom = 44.0
 texture = ExtResource("22_player")
 expand = true
 
-[node name="Proc" type="Label" parent="Margen/Scroll/Column/Scene/SceneBox"]
+[node name="Proc" type="Label" parent="Margen/Column/Scene/SceneBox"]
 layout_mode = 0
 offset_left = 110.0
 offset_top = 3.0
@@ -394,137 +387,137 @@ horizontal_alignment = 2
 theme_override_font_sizes/font_size = 8
 text = "128 PROC."
 
-[node name="Spacer1" type="Control" parent="Margen/Scroll/Column"]
+[node name="Spacer1" type="Control" parent="Margen/Column"]
 layout_mode = 2
 custom_minimum_size = Vector2(0, 0)
 
-[node name="Console" type="PanelContainer" parent="Margen/Scroll/Column"]
+[node name="Console" type="PanelContainer" parent="Margen/Column"]
 unique_name_in_owner = true
 layout_mode = 2
-custom_minimum_size = Vector2(0, 48)
+custom_minimum_size = Vector2(0, 60)
 clip_contents = true
 theme_override_styles/panel = SubResource("StyleBoxPanelCero")
 
-[node name="ConsoleV" type="VBoxContainer" parent="Margen/Scroll/Column/Console"]
+[node name="ConsoleV" type="VBoxContainer" parent="Margen/Column/Console"]
 layout_mode = 2
 theme_override_constants/separation = 0
 
-[node name="Row1" type="HBoxContainer" parent="Margen/Scroll/Column/Console/ConsoleV"]
+[node name="Row1" type="HBoxContainer" parent="Margen/Column/Console/ConsoleV"]
 layout_mode = 2
 theme_override_constants/separation = 6
 
-[node name="ConTxt1" type="Label" parent="Margen/Scroll/Column/Console/ConsoleV/Row1"]
+[node name="ConTxt1" type="Label" parent="Margen/Column/Console/ConsoleV/Row1"]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_font_sizes/font_size = 8
 
-[node name="FillC1" type="Control" parent="Margen/Scroll/Column/Console/ConsoleV/Row1"]
+[node name="FillC1" type="Control" parent="Margen/Column/Console/ConsoleV/Row1"]
 layout_mode = 2
 size_flags_horizontal = 3
 
-[node name="ConSta1" type="Label" parent="Margen/Scroll/Column/Console/ConsoleV/Row1"]
+[node name="ConSta1" type="Label" parent="Margen/Column/Console/ConsoleV/Row1"]
 unique_name_in_owner = true
 layout_mode = 2
 horizontal_alignment = 2
 theme_override_font_sizes/font_size = 8
 
-[node name="Row2" type="HBoxContainer" parent="Margen/Scroll/Column/Console/ConsoleV"]
+[node name="Row2" type="HBoxContainer" parent="Margen/Column/Console/ConsoleV"]
 layout_mode = 2
 theme_override_constants/separation = 6
 
-[node name="ConTxt2" type="Label" parent="Margen/Scroll/Column/Console/ConsoleV/Row2"]
+[node name="ConTxt2" type="Label" parent="Margen/Column/Console/ConsoleV/Row2"]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_font_sizes/font_size = 8
 
-[node name="FillC2" type="Control" parent="Margen/Scroll/Column/Console/ConsoleV/Row2"]
+[node name="FillC2" type="Control" parent="Margen/Column/Console/ConsoleV/Row2"]
 layout_mode = 2
 size_flags_horizontal = 3
 
-[node name="ConSta2" type="Label" parent="Margen/Scroll/Column/Console/ConsoleV/Row2"]
+[node name="ConSta2" type="Label" parent="Margen/Column/Console/ConsoleV/Row2"]
 unique_name_in_owner = true
 layout_mode = 2
 horizontal_alignment = 2
 theme_override_font_sizes/font_size = 8
 
-[node name="Row3" type="HBoxContainer" parent="Margen/Scroll/Column/Console/ConsoleV"]
+[node name="Row3" type="HBoxContainer" parent="Margen/Column/Console/ConsoleV"]
 layout_mode = 2
 theme_override_constants/separation = 6
 
-[node name="ConTxt3" type="Label" parent="Margen/Scroll/Column/Console/ConsoleV/Row3"]
+[node name="ConTxt3" type="Label" parent="Margen/Column/Console/ConsoleV/Row3"]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_font_sizes/font_size = 8
 
-[node name="FillC3" type="Control" parent="Margen/Scroll/Column/Console/ConsoleV/Row3"]
+[node name="FillC3" type="Control" parent="Margen/Column/Console/ConsoleV/Row3"]
 layout_mode = 2
 size_flags_horizontal = 3
 
-[node name="ConSta3" type="Label" parent="Margen/Scroll/Column/Console/ConsoleV/Row3"]
+[node name="ConSta3" type="Label" parent="Margen/Column/Console/ConsoleV/Row3"]
 unique_name_in_owner = true
 layout_mode = 2
 horizontal_alignment = 2
 theme_override_font_sizes/font_size = 8
 
-[node name="Row4" type="HBoxContainer" parent="Margen/Scroll/Column/Console/ConsoleV"]
+[node name="Row4" type="HBoxContainer" parent="Margen/Column/Console/ConsoleV"]
 layout_mode = 2
 theme_override_constants/separation = 6
 
-[node name="ConTxt4" type="Label" parent="Margen/Scroll/Column/Console/ConsoleV/Row4"]
+[node name="ConTxt4" type="Label" parent="Margen/Column/Console/ConsoleV/Row4"]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_font_sizes/font_size = 8
 
-[node name="FillC4" type="Control" parent="Margen/Scroll/Column/Console/ConsoleV/Row4"]
+[node name="FillC4" type="Control" parent="Margen/Column/Console/ConsoleV/Row4"]
 layout_mode = 2
 size_flags_horizontal = 3
 
-[node name="ConSta4" type="Label" parent="Margen/Scroll/Column/Console/ConsoleV/Row4"]
+[node name="ConSta4" type="Label" parent="Margen/Column/Console/ConsoleV/Row4"]
 unique_name_in_owner = true
 layout_mode = 2
 horizontal_alignment = 2
 theme_override_font_sizes/font_size = 8
 
 
-[node name="Spacer2" type="Control" parent="Margen/Scroll/Column"]
+[node name="Spacer2" type="Control" parent="Margen/Column"]
 layout_mode = 2
 custom_minimum_size = Vector2(0, 0)
 
-[node name="HBoxFila" type="HBoxContainer" parent="Margen/Scroll/Column"]
+[node name="HBoxFila" type="HBoxContainer" parent="Margen/Column"]
 layout_mode = 2
 theme_override_constants/separation = 4
 
-[node name="AchButton" type="Button" parent="Margen/Scroll/Column/HBoxFila"]
+[node name="AchButton" type="Button" parent="Margen/Column/HBoxFila"]
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_font_sizes/font_size = 8
-theme_override_styles/normal = SubResource("StyleBoxB8Normal")
-theme_override_styles/hover = SubResource("StyleBoxB8Hover")
-theme_override_styles/pressed = SubResource("StyleBoxB8Pressed")
-theme_override_styles/focus = SubResource("StyleBoxB8Focus")
-theme_override_styles/disabled = SubResource("StyleBoxB8Disabled")
+theme_override_font_sizes/font_size = 7
+theme_override_styles/normal = SubResource("StyleBoxFilaNormal")
+theme_override_styles/hover = SubResource("StyleBoxFilaHover")
+theme_override_styles/pressed = SubResource("StyleBoxFilaPressed")
+theme_override_styles/focus = SubResource("StyleBoxFilaFocus")
+theme_override_styles/disabled = SubResource("StyleBoxFilaDisabled")
 size_flags_horizontal = 3
 text = "BTN_ACH"
 icon = ExtResource("10_trophy")
 
-[node name="ShopButton" type="Button" parent="Margen/Scroll/Column/HBoxFila"]
+[node name="ShopButton" type="Button" parent="Margen/Column/HBoxFila"]
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_font_sizes/font_size = 8
-theme_override_styles/normal = SubResource("StyleBoxB8Normal")
-theme_override_styles/hover = SubResource("StyleBoxB8Hover")
-theme_override_styles/pressed = SubResource("StyleBoxB8Pressed")
-theme_override_styles/focus = SubResource("StyleBoxB8Focus")
-theme_override_styles/disabled = SubResource("StyleBoxB8Disabled")
+theme_override_font_sizes/font_size = 7
+theme_override_styles/normal = SubResource("StyleBoxFilaNormal")
+theme_override_styles/hover = SubResource("StyleBoxFilaHover")
+theme_override_styles/pressed = SubResource("StyleBoxFilaPressed")
+theme_override_styles/focus = SubResource("StyleBoxFilaFocus")
+theme_override_styles/disabled = SubResource("StyleBoxFilaDisabled")
 size_flags_horizontal = 3
 text = "BTN_SHOP"
 icon = ExtResource("11_monitor")
 
-[node name="OptionsButton" type="Button" parent="Margen/Scroll/Column"]
+[node name="OptionsButton" type="Button" parent="Margen/Column"]
 unique_name_in_owner = true
 layout_mode = 2
 custom_minimum_size = Vector2(0, 44)
@@ -537,7 +530,7 @@ theme_override_styles/disabled = SubResource("StyleBoxB9Disabled")
 size_flags_horizontal = 3
 icon = ExtResource("12_diamond")
 
-[node name="PlayButton" type="Button" parent="Margen/Scroll/Column"]
+[node name="PlayButton" type="Button" parent="Margen/Column"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_type_variation = &"BotonPrimario"
@@ -548,7 +541,7 @@ theme_override_styles/pressed = SubResource("StyleBoxP9Pressed")
 theme_override_styles/focus = SubResource("StyleBoxP9Focus")
 theme_override_styles/disabled = SubResource("StyleBoxP9Disabled")
 
-[node name="PlaySub" type="Label" parent="Margen/Scroll/Column/PlayButton"]
+[node name="PlaySub" type="Label" parent="Margen/Column/PlayButton"]
 layout_mode = 0
 anchor_left = 1.0
 anchor_top = 1.0
@@ -557,10 +550,11 @@ offset_top = -12.0
 offset_right = -6.0
 offset_bottom = -3.0
 horizontal_alignment = 2
+autowrap_mode = 3
 theme_override_font_sizes/font_size = 7
 text = "INICIAR ESCANEO"
 
-[node name="QuitButton" type="Button" parent="Margen/Scroll/Column"]
+[node name="QuitButton" type="Button" parent="Margen/Column"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_font_sizes/font_size = 9
@@ -571,64 +565,65 @@ theme_override_styles/disabled = SubResource("StyleBoxB9Disabled")
 icon = ExtResource("13_lock")
 theme_override_styles/normal = SubResource("StyleBoxQuit")
 
-[node name="QuitReason" type="Label" parent="Margen/Scroll/Column"]
+[node name="QuitReason" type="Label" parent="Margen/Column"]
 unique_name_in_owner = true
 visible = false
 layout_mode = 2
 horizontal_alignment = 1
-theme_override_font_sizes/font_size = 8
+autowrap_mode = 3
+theme_override_font_sizes/font_size = 7
 
-[node name="Spacer3" type="Control" parent="Margen/Scroll/Column"]
+[node name="Spacer3" type="Control" parent="Margen/Column"]
 layout_mode = 2
 custom_minimum_size = Vector2(0, 0)
 
-[node name="Footer" type="HBoxContainer" parent="Margen/Scroll/Column"]
+[node name="Footer" type="HBoxContainer" parent="Margen/Column"]
 layout_mode = 2
 theme_override_constants/separation = 8
 
-[node name="RecCol" type="VBoxContainer" parent="Margen/Scroll/Column/Footer"]
+[node name="RecCol" type="VBoxContainer" parent="Margen/Column/Footer"]
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/separation = 2
 
-[node name="RecCap" type="Label" parent="Margen/Scroll/Column/Footer/RecCol"]
+[node name="RecCap" type="Label" parent="Margen/Column/Footer/RecCol"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 8
 text = "RÉCORD"
 
-[node name="RecVal" type="Label" parent="Margen/Scroll/Column/Footer/RecCol"]
+[node name="RecVal" type="Label" parent="Margen/Column/Footer/RecCol"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_font_sizes/font_size = 10
 text = "--:--"
 
-[node name="KillsCol" type="VBoxContainer" parent="Margen/Scroll/Column/Footer"]
+[node name="KillsCol" type="VBoxContainer" parent="Margen/Column/Footer"]
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/separation = 2
 
-[node name="KillsCap" type="Label" parent="Margen/Scroll/Column/Footer/KillsCol"]
+[node name="KillsCap" type="Label" parent="Margen/Column/Footer/KillsCol"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 8
 text = "KILLS"
 
-[node name="KillsVal" type="Label" parent="Margen/Scroll/Column/Footer/KillsCol"]
+[node name="KillsVal" type="Label" parent="Margen/Column/Footer/KillsCol"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_font_sizes/font_size = 10
 text = "0000"
 
-[node name="MaxCol" type="VBoxContainer" parent="Margen/Scroll/Column/Footer"]
+[node name="MaxCol" type="VBoxContainer" parent="Margen/Column/Footer"]
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/separation = 2
 
-[node name="MaxCap" type="Label" parent="Margen/Scroll/Column/Footer/MaxCol"]
+[node name="MaxCap" type="Label" parent="Margen/Column/Footer/MaxCol"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 8
 text = "N.MÁX"
 
-[node name="MaxVal" type="Label" parent="Margen/Scroll/Column/Footer/MaxCol"]
+[node name="MaxVal" type="Label" parent="Margen/Column/Footer/MaxCol"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_font_sizes/font_size = 10

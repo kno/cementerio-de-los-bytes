@@ -6,8 +6,8 @@ extends CanvasLayer
 ## console window with a writing effect (MEM CHK / MOUNT / PROCESSES
 ## PARÁSITOS / INFECTIÓN CRÍTICA, left text + right status per row),
 ## buttons JUGAR (primario), OPCIONES y QUIT (disabled on web with the
-## reason in its own text) and the footer RÉCORD / KILLS / N.MÁX columns
-## from SaveManager. It only emits signals: navigation is
+## reason in its own line, %QuitReason) and the footer RÉCORD / KILLS /
+## N.MÁX columns from SaveManager. It only emits signals: navigation is
 ## wired by main.gd (campaign flow), so the screens are instanciable and
 ## navigable by signal in the headless tests.
 
@@ -100,12 +100,16 @@ func _ready() -> void:
 		sta.visible = false
 	_consola_text = "\n".join(_consola_left)
 	# QUIT on web: the browser does not allow closing the tab, so the
-	# button stays disabled and carries the reason in its own text (mock:
-	# boxed "SALIR · NO DISPONIBLE EN WEB"); no separate reason line.
+	# button stays disabled and keeps its SHORT text (the long concatenated
+	# "SALIR · SALIR NO DISPONIBLE EN WEB" clipped on narrow canvases,
+	# 390x844 web); the reason moves to its own line, %QuitReason
+	# (visible = true; autowrap WORD_SMART + font 7 in the scene). Non-web
+	# keeps the plain short text, enabled.
 	if Platform.is_web():
-		%QuitButton.text = (tr("MENU_QUIT") + " · " + tr("MENU_SALIR_WEB")).to_upper()
+		%QuitButton.text = tr("MENU_QUIT").to_upper()
 		%QuitButton.disabled = true
-		%QuitReason.visible = false
+		%QuitReason.text = tr("MENU_SALIR_WEB")
+		%QuitReason.visible = true
 	else:
 		%QuitButton.text = tr("MENU_QUIT").to_upper()
 	# S1: long labels autowrap with min width 0: on narrow canvases
@@ -144,6 +148,16 @@ func _ready() -> void:
 	# text and autowrap applied: the writing effect does not move buttons.
 	_refrescar_record()
 	UIManager.apply_safe_area($Margen)
+	# Fit-scale (the menu has no ScrollContainer: no scrollbars can ever
+	# appear): when the content does not fit the viewport it is scaled down
+	# uniformly instead of scrolling. Re-run on every viewport resize, once
+	# more a frame later (post-layout) and while the console types (its min
+	# width grows with the typed text: 137 -> 175 px measured at 390x844).
+	var vp := get_viewport()
+	if vp != null and not vp.size_changed.is_connected(_fit_menu):
+		vp.size_changed.connect(_fit_menu)
+	_fit_menu()
+	call_deferred("_fit_menu")
 	%AchButton.pressed.connect(func() -> void:
 		AudioManager.play_sfx("click", 3)
 		logros_solicitado.emit())
@@ -192,6 +206,36 @@ func completar_consola() -> void:
 	_consola_idx = _consola_total()
 	_consola_lista = true
 	_aplicar_consola()
+	_fit_menu() # the min size grew with the full text: refit the scale.
+
+## Uniform fit-scale of the menu column: s = min(1, vis_h/min_h, vis_w/min_w)
+## clamped to >= 0.5, applied as Column.scale about its top-left pivot
+## (the Column sits at Margen's top-left). Without a ScrollContainer the
+## menu can never show scrollbars; when the content exceeds the viewport
+## it is scaled down instead (never scroll).
+func _fit_menu() -> void:
+	var col := get_node_or_null("Margen/Column") as Control
+	var vp := get_viewport()
+	if col == null or vp == null:
+		return
+	# MarginContainer expands to the child min and centers the overflow when
+	# the content is taller than the viewport (observed: Margen at y=-31.5
+	# with 383 px of content in a 320 px viewport), clipping the header
+	# above the viewport; pin it to the viewport top-left (safe-area insets
+	# live in Margen's margins, not in its position) so the top-left
+	# fit-scale maps every child inside the viewport.
+	var margen := get_node_or_null("Margen") as Control
+	if margen != null:
+		margen.position = Vector2.ZERO
+	var vis := vp.get_visible_rect().size
+	var m := col.get_combined_minimum_size()
+	var s := 1.0
+	if m.y > 0.0:
+		s = minf(s, vis.y / m.y)
+	if m.x > 0.0:
+		s = minf(s, vis.x / m.x)
+	s = clampf(s, 0.5, 1.0)
+	col.scale = Vector2(s, s)
 
 ## Footer RÉCORD / KILLS / N.MÁX (3 columns): best results per stage
 ## (SaveManager):
@@ -228,6 +272,8 @@ func _process(delta: float) -> void:
 		%Cursor.modulate.a = 1.0 if _cursor_encendido else 0.0
 	# Writing effect: progressive characters of the boot console, row by
 	# row (_consola_idx is the global character counter over the lefts).
+	_fit_menu() # every frame: container relayouts clobber Column.scale;
+	# re-applying the (cheap, idempotent) fit keeps it stable.
 	if not _consola_lista:
 		var total := _consola_total()
 		if _consola_idx < total:

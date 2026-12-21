@@ -1,11 +1,12 @@
 extends SceneTree
 ## Comprobación de layout UI multirresolución (T14, S1-S4).
 ## Para cada resolución: (a) ningún Control sale del viewport (el menú del
-## mock es scrollable: ahí (a) se cumple con que su ScrollContainer quepa en
-## el viewport y el contenido ~467-499 px se desplaza dentro de él; los tres
-## paneles de Fase 4 —tienda, personajes y logros— adoptan el mismo contrato
-## relajado: su carcasa y su ScrollContainer caben en el viewport y el
-## contenido desplazable vive dentro del scroll, sin exigir que quepa);
+## mock ya no tiene ScrollContainer — nunca puede mostrar scrollbars —: su
+## Column se escala de forma uniforme (fit-scale de menu.gd) y se exige que
+## su tamaño visual (min * s) quepa en el viewport; los tres paneles de
+## Fase 4 —tienda, personajes y logros— adoptan el mismo contrato relajado:
+## su carcasa y su ScrollContainer caben en el viewport y el contenido
+## desplazable vive dentro del scroll, sin exigir que quepa);
 ## (b) los botones del menú no se mueven durante el efecto de escritura;
 ## (c) en el panel de nivel, hacer scroll no mueve los botones;
 ## (d) el HUD ocupa menos del 25 % del alto del viewport.
@@ -109,19 +110,30 @@ func _comprobar_menu(res: Vector2) -> void:
 	await process_frame
 	await process_frame
 	var vr := _viewport_rect()
-	# Contrato del menú scrollable (mock ~467-499 px): el ScrollContainer
-	# entre Margen y Column debe caber en el viewport; el contenido que lo
-	# desborde se desplaza dentro (ya no se exige que todo control quepa).
-	var scroll := menu.get_node_or_null("Margen/Scroll") as ScrollContainer
-	_exige(scroll != null, "menu %s: sin ScrollContainer en Margen/Scroll" % str(res))
-	if scroll == null:
+	# Contrato del menú sin scroll (fit-scale): el menú no tiene
+	# ScrollContainer (nunca puede mostrar scrollbars); menu.gd escala la
+	# Column de forma uniforme (s = min(1, vis_h/min_h, vis_w/min_w), con
+	# guarda >= 0.5) para que su tamaño visual (min * s) quepa en el
+	# viewport en toda resolución. s se recalcula aquí con la misma fórmula
+	# (tolerancia 0.05 px: ruido de coma flotante en min * s).
+	var col := menu.get_node_or_null("Margen/Column") as Control
+	_exige(col != null, "menu %s: sin Margen/Column" % str(res))
+	if col == null:
 		menu.queue_free()
 		await process_frame
 		return
-	var rs: Rect2 = scroll.get_global_rect()
-	var dentro := rs.position.x >= vr.position.x and rs.end.x <= vr.end.x \
-			and rs.position.y >= vr.position.y and rs.end.y <= vr.end.y
-	_exige(dentro, "menu %s: el ScrollContainer no cabe en el viewport (%s fuera de %s)" % [str(res), str(rs), str(vr)])
+	var m := col.get_combined_minimum_size()
+	var s := 1.0
+	if m.y > 0.0:
+		s = minf(s, vr.size.y / m.y)
+	if m.x > 0.0:
+		s = minf(s, vr.size.x / m.x)
+	s = clampf(s, 0.5, 1.0)
+	var visual := m * s
+	var rp: Vector2 = col.get_global_rect().position
+	_exige(rp.x >= vr.position.x - 0.05 and rp.x + visual.x <= vr.end.x + 0.05 \
+			and rp.y >= vr.position.y - 0.05 and rp.y + visual.y <= vr.end.y + 0.05, \
+			"menu %s: Column escalada %s (s=%.3f) no cabe en el viewport %s" % [str(res), str(visual), s, str(vr)])
 	var play: Button = menu.get_node_or_null("%PlayButton")
 	_exige(play != null, "menu %s: sin %%PlayButton" % str(res))
 	if play == null:

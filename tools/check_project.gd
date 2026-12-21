@@ -324,16 +324,21 @@ func _check_t2_titulo() -> void:
 			continue
 		_exige(b.get_combined_minimum_size().y >= 44.0, \
 				"S4: botón '%s' con táctil %.0f px < 44" % [b.name, b.get_combined_minimum_size().y])
-	# QUIT on web: disabled with visible reason; off web, active.
+	# QUIT on web: disabled with the SHORT text and the reason in its own
+	# visible line (%QuitReason, autowrapped); off web, active. Mirrors the
+	# web branch of menu.gd _ready (the long concatenated web text was
+	# removed: it clipped on narrow canvases).
 	var motivo: Label = menu.get_node_or_null("%QuitReason")
 	if OS.has_feature("web"):
-		_exige(salir != null and salir.disabled and motivo != null and not motivo.visible \
-				and str(salir.text).contains(tr("MENU_SALIR_WEB")), \
-				"S4: en web SALIR debe estar deshabilitado con el motivo en su texto")
+		_exige(salir != null and salir.disabled \
+				and str(salir.text) == tr("MENU_QUIT").to_upper() \
+				and motivo != null and motivo.visible \
+				and str(motivo.text) == tr("MENU_SALIR_WEB"), \
+				"S4: en web SALIR debe estar deshabilitado con texto corto y %QuitReason visible con el motivo")
 	else:
 		_exige(salir != null and not salir.disabled, "S4: SALIR no debería estar deshabilitado fuera de web")
 	# Footer RÉCORD / KILLS / N.MÁX in 3 columns (SaveManager data).
-	var record_txt := _t2_text_arbol(menu.get_node_or_null("Margen/Scroll/Column/Footer"))
+	var record_txt := _t2_text_arbol(menu.get_node_or_null("Margen/Column/Footer"))
 	_exige(record_txt.contains(tr("MENU_RECORD")) and record_txt.contains(tr("RECORD_KILLS")) \
 			and record_txt.contains(tr("MENU_NMAX")), \
 			"S4: falta la línea RÉCORD/KILLS/N.MÁX (%s)" % record_txt)
