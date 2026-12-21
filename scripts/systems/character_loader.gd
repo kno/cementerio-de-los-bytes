@@ -11,8 +11,11 @@ static func all() -> Array:
 		return out
 	var rutas: Array = []
 	for f in dir.get_files():
-		if f.ends_with(".tres"):
-			rutas.append("res://resources/characters/" + f)
+		# Exported builds list .tres as .tres.remap; load the original path
+		# so ResourceLoader resolves the remap file.
+		if f.ends_with(".tres") or f.ends_with(".tres.remap"):
+			var nombre := f.trim_suffix(".remap")
+			rutas.append("res://resources/characters/" + nombre)
 	rutas.sort()
 	for r in rutas:
 		var c: CharacterData = load(r)

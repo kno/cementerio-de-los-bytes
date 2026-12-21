@@ -81,8 +81,11 @@ func _refresh() -> void:
 		return
 	var rutas: Array = []
 	for f in dir.get_files():
-		if f.ends_with(".tres"):
-			rutas.append("res://resources/shop/" + f)
+		# Exported builds list .tres as .tres.remap; load the original path
+		# so ResourceLoader resolves the remap file.
+		if f.ends_with(".tres") or f.ends_with(".tres.remap"):
+			var nombre := f.trim_suffix(".remap")
+			rutas.append("res://resources/shop/" + nombre)
 	rutas.sort()
 	for r in rutas:
 		var up: ShopUpgrade = load(r)

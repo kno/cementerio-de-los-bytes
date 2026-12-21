@@ -5,8 +5,8 @@
 [resource]
 script = ExtResource("1")
 id = "root_admin"
-nombre_clave = "CHAR_ROOT_ADMIN_NAME"
-descripcion_clave = "CHAR_ROOT_ADMIN_DESC"
+nombre_clave = "CHAR_ROOT_NAME"
+descripcion_clave = "CHAR_ROOT_DESC"
 vida_mult = 0.8
 dano_mult = 1.25
 velocidad_mult = 1.0

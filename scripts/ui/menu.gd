@@ -210,9 +210,15 @@ func completar_consola() -> void:
 
 ## Uniform fit-scale of the menu column: s = min(1, vis_h/min_h, vis_w/min_w)
 ## clamped to >= 0.5, applied as Column.scale about its top-left pivot
-## (the Column sits at Margen's top-left). Without a ScrollContainer the
-## menu can never show scrollbars; when the content exceeds the viewport
-## it is scaled down instead (never scroll).
+## (the Column sits at Margen's top-left). When the content is scaled down
+## (s < 1) the top-left pivot would pin the scaled content to the top-left
+## (off-center on viewports shorter than the content), so the Column is
+## additionally offset so the scaled visual box (min * s) is centered in the
+## visible rect; at s = 1 the layout is left untouched. Both scale and
+## position are re-applied every frame because container relayouts clobber
+## them. Without a ScrollContainer the menu can never show scrollbars; when
+## the content exceeds the viewport it is scaled down instead (never
+## scroll).
 func _fit_menu() -> void:
 	var col := get_node_or_null("Margen/Column") as Control
 	var vp := get_viewport()
@@ -227,7 +233,8 @@ func _fit_menu() -> void:
 	var margen := get_node_or_null("Margen") as Control
 	if margen != null:
 		margen.position = Vector2.ZERO
-	var vis := vp.get_visible_rect().size
+	var vr := vp.get_visible_rect()
+	var vis := vr.size
 	var m := col.get_combined_minimum_size()
 	var s := 1.0
 	if m.y > 0.0:
@@ -236,6 +243,18 @@ func _fit_menu() -> void:
 		s = minf(s, vis.x / m.x)
 	s = clampf(s, 0.5, 1.0)
 	col.scale = Vector2(s, s)
+	# Centering (probe-verified): the pivot variant (pivot_offset = size/2)
+	# was tried first and REJECTED — MarginContainer stretches the Column far
+	# beyond its min (size.y 1283 vs min 388 measured), so scaling about
+	# size/2 leaves the content ~112 px off-center at 844x390. The top-left
+	# pivot is kept and the Column is offset instead so the scaled visual box
+	# (m * s) is centered in the visible rect. Margen is pinned at the
+	# viewport top-left (above), so its global position is the origin and
+	# local == global; the offset is re-applied every frame like scale,
+	# since relayouts clobber the position too. At s = 1 nothing is applied
+	# (the container layout stays authoritative; s=1 look unchanged).
+	if s < 1.0:
+		col.position = vr.position + (vr.size - m * s) / 2.0
 
 ## Footer RÉCORD / KILLS / N.MÁX (3 columns): best results per stage
 ## (SaveManager):

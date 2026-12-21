@@ -5,8 +5,8 @@
 [resource]
 script = ExtResource("1")
 id = "honeypot"
-nombre_clave = "CHAR_HONEYPOT_NAME"
-descripcion_clave = "CHAR_HONEYPOT_DESC"
+nombre_clave = "CHAR_HONEY_NAME"
+descripcion_clave = "CHAR_HONEY_DESC"
 vida_mult = 1.3
 dano_mult = 0.85
 velocidad_mult = 0.95
