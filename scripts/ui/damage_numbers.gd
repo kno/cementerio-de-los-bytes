@@ -17,8 +17,7 @@ func _ready() -> void:
 	layer = 50
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	add_to_group("numeros")
-	_fuente_cifras = FontFile.new()
-	_fuente_cifras.load_dynamic_font("res://assets/fonts/PressStart2P-Regular.ttf")
+	_fuente_cifras = load("res://assets/fonts/PressStart2P-Regular.ttf") as FontFile
 	_fuente_cifras.antialiasing = TextServer.FONT_ANTIALIASING_NONE
 	for i in POOL:
 		var l := Label.new()

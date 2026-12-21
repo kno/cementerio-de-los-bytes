@@ -24,14 +24,13 @@ func _initialize() -> void:
 	# --- Fuentes (kit S2) ---------------------------------------------------
 	# IBM Plex Mono: consola, cuerpo y labels (12-14 px, interlineado 1,5
 	# lo aplican los containeres de text; el Theme fija el cuerpo a 13 px).
-	var plex := FontFile.new()
-	plex.load_dynamic_font("res://assets/fonts/IBMPlexMono-Regular.ttf")
+	# FontFile importado (viaja dentro del .pck en web/móvil; el .ttf crudo no).
+	var plex := load("res://assets/fonts/IBMPlexMono-Regular.ttf") as FontFile
 	t.default_font = plex
 	t.default_font_size = 13
 	# Press Start 2P: titulares y cifras (12-36 px, solo mayúsculas; las
 	# mayúsculas las exige el contenido del text, no la fuente).
-	var ps2p := FontFile.new()
-	ps2p.load_dynamic_font("res://assets/fonts/PressStart2P-Regular.ttf")
+	var ps2p := load("res://assets/fonts/PressStart2P-Regular.ttf") as FontFile
 	ps2p.antialiasing = TextServer.FONT_ANTIALIASING_NONE
 	ps2p.hinting = TextServer.HINTING_NONE
 	ps2p.subpixel_positioning = TextServer.SUBPIXEL_POSITIONING_DISABLED
