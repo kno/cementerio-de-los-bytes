@@ -1,6 +1,11 @@
 extends SceneTree
 ## Comprobación de layout UI multirresolución (T14, S1-S4).
-## Para cada resolución: (a) ningún Control sale del viewport;
+## Para cada resolución: (a) ningún Control sale del viewport (el menú del
+## mock es scrollable: ahí (a) se cumple con que su ScrollContainer quepa en
+## el viewport y el contenido ~467-499 px se desplaza dentro de él; los tres
+## paneles de Fase 4 —tienda, personajes y logros— adoptan el mismo contrato
+## relajado: su carcasa y su ScrollContainer caben en el viewport y el
+## contenido desplazable vive dentro del scroll, sin exigir que quepa);
 ## (b) los botones del menú no se mueven durante el efecto de escritura;
 ## (c) en el panel de nivel, hacer scroll no mueve los botones;
 ## (d) el HUD ocupa menos del 25 % del alto del viewport.
@@ -51,16 +56,74 @@ func _controles_fuera(node: Node, vr: Rect2) -> Array:
 			pila.append(h)
 	return fuera
 
+## Contrato relajado para los paneles scrollables de Fase 4 (tienda,
+## personajes, logros), el mismo que adopta el menú en _comprobar_menu: la
+## carcasa del panel (PanelContainer) y su ScrollContainer deben caber en el
+## viewport; el contenido desplazable vive dentro del ScrollContainer y no se
+## exige que quepa (Godot dimensiona los hijos del scroll al contenido y el
+## desplazamiento es solo de render, sin recortar sus rects).
+func _comprobar_contrato_scrollado(panel: Node, res: Vector2, etiqueta: String) -> void:
+	var vr := _viewport_rect()
+	var scroll: ScrollContainer = null
+	var pila: Array = [panel]
+	while not pila.is_empty():
+		var n: Node = pila.pop_back()
+		if n is ScrollContainer and scroll == null:
+			scroll = n
+		for h in n.get_children():
+			pila.append(h)
+	if scroll == null:
+		_exige(false, "%s %s: sin ScrollContainer" % [etiqueta, str(res)])
+		return
+	# La carcasa es el primer PanelContainer ancestro de la zona de scroll.
+	var carcasa: Control = null
+	var ancestro: Node = scroll.get_parent()
+	while ancestro != null:
+		if ancestro is PanelContainer:
+			carcasa = ancestro
+			break
+		ancestro = ancestro.get_parent()
+	if carcasa == null:
+		_exige(false, "%s %s: el ScrollContainer no está dentro de un PanelContainer (carcasa)" % [etiqueta, str(res)])
+	else:
+		var rc: Rect2 = carcasa.get_global_rect()
+		_exige(rc.position.x >= vr.position.x and rc.end.x <= vr.end.x \
+				and rc.position.y >= vr.position.y and rc.end.y <= vr.end.y, \
+				"%s %s: la carcasa del panel no cabe en el viewport (%s fuera de %s)" % [etiqueta, str(res), str(rc), str(vr)])
+	var rs: Rect2 = scroll.get_global_rect()
+	_exige(rs.position.x >= vr.position.x and rs.end.x <= vr.end.x \
+			and rs.position.y >= vr.position.y and rs.end.y <= vr.end.y, \
+			"%s %s: el ScrollContainer no cabe en el viewport (%s fuera de %s)" % [etiqueta, str(res), str(rs), str(vr)])
+	# El contenido desplazable (la lista) vive dentro del ScrollContainer.
+	var lista: VBoxContainer = null
+	for h in scroll.get_children():
+		if h is VBoxContainer:
+			lista = h
+	_exige(lista != null, "%s %s: el contenido desplazable no vive dentro del ScrollContainer" % [etiqueta, str(res)])
+	if lista != null:
+		_exige(lista.get_child_count() > 0, "%s %s: la lista desplazable está vacía" % [etiqueta, str(res)])
+
 func _comprobar_menu(res: Vector2) -> void:
 	var menu = load("res://scenes/ui/menu.tscn").instantiate()
 	root.add_child(menu)
 	await process_frame
 	await process_frame
 	var vr := _viewport_rect()
-	var fuera := _controles_fuera(menu, vr)
-	_exige(fuera.is_empty(), "menu %s: controles fuera del viewport: %s" % [str(res), str(fuera)])
+	# Contrato del menú scrollable (mock ~467-499 px): el ScrollContainer
+	# entre Margen y Column debe caber en el viewport; el contenido que lo
+	# desborde se desplaza dentro (ya no se exige que todo control quepa).
+	var scroll := menu.get_node_or_null("Margen/Scroll") as ScrollContainer
+	_exige(scroll != null, "menu %s: sin ScrollContainer en Margen/Scroll" % str(res))
+	if scroll == null:
+		menu.queue_free()
+		await process_frame
+		return
+	var rs: Rect2 = scroll.get_global_rect()
+	var dentro := rs.position.x >= vr.position.x and rs.end.x <= vr.end.x \
+			and rs.position.y >= vr.position.y and rs.end.y <= vr.end.y
+	_exige(dentro, "menu %s: el ScrollContainer no cabe en el viewport (%s fuera de %s)" % [str(res), str(rs), str(vr)])
 	var play: Button = menu.get_node_or_null("%PlayButton")
-	_exige(play != null, "menu %s: sin %PlayButton" % str(res))
+	_exige(play != null, "menu %s: sin %%PlayButton" % str(res))
 	if play == null:
 		menu.queue_free()
 		await process_frame
@@ -68,7 +131,7 @@ func _comprobar_menu(res: Vector2) -> void:
 	var y0 := play.global_position.y
 	await create_timer(0.6).timeout
 	var y1 := play.global_position.y
-	_exige(is_equal_approx(y0, y1), "menu %s: el botón se movió con la consola (%.1f -> %.1f)" % [str(res), y0, y1])
+	_exige(is_equal_approx(y0, y1), "menu %s: el botón se movió con la consola (%f -> %f)" % [str(res), y0, y1])
 	menu.queue_free()
 	await process_frame
 
@@ -123,9 +186,7 @@ func _comprobar_shop(res: Vector2) -> void:
 	root.add_child(panel)
 	await process_frame
 	await process_frame
-	var vr := _viewport_rect()
-	var fuera := _controles_fuera(panel, vr)
-	_exige(fuera.is_empty(), "shop %s: controles fuera del viewport: %s" % [str(res), str(fuera)])
+	_comprobar_contrato_scrollado(panel, res, "shop")
 	panel.queue_free()
 	await process_frame
 
@@ -135,9 +196,7 @@ func _comprobar_chars(res: Vector2) -> void:
 	root.add_child(panel)
 	await process_frame
 	await process_frame
-	var vr := _viewport_rect()
-	var fuera := _controles_fuera(panel, vr)
-	_exige(fuera.is_empty(), "chars %s: controles fuera del viewport: %s" % [str(res), str(fuera)])
+	_comprobar_contrato_scrollado(panel, res, "chars")
 	panel.queue_free()
 	await process_frame
 
@@ -147,8 +206,6 @@ func _comprobar_ach(res: Vector2) -> void:
 	root.add_child(panel)
 	await process_frame
 	await process_frame
-	var vr := _viewport_rect()
-	var fuera := _controles_fuera(panel, vr)
-	_exige(fuera.is_empty(), "ach %s: controles fuera del viewport: %s" % [str(res), str(fuera)])
+	_comprobar_contrato_scrollado(panel, res, "ach")
 	panel.queue_free()
 	await process_frame

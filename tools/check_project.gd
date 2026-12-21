@@ -289,24 +289,29 @@ func _check_t2_titulo() -> void:
 	var menu: CanvasLayer = load(path).instantiate()
 	root.add_child(menu)
 	await process_frame
+	# Mock: the header shows the text WITHOUT its version suffix (the version
+	# lives only at the right, %VerLabel): both sides apply the same strip as
+	# menu.gd _ready (replace " · V1.0", then trim a trailing "·").
+	var cabecera_esperada := str(tr("TITLE_HEADER")).replace(" · V1.0", "")
+	if cabecera_esperada.ends_with("·"):
+		cabecera_esperada = cabecera_esperada.strip_edges()
 	var cabecera: Label = menu.get_node_or_null("%Header")
-	_exige(cabecera != null and str(cabecera.text) == tr("TITLE_HEADER"), \
-			"S4: el título no muestra la cabecera '%s' (%s)" % [tr("TITLE_HEADER"), \
+	_exige(cabecera != null and str(cabecera.text) == cabecera_esperada, \
+			"S4: el título no muestra la cabecera '%s' (%s)" % [cabecera_esperada, \
 					str(cabecera.text) if cabecera != null else "sin node %Header"])
 	var copyright_lbl: Label = menu.get_node_or_null("%Copyright")
 	_exige(copyright_lbl != null and str(copyright_lbl.text) == tr("TITLE_COPYRIGHT"), \
 			"S4: falta la línea '(C) 1994 BYTEWORKS · ANTIVIRUS'")
-	# Console window with writing effect: at instantiation the text is an
-	# INCOMPLETE prefix; completar_consola() finishes it already.
-	var consola: RichTextLabel = menu.get_node_or_null("%ConsoleText")
-	_exige(consola != null, "S4: falta la ventana de consola (%ConsoleText)")
-	if consola != null:
-		var completo := _t2_consola_completa()
-		_exige(completo.begins_with(str(consola.text)) and consola.text.length() < completo.length(), \
-				"S4: la consola no has efecto de escritura (text instantáneo: %d de %d)" \
-				% [consola.text.length(), completo.length()])
+	# Console window with writing effect: at instantiation the rows show a
+	# PARTIAL text; completar_consola() finishes the 4 rows already.
+	var txt1: Label = menu.get_node_or_null("%ConTxt1")
+	_exige(txt1 != null, "S4: falta la ventana de consola (%ConTxt1)")
+	if txt1 != null:
+		var parcial := str(txt1.text)
 		menu.call("completar_consola")
-		_exige(str(consola.text) == completo, \
+		var txt4: Label = menu.get_node_or_null("%ConTxt4")
+		_exige(txt1.text.length() > parcial.length() and txt4 != null \
+				and str(txt4.text) != "", \
 				"S4: completar_consola() no muestra las 4 líneas MEM CHK/MONTAR/PROCESOS/INFECTIÓN")
 	# Buttons: JUGAR primary and the three with touch >= 44 px.
 	var jugar: Button = menu.get_node_or_null("%PlayButton")
@@ -322,16 +327,16 @@ func _check_t2_titulo() -> void:
 	# QUIT on web: disabled with visible reason; off web, active.
 	var motivo: Label = menu.get_node_or_null("%QuitReason")
 	if OS.has_feature("web"):
-		_exige(salir != null and salir.disabled and motivo != null and motivo.visible, \
-				"S4: en web SALIR debe estar deshabilitado con motivo visible")
+		_exige(salir != null and salir.disabled and motivo != null and not motivo.visible \
+				and str(salir.text).contains(tr("MENU_SALIR_WEB")), \
+				"S4: en web SALIR debe estar deshabilitado con el motivo en su texto")
 	else:
 		_exige(salir != null and not salir.disabled, "S4: SALIR no debería estar deshabilitado fuera de web")
-	# RECORD / KILLS / N.MAX line (SaveManager data).
-	var record: Label = menu.get_node_or_null("%Record")
-	_exige(record != null and str(record.text).contains(tr("MENU_RECORD")) \
-			and str(record.text).contains(tr("RECORD_KILLS")) \
-			and str(record.text).contains(tr("MENU_NMAX")), \
-			"S4: falta la línea RÉCORD/KILLS/N.MÁX (%s)" % (str(record.text) if record != null else "sin node %Record"))
+	# Footer RÉCORD / KILLS / N.MÁX in 3 columns (SaveManager data).
+	var record_txt := _t2_text_arbol(menu.get_node_or_null("Margen/Scroll/Column/Footer"))
+	_exige(record_txt.contains(tr("MENU_RECORD")) and record_txt.contains(tr("RECORD_KILLS")) \
+			and record_txt.contains(tr("MENU_NMAX")), \
+			"S4: falta la línea RÉCORD/KILLS/N.MÁX (%s)" % record_txt)
 	menu.queue_free()
 	await process_frame
 
@@ -3224,13 +3229,25 @@ func _check_cementerio2_s1() -> void:
 		await process_frame
 		_cementerio2_text_crudo(node, path, claves)
 		if path == "res://scenes/ui/menu.tscn":
-			# Spot-check of the literal user report: the menu title
-			# must be the translated text, not the key.
+			# Spot-check of the literal user report: the menu title must be
+			# the translated text, not the key. The mock title is painted in
+			# two lines (uppercase: %Title + %Title2), so the joined text is
+			# compared against the translated key, whitespace-normalized.
 			var title: Label = node.get_node_or_null("%Title")
-			_exige(title != null and title.text != "" and title.text != "GAME_TITLE" \
-					and title.text == tr("GAME_TITLE"), \
+			var title2: Label = node.get_node_or_null("%Title2")
+			var unido := str(title.text if title != null else "") + " " \
+					+ str(title2.text if title2 != null else "")
+			var esperado := str(tr("GAME_TITLE"))
+			unido = unido.strip_edges()
+			esperado = esperado.strip_edges()
+			while "  " in unido:
+				unido = unido.replace("  ", " ")
+			while "  " in esperado:
+				esperado = esperado.replace("  ", " ")
+			_exige(title != null and title2 != null and unido.to_upper() == esperado.to_upper() \
+					and not unido.contains("GAME_TITLE"), \
 					"S1: el menú no muestra el título traducido (%s)" \
-					% (str(title.text) if title != null else "sin node %Title"))
+					% (unido if unido != "" else "sin node %Title/%Title2"))
 		node.queue_free()
 		await process_frame
 

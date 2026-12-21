@@ -48,7 +48,20 @@ func _build() -> void:
 	col.add_child(_cryptos)
 	_lista = VBoxContainer.new()
 	_lista.add_theme_constant_override("separation", 3)
-	col.add_child(_lista)
+	# Bounded scroll area: the upgrade list is taller than the viewport, so
+	# it scrolls inside a fixed-height region; the shell (header + list +
+	# close ≈ 302 px) then fits the smallest viewport (320 px) and the
+	# MarginContainer+CenterContainer wrapper keeps it centered. The size
+	# flags (same pattern as level_up_panel) lay the list out at the full
+	# scroll width instead of its narrower minimum. Buttons keep their
+	# >= 44 px touch size from the theme.
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.custom_minimum_size = Vector2(0, 200)
+	col.add_child(scroll)
+	_lista.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(_lista)
 	_boton_cerrar = Button.new()
 	_boton_cerrar.text = tr("BTN_CLOSE")
 	_boton_cerrar.pressed.connect(func() -> void:

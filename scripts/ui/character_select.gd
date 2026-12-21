@@ -47,7 +47,16 @@ func _build() -> void:
 	col.add_child(_cryptos)
 	_lista = VBoxContainer.new()
 	_lista.add_theme_constant_override("separation", 3)
-	col.add_child(_lista)
+	# Bounded scroll area (same rationale as shop_panel): the cards list
+	# scrolls inside a fixed-height region; the shell (≈ 299 px) fits the
+	# smallest viewport (320 px) and the wrapper keeps it centered.
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.custom_minimum_size = Vector2(0, 200)
+	col.add_child(scroll)
+	_lista.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(_lista)
 	var volver := Button.new()
 	volver.text = tr("BTN_BACK")
 	volver.pressed.connect(func() -> void:
@@ -85,6 +94,10 @@ func _refresh() -> void:
 				int(round(float(ch.velocidad_mult) * 100)), \
 				int(round(float(ch.magnet_mult) * 100))]
 		stats.add_theme_font_size_override("font_size", 8)
+		# Autowrap: the stats line is wider than the scroll region and
+		# horizontal scroll is disabled; wrapping keeps it readable without
+		# overflowing the bounded list area.
+		stats.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		col.add_child(stats)
 		var boton := Button.new()
 		if selected:

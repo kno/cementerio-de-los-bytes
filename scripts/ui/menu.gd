@@ -1,10 +1,13 @@
 extends CanvasLayer
 ## Menú principal — UI Kit v2 "SENTINEL.EXE" (T2, S4, mock página 1):
 ## cabecera "SECTOR-7 · EN LÍNEA · V1.0" y "(C) 1994 BYTEWORKS · ANTIVIRUS",
+## título en dos líneas con dos colores y cursor parpadeante (mock): línea 1
+## "CEMENTERIO" blanco TEXTO + línea 2 "DE LOS BYTES" cian SISTEMA con cursor,
 ## console window with a writing effect (MEM CHK / MOUNT / PROCESSES
-## PARÁSITOS / INFECTIÓN CRÍTICA), buttons JUGAR (primario), OPCIONES y
-## QUIT (disabled on web with a visible reason) and RECORD / KILLS /
-## N.MAX lines from SaveManager. It only emits signals: navigation is
+## PARÁSITOS / INFECTIÓN CRÍTICA, left text + right status per row),
+## buttons JUGAR (primario), OPCIONES y QUIT (disabled on web with the
+## reason in its own text) and the footer RÉCORD / KILLS / N.MÁX columns
+## from SaveManager. It only emits signals: navigation is
 ## wired by main.gd (campaign flow), so the screens are instanciable and
 ## navigable by signal in the headless tests.
 
@@ -21,39 +24,93 @@ const RETARSO_CONSOLA := 0.35
 
 var _notice: Label
 var _notice_t := 0.0
-var _consola: RichTextLabel
+## Left text per console row (the writing effect types these) and the
+## right status per row (OK / SCAN REQUERIDO / empty), both built in _ready.
+var _consola_left: Array = []
+var _consola_status: Array = []
 var _consola_text := ""
 var _consola_idx := 0
 var _consola_t := 0.0
 var _consola_lista := false
+## Cursor del título (mock): acumulador del parpadeo (0.5 s por estado) y
+## estado del mismo. El parpadeo alterna la OPACIDAD de %Cursor, no su
+## visibilidad: un HBoxContainer excluye de su layout a los hijos invisibles
+## y el parpadeo desplazaría todo el menú (ui_layout_check exige que los
+## botones no se muevan con la consola).
+var _cursor_t := 0.0
+var _cursor_encendido := true
 
 func _ready() -> void:
 	layer = 10
 	_notice = %Notice
 	_notice.visible = false
 	# Godot does not auto-translate scene text: keys are resolved
-	# here at runtime (cemetery bugfix-playtest2 S1).
-	%Header.text = tr("TITLE_HEADER")
-	%Title.text = tr("GAME_TITLE")
+	# here at runtime (cemetery bugfix-playtest2 S1). Mock: the header
+	# shows the text WITHOUT its version suffix; the version lives only at
+	# the right (%VerLabel), not duplicated after the text.
+	var header_txt := str(tr("TITLE_HEADER")).replace(" · V1.0", "")
+	if header_txt.ends_with("·"):
+		header_txt = header_txt.strip_edges()
+	%Header.text = header_txt
+	# Título en dos líneas con dos colores (mock S4), en mayúsculas: línea 1
+	# (blanco TEXTO, %Title) = primera palabra; línea 2 (cian SISTEMA, %Title2)
+	# = resto; el cursor %Cursor parpadea tras la línea 2 (_process). El corte
+	# por la primera palabra es language-agnostic (es "Cementerio de los Bytes"
+	# → "CEMENTERIO"/"DE LOS BYTES"; en "Graveyard of Bytes" → "GRAVEYARD"/"OF
+	# BYTES").
+	var titulo := str(tr("GAME_TITLE")).to_upper().strip_edges()
+	var corte_titulo := titulo.find(" ")
+	if corte_titulo >= 0:
+		%Title.text = titulo.substr(0, corte_titulo)
+		%Title2.text = titulo.substr(corte_titulo + 1).strip_edges()
+	else:
+		%Title.text = titulo
+		%Title2.text = ""
 	%Copyright.text = tr("TITLE_COPYRIGHT")
-	%PlayButton.text = tr("MENU_PLAY")
-	%OptionsButton.text = tr("MENU_OPTIONS")
-	%QuitButton.text = tr("MENU_QUIT")
-	# Console window: the 4 boot lines type themselves (S4).
-	_consola = %ConsoleText
-	_consola.text = ""
+	%PlayButton.text = ("> " + tr("MENU_PLAY")).to_upper()
+	%OptionsButton.text = tr("MENU_OPTIONS").to_upper()
+	%AchButton.text = tr("BTN_ACH").to_upper()
+	%ShopButton.text = tr("BTN_SHOP").to_upper()
+	# Console window: the 4 boot lines type themselves (S4). Each value is
+	# split language-agnostic into left text + right status: trailing
+	# " OK" -> status OK; otherwise the part after the LAST "·" is the
+	# status; without status the row carries its whole text on the left.
 	var _l := [tr("TITLE_CONSOLA_MEM"), tr("TITLE_CONSOLA_MONTAR"),
 			tr("TITLE_CONSOLA_PROCESOS"), tr("TITLE_CONSOLA_INFECTION")]
-	_consola_text = "\n".join([_l[0] + " · " + _l[1], _l[2] + " · " + _l[3]])
+	_consola_left.clear()
+	_consola_status.clear()
+	for v in _l:
+		var s := str(v)
+		var left := s
+		var status := ""
+		if s.ends_with(" OK"):
+			left = s.left(s.length() - 3)
+			status = "OK"
+		elif "·" in s:
+			var corte := s.rfind("·")
+			left = s.left(corte).strip_edges()
+			status = s.substr(corte + 1).strip_edges()
+		_consola_left.append(left)
+		_consola_status.append(status)
+	for i in 4:
+		var txt: Label = get_node("%ConTxt" + str(i + 1))
+		var sta: Label = get_node("%ConSta" + str(i + 1))
+		txt.text = ""
+		sta.text = _consola_status[i]
+		sta.visible = false
+	_consola_text = "\n".join(_consola_left)
 	# QUIT on web: the browser does not allow closing the tab, so the
-	# button stays disabled with a visible reason (mock: "< QUIT (WEB)").
+	# button stays disabled and carries the reason in its own text (mock:
+	# boxed "SALIR · NO DISPONIBLE EN WEB"); no separate reason line.
 	if Platform.is_web():
+		%QuitButton.text = (tr("MENU_QUIT") + " · " + tr("MENU_SALIR_WEB")).to_upper()
 		%QuitButton.disabled = true
-		%QuitReason.text = tr("MENU_SALIR_WEB")
-		%QuitReason.visible = true
+		%QuitReason.visible = false
+	else:
+		%QuitButton.text = tr("MENU_QUIT").to_upper()
 	# S1: long labels autowrap with min width 0: on narrow canvases
 	# (e.g. 390x844 with integer scale) the menu does not overflow.
-	for nn in [%Header, %Title, %Copyright, %Console, %Record]:
+	for nn in [%Header, %Title, %Title2, %Copyright, %Console]:
 		var lb := nn as Label
 		if lb != null:
 			lb.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -67,16 +124,29 @@ func _ready() -> void:
 	elif vw < 240.0:
 		fs = 11
 	%Title.add_theme_font_size_override("font_size", fs)
+	# Mock: la línea 2 lee más pequeña que la línea 1 (artboard 32px vs
+	# 22px): fs responsivo menos 3, clampado a ≥ 7.
+	var fs2 := maxi(7, fs - 3)
+	%Title2.add_theme_font_size_override("font_size", fs2)
+	# La línea 2 viaja en un HBox junto al cursor (el grupo queda centrado con
+	# HBox.alignment): su ancho mínimo se mide con la fuente final para que el
+	# cursor quede pegado al texto. Si el texto no cabe en el canvas, se limita
+	# al ancho disponible y el autowrap WORD_SMART parte por palabras (S1: el
+	# menú no desborda en canvas estrechos).
+	var fuente2: Font = %Title2.get_theme_font("font")
+	if fuente2 != null:
+		var ancho2 := int(fuente2.get_string_size(str(%Title2.text), \
+				HORIZONTAL_ALIGNMENT_LEFT, -1.0, fs2).x)
+		var ancho_disp := maxi(0, int(vw) - 48) # márgenes+scrollbar+cursor+separación
+		%Title2.custom_minimum_size = Vector2(mini(ancho2, ancho_disp), \
+				%Title2.custom_minimum_size.y)
 	# S2 (advisor R3): the reservation is measured with the final joined
 	# text and autowrap applied: the writing effect does not move buttons.
-	_consola.text = ""
 	_refrescar_record()
 	UIManager.apply_safe_area($Margen)
-	%AchButton.text = tr("BTN_ACH")
 	%AchButton.pressed.connect(func() -> void:
 		AudioManager.play_sfx("click", 3)
 		logros_solicitado.emit())
-	%ShopButton.text = tr("BTN_SHOP")
 	%ShopButton.pressed.connect(func() -> void:
 		AudioManager.play_sfx("click", 3)
 		shop_solicitado.emit())
@@ -94,14 +164,37 @@ func _ready() -> void:
 		AudioManager.play_sfx("click", 3)
 		salir_solicitado.emit())
 
+## Total characters of the 4 console lefts: _consola_idx is a GLOBAL
+## character counter that spans all rows sequentially.
+func _consola_total() -> int:
+	var total := 0
+	for l in _consola_left:
+		total += str(l).length()
+	return total
+
+## Applies the writing state to the 4 rows: each row shows the prefix of
+## its left up to the remaining global chars, and its right status becomes
+## visible only once that row is fully typed.
+func _aplicar_consola() -> void:
+	var acumulado := 0
+	for i in _consola_left.size():
+		var left := str(_consola_left[i])
+		var avail := clampi(_consola_idx - acumulado, 0, left.length())
+		var txt: Label = get_node("%ConTxt" + str(i + 1))
+		var sta: Label = get_node("%ConSta" + str(i + 1))
+		txt.text = left.left(avail)
+		sta.visible = avail >= left.length()
+		acumulado += left.length()
+
 ## Completes the console instantly (skips the writing effect; used by
 ## the headless tests and serves as a hook to skip the effect on touch).
 func completar_consola() -> void:
-	_consola_idx = _consola_text.length()
+	_consola_idx = _consola_total()
 	_consola_lista = true
-	_consola.text = _consola_text
+	_aplicar_consola()
 
-## RECORD / KILLS / N.MAX line: best results per stage (SaveManager):
+## Footer RÉCORD / KILLS / N.MÁX (3 columns): best results per stage
+## (SaveManager):
 ## mejor time registrado, máximas kills y level máximo alcanzado.
 func _refrescar_record() -> void:
 	var best_time := -1.0
@@ -120,21 +213,33 @@ func _refrescar_record() -> void:
 	var time_txt := "--:--"
 	if best_time >= 0.0:
 		time_txt = "%02d:%02d" % [int(best_time / 60.0), int(best_time) % 60]
-	%Record.text = "%s %s · %s %04d · %s N.%d" % [tr("MENU_RECORD"), time_txt, \
-			tr("RECORD_KILLS"), max_kills, tr("MENU_NMAX"), max_level]
+	%RecVal.text = time_txt
+	%KillsVal.text = "%04d" % max_kills
+	%MaxVal.text = "N.%d" % max_level
 
 func _process(delta: float) -> void:
-	# Writing effect: progressive characters of the boot console.
-	if not _consola_lista and _consola_idx < _consola_text.length():
-		_consola_t += delta
-		if _consola_t >= RETARSO_CONSOLA:
-			var objetivo := int((_consola_t - RETARSO_CONSOLA) * CPS_CONSOLA)
-			objetivo = mini(objetivo, _consola_text.length())
-			if objetivo > _consola_idx:
-				_consola_idx = objetivo
-				_consola.text = _consola_text.left(_consola_idx)
-				if _consola_idx >= _consola_text.length():
-					_consola_lista = true
+	# Cursor del título (mock): parpadeo cada 0.5 s alternando la opacidad
+	# (ver _cursor_encendido: la visibilidad sacaría el ColorRect del layout
+	# del HBox y movería el menú entero).
+	_cursor_t += delta
+	if _cursor_t >= 0.5:
+		_cursor_t = fmod(_cursor_t, 0.5)
+		_cursor_encendido = not _cursor_encendido
+		%Cursor.modulate.a = 1.0 if _cursor_encendido else 0.0
+	# Writing effect: progressive characters of the boot console, row by
+	# row (_consola_idx is the global character counter over the lefts).
+	if not _consola_lista:
+		var total := _consola_total()
+		if _consola_idx < total:
+			_consola_t += delta
+			if _consola_t >= RETARSO_CONSOLA:
+				var objetivo := int((_consola_t - RETARSO_CONSOLA) * CPS_CONSOLA)
+				objetivo = mini(objetivo, total)
+				if objetivo > _consola_idx:
+					_consola_idx = objetivo
+					_aplicar_consola()
+					if _consola_idx >= total:
+						_consola_lista = true
 	if _notice_t > 0.0:
 		_notice_t -= delta
 		if _notice_t <= 0.0:

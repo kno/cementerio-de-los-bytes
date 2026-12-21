@@ -32,6 +32,18 @@ func _ready() -> void:
 	titulo.add_theme_font_size_override("font_size", 12)
 	titulo.add_theme_color_override("font_color", palette.cian)
 	col.add_child(titulo)
+	# Bounded scroll area (same rationale as shop_panel): the achievements
+	# list scrolls inside a fixed-height region; the shell (≈ 283 px) fits
+	# the smallest viewport (320 px) and the wrapper keeps it centered.
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.custom_minimum_size = Vector2(0, 200)
+	col.add_child(scroll)
+	var lista := VBoxContainer.new()
+	lista.add_theme_constant_override("separation", 3)
+	lista.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(lista)
 	for a in Achievements.LISTA:
 		var id := str(a["id"])
 		var fila := PanelContainer.new()
@@ -59,7 +71,7 @@ func _ready() -> void:
 		marca.add_theme_font_size_override("font_size", 9)
 		marca.add_theme_color_override("font_color", palette.verde if unlocked else GameState.PALETTE.gris)
 		hbox.add_child(marca)
-		col.add_child(fila)
+		lista.add_child(fila)
 	var cerrar := Button.new()
 	cerrar.text = tr("BTN_CLOSE")
 	cerrar.pressed.connect(func() -> void:

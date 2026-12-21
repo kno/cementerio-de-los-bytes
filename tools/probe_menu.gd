@@ -11,9 +11,9 @@ func _initialize() -> void:
 	root.add_child(menu)
 	print("PROBE: menu visible=", menu.visible, " hijos=", menu.get_child_count())
 	await _frames(30)
-	var col: Node = menu.get_node_or_null("Margen/Column")
+	var col: Node = menu.get_node_or_null("Margen/Scroll/Column")
 	if col == null:
-		print("PROBE: sin Margen/Column; hijos=", menu.get_child_count())
+		print("PROBE: sin Margen/Scroll/Column; hijos=", menu.get_child_count())
 	else:
 		for c in col.get_children():
 			print("PROBE: %s vis=%s size=%s text=%s" % [
