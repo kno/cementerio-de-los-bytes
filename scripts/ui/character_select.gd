@@ -102,7 +102,9 @@ func _refresh() -> void:
 		var boton := Button.new()
 		if selected:
 			boton.text = tr("BTN_SELECTED")
-			boton.disabled = true
+			boton.pressed.connect(func() -> void:
+				AudioManager.play_sfx("confirm", 4)
+				elegido.emit(str(ch.id)))
 		elif unlocked:
 			boton.text = tr("BTN_SELECT")
 			boton.pressed.connect(func() -> void:
