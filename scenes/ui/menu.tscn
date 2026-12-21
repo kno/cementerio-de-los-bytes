@@ -32,7 +32,7 @@ unique_name_in_owner = true
 layout_mode = 2
 theme_type_variation = &"Title"
 horizontal_alignment = 1
-
+theme_override_font_sizes/font_size = 10
 autowrap_mode = 3
 [node name="Copyright" type="Label" parent="Margen/Column"]
 unique_name_in_owner = true
@@ -52,6 +52,7 @@ layout_mode = 2
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_font_sizes/font_size = 9
+autowrap_mode = 3
 
 [node name="Spacer2" type="Control" parent="Margen/Column"]
 layout_mode = 2
