@@ -35,9 +35,12 @@ jobs:
             "https://github.com/godotengine/godot/releases/download/4.8-stable/Godot_v4.8-stable_export_templates.tpz"
           mkdir -p /tmp/tpl
           unzip -q templates.tpz -d /tmp/tpl
-          VDIR=$(find /tmp/tpl -maxdepth 2 -type d -name "4.8*" | head -1)
+          TPL_ZIP=$(find /tmp/tpl -name "web_nothreads_release.zip" | head -1)
+          VDIR=$(dirname "$TPL_ZIP")
           mkdir -p "$HOME/.local/share/godot/export_templates"
           cp -r "$VDIR" "$HOME/.local/share/godot/export_templates/4.8.stable"
+          find "$HOME/.local/share/godot/export_templates/4.8.stable" \
+            -maxdepth 1 -name "web_nothreads*" | head -5
           chmod +x Godot_v4.8-stable_linux.x86_64
           ./Godot_v4.8-stable_linux.x86_64 --version
 
