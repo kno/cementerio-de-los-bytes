@@ -298,7 +298,7 @@ func _check_t2_titulo() -> void:
 			"S4: falta la línea '(C) 1994 BYTEWORKS · ANTIVIRUS'")
 	# Console window with writing effect: at instantiation the text is an
 	# INCOMPLETE prefix; completar_consola() finishes it already.
-	var consola: Label = menu.get_node_or_null("%ConsoleText")
+	var consola: RichTextLabel = menu.get_node_or_null("%ConsoleText")
 	_exige(consola != null, "S4: falta la ventana de consola (%ConsoleText)")
 	if consola != null:
 		var completo := _t2_consola_completa()

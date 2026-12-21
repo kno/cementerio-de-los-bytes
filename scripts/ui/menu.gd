@@ -21,7 +21,7 @@ const RETARSO_CONSOLA := 0.35
 
 var _notice: Label
 var _notice_t := 0.0
-var _consola: Label
+var _consola: RichTextLabel
 var _consola_text := ""
 var _consola_idx := 0
 var _consola_t := 0.0
@@ -69,10 +69,7 @@ func _ready() -> void:
 	%Title.add_theme_font_size_override("font_size", fs)
 	# S2 (advisor R3): the reservation is measured with the final joined
 	# text and autowrap applied: the writing effect does not move buttons.
-	_consola.text = _consola_text
-	var h := _consola.get_combined_minimum_size().y
 	_consola.text = ""
-	_consola.custom_minimum_size = Vector2(0, h)
 	_refrescar_record()
 	UIManager.apply_safe_area($Margen)
 	%AchButton.text = tr("BTN_ACH")
