@@ -3,10 +3,12 @@ extends SceneTree
 ## Para cada resolución: (a) ningún Control sale del viewport (el menú del
 ## mock ya no tiene ScrollContainer — nunca puede mostrar scrollbars —: su
 ## Column se escala de forma uniforme (fit-scale de menu.gd) y se exige que
-## su tamaño visual (min * s) quepa en el viewport; los tres paneles de
-## Fase 4 —tienda, personajes y logros— adoptan el mismo contrato relajado:
-## su carcasa y su ScrollContainer caben en el viewport y el contenido
-## desplazable vive dentro del scroll, sin exigir que quepa);
+## su tamaño visual (min * s) quepa en el viewport; la tienda (Fase 4)
+## adopta el mismo contrato SIN scroll: sin ScrollContainer, carcasa centrada
+## dentro del viewport, 4 cards visibles y alto minimo <= 300 px (presupuesto
+## del canvas de 320 px); personajes y logros conservan el contrato relajado
+## scrollable: su carcasa y su ScrollContainer caben en el viewport y el
+## contenido desplazable vive dentro del scroll, sin exigir que quepa);
 ## (b) los botones del menú no se mueven durante el efecto de escritura;
 ## (c) en el panel de nivel, hacer scroll no mueve los botones;
 ## (d) el HUD ocupa menos del 25 % del alto del viewport.
@@ -57,8 +59,8 @@ func _controles_fuera(node: Node, vr: Rect2) -> Array:
 			pila.append(h)
 	return fuera
 
-## Contrato relajado para los paneles scrollables de Fase 4 (tienda,
-## personajes, logros), el mismo que adopta el menú en _comprobar_menu: la
+## Contrato relajado para los paneles scrollables de Fase 4 (personajes,
+## logros), el mismo que adopta el menú en _comprobar_menu: la
 ## carcasa del panel (PanelContainer) y su ScrollContainer deben caber en el
 ## viewport; el contenido desplazable vive dentro del ScrollContainer y no se
 ## exige que quepa (Godot dimensiona los hijos del scroll al contenido y el
@@ -198,9 +200,46 @@ func _comprobar_shop(res: Vector2) -> void:
 	root.add_child(panel)
 	await process_frame
 	await process_frame
-	_comprobar_contrato_scrollado(panel, res, "shop")
+	_comprobar_contrato_sinscroll(panel, res, "shop")
 	panel.queue_free()
 	await process_frame
+
+## Contrato SIN scroll de la tienda (requisito del usuario: "la tienda debe
+## mostrarse toda de una, sin scroll"; misma filosofía que el contrato sin
+## scrollbars del menú, commit 568a13f): el panel NO debe contener ningún
+## ScrollContainer (nunca puede mostrar scrollbars), la carcasa (el
+## PanelContainer centrado por el CenterContainer) debe caber en el viewport
+## en toda resolución, las 4 cards de mejora deben existir y el alto minimo
+## de la carcasa debe quedarse dentro del presupuesto del canvas de 320 px
+## (<= 300 px; 289 px medidos) para que la lista entera se vea de una.
+func _comprobar_contrato_sinscroll(panel: Node, res: Vector2, etiqueta: String) -> void:
+	var vr := _viewport_rect()
+	var scroll: ScrollContainer = null
+	var shells: Array = []
+	var cards: Array = []
+	var pila: Array = [panel]
+	while not pila.is_empty():
+		var n: Node = pila.pop_back()
+		if n is ScrollContainer:
+			scroll = n
+		if n is PanelContainer:
+			if n.get_parent() is CenterContainer:
+				shells.append(n)
+			else:
+				cards.append(n)
+		for h in n.get_children():
+			pila.append(h)
+	_exige(scroll == null, "%s %s: el panel sin scroll no debe contener ScrollContainer" % [etiqueta, str(res)])
+	_exige(shells.size() == 1, "%s %s: se esperaba una carcasa (PanelContainer centrado), hay %d" % [etiqueta, str(res), shells.size()])
+	_exige(cards.size() == 4, "%s %s: se esperan 4 cards de tienda, hay %d" % [etiqueta, str(res), cards.size()])
+	if shells.size() == 1:
+		var carcasa: Control = shells[0]
+		var rc: Rect2 = carcasa.get_global_rect()
+		_exige(rc.position.x >= vr.position.x and rc.end.x <= vr.end.x \
+				and rc.position.y >= vr.position.y and rc.end.y <= vr.end.y, \
+				"%s %s: la carcasa del panel no cabe en el viewport (%s fuera de %s)" % [etiqueta, str(res), str(rc), str(vr)])
+		var alto := carcasa.get_combined_minimum_size().y
+		_exige(alto <= 300.0, "%s %s: la carcasa mide %.0f px de alto minimo (> 300 px del presupuesto del canvas de 320 px)" % [etiqueta, str(res), alto])
 
 
 func _comprobar_chars(res: Vector2) -> void:
