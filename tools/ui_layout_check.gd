@@ -10,7 +10,12 @@ extends SceneTree
 ## scrollable: su carcasa y su ScrollContainer caben en el viewport y el
 ## contenido desplazable vive dentro del scroll, sin exigir que quepa);
 ## (b) los botones del menú no se mueven durante el efecto de escritura;
-## (c) en el panel de nivel, hacer scroll no mueve los botones;
+## (c) el panel de nivel (rediseño "la subida sin scroll", opción A) adopta
+## el mismo contrato SIN scroll que la tienda: sin ScrollContainer dentro
+## del panel, carcasa (PanelContainer centrado por el CenterContainer) que
+## cabe en el viewport, las 3 cards de opciones presentes y un presupuesto
+## de altura mínimo estructural (el fit-scale de level_up_panel.gd absorbe
+## lienzos más cortos, nunca hay scroll);
 ## (d) el HUD ocupa menos del 25 % del alto del viewport.
 
 const RESOLUCIONES := [
@@ -149,36 +154,105 @@ func _comprobar_menu(res: Vector2) -> void:
 	menu.queue_free()
 	await process_frame
 
+## Arsenal stub para el contrato del panel de nivel: el panel tira las
+## opciones del grupo "arsenal" (Roll.generate); headless no hay arsenal,
+## así que un stub con la API de resúmenes vacíos hace que el roll ofrezca
+## las 3 opciones (armas/passives nuevas de ArsenalRutas) y el contrato
+## pueda exigir las 3 cards.
+class ArsenalFalso extends Node:
+	var weapons: Array = []
+	var passives: Array = []
+	func evolucion_lista() -> Variant:
+		return null
+	func weapons_resumen() -> Array:
+		return []
+	func passives_resumen() -> Array:
+		return []
+
 func _comprobar_panel(res: Vector2) -> void:
+	var stub := ArsenalFalso.new()
+	stub.add_to_group("arsenal")
+	root.add_child(stub)
 	var panel = load("res://scenes/level_up_panel.tscn").instantiate()
 	root.add_child(panel)
 	await process_frame
-	for m in ["open", "_open", "show_panel"]:
-		if panel.has_method(m):
-			panel.call(m)
-			break
+	panel.call("_open")
+	# Frames de estabilización: el fit-scale sólo se aplica con el mínimo cacheado
+	# validado post-layout (_refrescar_min_cache), que estabiliza ~2-3
+	# frames después de abrir (CenterContainer redimensiona la carcasa a su
+	# mínimo y entonces la medición coincide).
+	await process_frame
+	await process_frame
 	await process_frame
 	await process_frame
 	var vr := _viewport_rect()
-	var fuera := _controles_fuera(panel, vr)
+	var carcasa := _comprobar_contrato_panel_sinscroll(panel, res, "levelup")
+	# El barrido de controles fuera se limita a la subárbol de la carcasa:
+	# MarginContainer/CenterContainer son wrappers estructurales invisibles
+	# que no pueden medir menos que su mínimo de contenido, así que en
+	# viewports más cortos que la carcasa desbordan legítimamente el rect
+	# (el fit-scale escala la carcasa dentro de ellos). La superficie visible
+	# (carcasa + descendientes) sí debe caber entera en el viewport.
+	var fuera := _controles_fuera(carcasa if carcasa != null else panel, vr)
 	_exige(fuera.is_empty(), "panel %s: controles fuera del viewport: %s" % [str(res), str(fuera)])
+	panel.queue_free()
+	# Liberación inmediata: el stub no debe quedar en el grupo "arsenal"
+	# para las comprobaciones posteriores (hud.gd se conecta a
+	# arsenal_cambiado en el primer node del grupo).
+	stub.free()
+	await process_frame
+
+## Contrato SIN scroll del panel de nivel (rediseño "la subida sin scroll",
+## opción A: cabecera de dos líneas — título font 9 + TU BUILD font 7 —, 3
+## cards compactas ~70-85 px con su row de acciones de 44 px y pie de
+## acciones de 44 px): réplica del contrato de la tienda
+## (_comprobar_contrato_sinscroll, que se queda byte-identical): el panel NO
+## debe contener ningún ScrollContainer (nunca puede mostrar scrollbars), la
+## carcasa (el PanelContainer centrado por el CenterContainer) debe caber en
+## el viewport en toda resolución, las 3 cards de opciones deben existir y
+## el alto minimo de la carcasa debe quedarse dentro del presupuesto
+## estructural (3 cards con rows de 44 px + cabecera de 2 líneas + pie de
+## 44 px). En lienzos más cortos que la carcasa, el fit-scale de
+## level_up_panel.gd (s >= 0.5) la escala uniforme en vez de scrollear.
+## Presupuesto: 349 px medidos (3 cards ~83 px con rows de acciones de
+## 44 px + cabecera de dos líneas + pie de 44 px + separaciones); con las
+## rows de 44 px exigidas por el contrato táctil, caber en el canvas de
+## 320 px sin escalar es estructuralmente imposible, así que el límite acota
+## el mínimo estructural (regresión) y el fit-scale cubre los lienzos más
+## cortos (en el canvas de 320 px se mide s = 0.917, muy por encima de la
+## guarda 0.5).
+const PANEL_PRESUPUESTO_ALTO := 352.0
+
+func _comprobar_contrato_panel_sinscroll(panel: Node, res: Vector2, etiqueta: String) -> Control:
+	var vr := _viewport_rect()
 	var scroll: ScrollContainer = null
-	var retry: Button = panel.get_node_or_null("%ButtonRetry")
+	var shells: Array = []
+	var cards: Array = []
 	var pila: Array = [panel]
 	while not pila.is_empty():
 		var n: Node = pila.pop_back()
 		if n is ScrollContainer:
 			scroll = n
+		if n is PanelContainer:
+			if n.get_parent() is CenterContainer:
+				shells.append(n)
+			else:
+				cards.append(n)
 		for h in n.get_children():
 			pila.append(h)
-	if scroll != null and retry != null:
-		var y0 := retry.global_position.y
-		scroll.get_v_scrollbar().value = scroll.get_v_scrollbar().max_value
-		await process_frame
-		var y1 := retry.global_position.y
-		_exige(is_equal_approx(y0, y1), "panel %s: el botón se movió con el scroll (%.1f -> %.1f)" % [str(res), y0, y1])
-	panel.queue_free()
-	await process_frame
+	_exige(scroll == null, "%s %s: el panel sin scroll no debe contener ScrollContainer" % [etiqueta, str(res)])
+	_exige(shells.size() == 1, "%s %s: se esperaba una carcasa (PanelContainer centrado), hay %d" % [etiqueta, str(res), shells.size()])
+	_exige(cards.size() == 3, "%s %s: se esperan 3 cards de opciones, hay %d" % [etiqueta, str(res), cards.size()])
+	var carcasa: Control = null
+	if shells.size() == 1:
+		carcasa = shells[0]
+		var rc: Rect2 = carcasa.get_global_rect()
+		_exige(rc.position.x >= vr.position.x and rc.end.x <= vr.end.x \
+				and rc.position.y >= vr.position.y and rc.end.y <= vr.end.y, \
+				"%s %s: la carcasa del panel no cabe en el viewport (%s fuera de %s)" % [etiqueta, str(res), str(rc), str(vr)])
+		var alto := carcasa.get_combined_minimum_size().y
+		_exige(alto <= PANEL_PRESUPUESTO_ALTO, "%s %s: la carcasa mide %.0f px de alto minimo (> %.0f px del presupuesto)" % [etiqueta, str(res), alto, PANEL_PRESUPUESTO_ALTO])
+	return carcasa
 
 func _comprobar_hud(res: Vector2) -> void:
 	var hud = load("res://scenes/hud.tscn").instantiate()

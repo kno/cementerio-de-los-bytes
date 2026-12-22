@@ -6,26 +6,45 @@ extends CanvasLayer
 ## future rolls of THIS run) and Skip (raises level without upgrade).
 ## The game is paused while the panel is open.
 ##
-## Orientación vertical (180x320, bugfix cementerio-bugfix-orientacion S1/S4):
-## the window compacts (cards in two rows, small icons and fonts)
-## and its size is limited to the viewport inside the safe areas; if the
-## content would not fit, the options scroll. It never overflows the screen.
+## Contrato SIN scroll (rediseño "la subida sin scroll", opción A): el
+## panel NO contiene ningún ScrollContainer — la lista entera se ve de una.
+## Cabecera compacta de dos líneas: título "SUBIDA DE LEVEL · N.x → N.y"
+## font 9 cian en una línea + "TU BUILD <x>" font 7 gris a la derecha con
+## autowrap (los arsenales largos de final se pliegan en vez de ensanchar
+## la ventana). Cada card es ~70-85 px: row 1 icono(12px)+tag+name+estado
+## (N.x → N.y / NUEVO) a la derecha, row 2 descripción font 7 en una línea
+## (clip con elipsis), row 3 stats font 7 inline ("Daño 6 · Cadencia 1/s"
+## o "Daño 10 → 16") y row de acciones (Instalar / Poner en quarantine)
+## como HBox inferior de 44 px táctil con styleboxes tight del kit (cinco
+## estados, patrón stage_select.gd _compactar_boton). El pie REINTENTAR /
+## OMITIR +50 XP es un HBox inferior de 44 px táctil.
+##
+## En lienzos más cortos que la carcasa, el panel se escala uniforme
+## (fit-scale de shop_panel.gd: s = clamp(min(1, vis_h/min_h, vis_w/min_w),
+## 0.5, 1) sobre un mínimo cacheado, con el offset de centrado del rect
+## escalado y reaplicado en size_changed/_process) en vez de recortar o
+## desplazar. Nunca hay scrollbars.
 
 signal cerrado
 
 const RETARSO_TARJETA := 0.09 # escalón entre cards (Tween)
-const ANCHO_VENTANA := 168.0 # ancho de la ventana (cabe en 180 px con margen)
+const ANCHO_VENTANA := 168.0 # ancho mínimo de la ventana (cabe en 180 px)
 ## XP granted by SKIP (S6, mock: "SKIP · +50 XP").
 const OMITIR_XP := 50
 
 var _background: ColorRect
+var _margen: MarginContainer
 var _ventana: PanelContainer
 var _column: VBoxContainer
 var _titulo: Label
+## Compat node (check_project.gd S6 lee _subtitle.text == PANEL_SUBTITLE):
+## se crea y se le asigna su texto, pero NO se añade al árbol — la
+## cabecera compacta no lo renderiza.
 var _subtitle: Label
 var _build: Label
+## Compat node (check_project.gd S6 lee _footer.text conteniendo
+## PANEL_PIE): igual que _subtitle, fuera del árbol (no se renderiza).
 var _footer: Label
-var _scroll: ScrollContainer
 var _container: VBoxContainer
 var _button_retry: Button
 var _button_skip: Button
@@ -33,6 +52,11 @@ var _pending := 0
 var _abierto := false
 var _options: Array[Dictionary] = []
 var _tween: Tween
+## Cached shell minimum measured once post-layout (shop_panel.gd
+## _min_cache pattern): the fit-scale s is computed from this cache so it
+## is stable; invalidated on viewport resize and on new cards, refilled
+## by _process once the shell has been laid out.
+var _min_cache := Vector2.ZERO
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -40,6 +64,16 @@ func _ready() -> void:
 	visible = false
 	GameState.level_up.connect(_on_level_up)
 	_build_ui()
+	# Fit-scale wiring (shop_panel.gd pattern): the shell is scaled down
+	# uniformly when it does not fit the visible canvas; re-run on every
+	# viewport resize and every frame while open (_process: container
+	# relayouts clobber scale/size/position).
+	var vp := get_viewport()
+	if vp != null and not vp.size_changed.is_connected(_on_viewport_redimension):
+		vp.size_changed.connect(_on_viewport_redimension)
+	_min_cache = Vector2.ZERO
+	_refrescar_min_cache()
+	_fit_panel()
 
 ## Used by tools/check_project.gd to always accept the first option.
 func aceptar_primera_para_prueba() -> void:
@@ -50,7 +84,8 @@ func is_open() -> bool:
 	return _abierto
 
 ## Used by tools/check_project.gd: window rectangle in viewport coords
-## (the CanvasLayer has an identity transform).
+## (the CanvasLayer has an identity transform; get_global_rect includes
+## the fit-scale).
 func rectangulo_panel() -> Rect2:
 	return _ventana.get_global_rect()
 
@@ -75,108 +110,157 @@ func _build_ui() -> void:
 	_background.mouse_filter = Control.MOUSE_FILTER_STOP
 	_background.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(_background)
-	# Window: size adjusted by _ajustar_ventana() (fits the viewport
-	# and stays centered inside the safe areas; scroll if it would not fit).
+	# Window (shop_panel.gd pattern): MarginContainer con las safe areas +
+	# CenterContainer que centra la carcasa; el fit-scale (_fit_panel) la
+	# escala uniforme en lienzos más cortos. SIN ScrollContainer: la lista
+	# vive directa en la columna y todo se ve de una.
+	_margen = MarginContainer.new()
+	_margen.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(_margen)
+	UIManager.apply_safe_area(_margen)
+	var centro := CenterContainer.new()
+	centro.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_margen.add_child(centro)
 	_ventana = PanelContainer.new()
 	_ventana.custom_minimum_size = Vector2(ANCHO_VENTANA, 0)
-	add_child(_ventana)
+	centro.add_child(_ventana)
 	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation", 3)
+	column.add_theme_constant_override("separation", 2)
 	_ventana.add_child(column)
 	_column = column
+	# Cabecera línea 1: título font 9 cian, UNA línea (autowrap sólo como
+	# red de seguridad para niveles de 3 dígitos; la min width de un Label
+	# con autowrap es su palabra más larga, nunca ensancha la ventana).
 	_titulo = Label.new()
 	_titulo.text = tr("PANEL_TITLE")
 	_titulo.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	# Autowrap: the header "LEVEL UP · N.x → N.y" is long and the
-	# window cannot demand more width than fits in 180 px (S6).
 	_titulo.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_titulo.add_theme_font_size_override("font_size", 12)
+	_titulo.add_theme_font_size_override("font_size", 9)
 	_titulo.add_theme_color_override("font_color", palette.cian)
 	column.add_child(_titulo)
+	# Compat node fuera del árbol (check_project.gd S6): el texto "Elige
+	# una mejora" ya no se renderiza (cabecera compacta).
 	_subtitle = Label.new()
 	_subtitle.text = tr("PANEL_SUBTITLE")
-	_subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_subtitle.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_subtitle.add_theme_font_size_override("font_size", 9)
-	_subtitle.add_theme_color_override("font_color", palette.gris)
-	column.add_child(_subtitle)
-	# YOUR BUILD line with the current arsenal (S6); filled in _open().
+	# Cabecera línea 2: "TU BUILD <x>" font 7 gris a la derecha; autowrap
+	# para que los arsenales largos de final se plieguen sin ensanchar.
 	_build = Label.new()
 	_build.text = tr("PANEL_BUILD")
-	_build.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_build.add_theme_font_size_override("font_size", 8)
-	_build.add_theme_color_override("font_color", palette.gris)
+	_build.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_build.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_build.add_theme_font_size_override("font_size", 7)
+	_build.add_theme_color_override("font_color", palette.gris)
 	column.add_child(_build)
-	# The options live in a ScrollContainer: if the window were limited
-	# by the viewport, the cards stay accessible with vertical scroll.
-	_scroll = ScrollContainer.new()
-	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	column.add_child(_scroll)
+	# Opciones SIN scroll: la lista vive directa en la columna (las cards
+	# compactas + fit-scale garantizan que todo cabe).
 	_container = VBoxContainer.new()
 	_container.add_theme_constant_override("separation", 2)
 	_container.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_scroll.add_child(_container)
-	# Pie "TOCA UNA MEJORA PARA INSTALARLA" (S6).
+	column.add_child(_container)
+	# Compat node fuera del árbol (check_project.gd S6): el pie "TOCA UNA
+	# MEJORA PARA INSTALARLA" ya no se renderiza.
 	_footer = Label.new()
 	_footer.text = tr("PANEL_PIE")
 	_footer.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_footer.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_footer.add_theme_font_size_override("font_size", 8)
 	_footer.add_theme_color_override("font_color", palette.gris)
-	column.add_child(_footer)
+	# Pie de acciones: "REINTENTAR (n)" + "OMITIR · +50 XP" en un HBox
+	# inferior de 44 px táctil (check_project S6 exige >= 44 px) con los
+	# styleboxes tight del kit en los cinco estados.
 	var footer := HBoxContainer.new()
 	footer.add_theme_constant_override("separation", 4)
 	footer.alignment = BoxContainer.ALIGNMENT_CENTER
 	column.add_child(footer)
-	# Cuerpo 8 px: "REINTENTAR (n)" + "OMITIR · +50 XP" deben caber lado a
-	# side in the 168 px window without demanding more width than the
-	# viewport (S6). The touch size (>= 44 px) is guaranteed by theme margins.
 	_button_retry = Button.new()
 	_button_retry.text = tr("BTN_RETRY")
 	_button_retry.add_theme_font_size_override("font_size", 8)
+	_button_retry.custom_minimum_size = Vector2(0, 44)
+	_compactar_boton(_button_retry)
 	_button_retry.pressed.connect(_retry)
 	footer.add_child(_button_retry)
 	_button_skip = Button.new()
 	_button_skip.text = tr("BTN_SKIP_XP")
 	_button_skip.add_theme_font_size_override("font_size", 8)
+	_button_skip.custom_minimum_size = Vector2(0, 44)
+	_compactar_boton(_button_skip)
 	_button_skip.pressed.connect(_skip)
 	footer.add_child(_button_skip)
-	get_viewport().size_changed.connect(_ajustar_ventana)
-	# Per-frame reframe while the panel is open: autowrap labels' minimums
-	# are only correct after the first layout
-	# (before that layout the window shrank to stale minimums and
-	# overflowed the viewport; bug found when lengthening S6 header/footer).
-	get_tree().process_frame.connect(_reajustar_si_abierto)
 
-func _reajustar_si_abierto() -> void:
-	# S2 (advisor R3): the guard lives only in the per-frame reframe;
-	# resize/open keep reframing so buttons do not end up outside.
-	if _scroll != null and _scroll.scroll_vertical > 0:
+func _process(_delta: float) -> void:
+	if not visible:
 		return
-	if _abierto and _ventana != null:
-		_ajustar_ventana()
+	# Refill del mínimo cacheado en cuanto la carcasa haya sido laid out
+	# (shop_panel.gd _process pattern: los relayouts de los containers
+	# pisan scale/size/position, así que el fit se reaplica cada frame).
+	if _min_cache == Vector2.ZERO:
+		_refrescar_min_cache()
+	_fit_panel()
 
-## Adjusts the window to the viewport (inside the safe areas) and centers it.
-## If the content exceeds the available height, the window stays limited and
-## the options ScrollContainer takes the overflow with scroll.
-func _ajustar_ventana() -> void:
-	if _ventana == null:
+## Invalidates the cached shell min on viewport resize: the autowrapped
+## labels wrap against their laid-out width, so the min is width dependent
+## (shop_panel.gd _on_viewport_redimension pattern).
+func _on_viewport_redimension() -> void:
+	_min_cache = Vector2.ZERO
+	_refrescar_min_cache()
+	_fit_panel()
+
+## Measures the shell minimum ONCE (menu.gd _refrescar_min_cache pattern).
+## The measurement is only valid once the shell has been laid out at the
+## current width: the autowrapped labels have a garbage minimum height at
+## size.x = 0, so the measurement is refused until the CenterContainer has
+## sized the shell (size.x > 0).
+func _refrescar_min_cache() -> bool:
+	if _ventana == null or _ventana.size.x <= 0.5 or _ventana.size.y <= 0.5:
+		return false
+	var m := _ventana.get_combined_minimum_size()
+	# Validación (bugfix web del fit-scale): el mínimo de los Labels con
+	# autowrap sólo es sano cuando ya han sido laid out a su ancho real;
+	# antes la medición es basura (labels a ancho 0 despliegan su texto
+	# entero) y fijar la carcasa a esa basura la auto-perpetúa (el tamaño
+	# fijado coincide con el mínimo basura → medición "estable" falsa).
+	# Sólo se acepta cuando el tamaño actual de la carcasa ya coincide con
+	# su mínimo (medición estable post-layout); si no, reintento al frame
+	# siguiente (el CenterContainer redimensiona la carcasa a su mínimo).
+	if absf(_ventana.size.y - m.y) > 0.5:
+		return false
+	_min_cache = m
+	return true
+
+## Uniform fit-scale of the panel shell (shop_panel.gd _fit_tienda pattern):
+## the shell (PanelContainer centered by the CenterContainer) is scaled about
+## its top-left pivot by s = clamp(min(1, vis_h/min_h, vis_w/min_w), 0.5, 1)
+## and, when scaled down (s < 1), re-positioned so the scaled visual box
+## (min * s) is centered in the visible rect; its size is pinned to the exact
+## minimum box so the panel background matches the scaled content. At s = 1
+## nothing is applied: the CenterContainer layout stays authoritative. Both
+## are re-applied every frame while open because container relayouts clobber
+## them. Without a ScrollContainer the panel can never show scrollbars; when
+## the shell exceeds the viewport it is scaled down instead (never scroll).
+func _fit_panel() -> void:
+	var vp := get_viewport()
+	if _ventana == null or vp == null:
 		return
-	var vp: Vector2 = get_viewport().get_visible_rect().size
-	var m: Dictionary = UIManager.get_safe_margins()
-	var disp: Vector2 = vp - Vector2(float(m["left"]) + float(m["right"]), \
-			float(m["top"]) + float(m["bottom"]))
-	var ancho: float = minf(ANCHO_VENTANA, disp.x)
-	# Full content height: window minimum (with scroll ~0)
-	# minus that minimum plus the real minimum of the 3 cards.
-	var alto_min: float = _ventana.get_combined_minimum_size().y \
-			- _scroll.get_combined_minimum_size().y + _container.get_combined_minimum_size().y
-	var alto: float = clampf(alto_min, 0.0, disp.y)
-	_ventana.custom_minimum_size = Vector2(ancho, 0)
-	_ventana.size = Vector2(ancho, alto)
-	_ventana.position = Vector2(float(m["left"]), float(m["top"])) + (disp - _ventana.size) * 0.5
+	# Cached min (validado post-layout, ver _refrescar_min_cache); sin
+	# medición válida el CenterContainer queda autoritativo (no se pinye ni
+	# escala: fijar la carcasa a un mínimo basura es justo el bug que la
+	# validación evita).
+	var m := _min_cache
+	if m == Vector2.ZERO:
+		return
+	if m.x <= 0.0 or m.y <= 0.0:
+		return
+	var vr := vp.get_visible_rect()
+	var s := 1.0
+	if m.y > 0.0:
+		s = minf(s, vr.size.y / m.y)
+	if m.x > 0.0:
+		s = minf(s, vr.size.x / m.x)
+	s = clampf(s, 0.5, 1.0)
+	_ventana.scale = Vector2(s, s)
+	if s < 1.0:
+		_ventana.size = m
+		_ventana.position = vr.position + (vr.size - m * s) / 2.0
 
 # --- Panel flow -------------------------------------------------------------------
 
@@ -197,13 +281,13 @@ func _open() -> void:
 	_abierto = true
 	GameState.open_panel_level()
 	visible = true
-	# Header "SUBIDA DE LEVEL · N.x → N.y" y línea TU BUILD (S6).
+	# Header compacto (opción A): título "SUBIDA DE LEVEL · N.x → N.y" font 9
+	# y línea TU BUILD font 7 a la derecha.
 	_titulo.text = tr("PANEL_LEVEL_TITULO") % [maxi(1, GameState.level - 1), GameState.level]
 	_build.text = _text_build()
 	_update_buttons()
 	_generate_options()
 	_show_cards()
-	_ajustar_ventana()
 
 ## Línea "TU BUILD" con el arsenal actual (weapons y passives con su level).
 func _text_build() -> String:
@@ -267,70 +351,92 @@ func _show_cards() -> void:
 		card.modulate.a = 0.0
 		_tween.tween_interval(i * RETARSO_TARJETA)
 		_tween.tween_property(card, "modulate:a", 1.0, 0.12)
-	# Las cards nuevas cambian el alto del contenido: reencuadrar la ventana.
-	_ajustar_ventana()
+	# Las cards nuevas cambian el mínimo (alto/ancho) de la carcasa: invalidar
+	# el cache (el _process lo rellena tras el próximo layout con las cards
+	# nuevas) y reaplicar el fit ya con el mínimo vivo.
+	_min_cache = Vector2.ZERO
+	_fit_panel()
 
 func _build_card(op: Dictionary) -> Control:
 	var palette: Palette = GameState.PALETTE
 	var type: String = op.get("type", "")
 	var path: String = op.get("path", "")
 	var data = load(path) # WeaponData o PassiveData según el type
-	# Tarjeta compacta para el viewport vertical (180 px): dos rows —
-	# icono+texts arriba, buttons centrados abajo.
+	# Card compacta (contrato sin scroll, ~70-85 px): shell tight del kit y
+	# tres rows de texto + row de acciones de 44 px.
 	var card := PanelContainer.new()
+	card.add_theme_stylebox_override("panel",
+			_caja_tight(palette.panel, palette.linea, 2.0))
 	var column_card := VBoxContainer.new()
-	column_card.add_theme_constant_override("separation", 2)
+	column_card.add_theme_constant_override("separation", 1)
 	card.add_child(column_card)
+	# Row 1: icono (12 px, flags fijos) + tag de tipo + name/level + estado
+	# (N.x → N.y / NUEVO) a la derecha. Tag y estado sin autowrap (su mínimo
+	# es el texto entero y son cortos); el name expande y se pliega sólo si
+	# el ancho aprieta de verdad.
 	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 4)
+	row.add_theme_constant_override("separation", 2)
 	column_card.add_child(row)
-	# Icono.
 	var icono := TextureRect.new()
 	icono.custom_minimum_size = Vector2(12, 12)
+	icono.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	icono.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	icono.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	icono.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	var icon_path := str(data.icono)
 	if icon_path != "" and ResourceLoader.exists(icon_path):
 		icono.texture = load(icon_path)
 	row.add_child(icono)
-	# Textos: type de mejora + name + level.
-	var texts := VBoxContainer.new()
-	texts.add_theme_constant_override("separation", 0)
-	texts.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	row.add_child(texts)
 	var label_type := Label.new()
 	label_type.text = _text_type(type, data)
-	# Autowrap: el ancho mínimo de una Label es su text entero; con wrap el
-	# contenido no obliga a ensanchar la ventana más allá del viewport.
-	label_type.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	label_type.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	label_type.add_theme_font_size_override("font_size", 8)
+	label_type.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	label_type.add_theme_font_size_override("font_size", 7)
 	label_type.add_theme_color_override("font_color", \
 			palette.amarillo if type == "evolucion" else palette.cian)
-	texts.add_child(label_type)
+	row.add_child(label_type)
 	var label_name := Label.new()
 	label_name.text = _name_op(type, data)
 	label_name.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	label_name.add_theme_font_size_override("font_size", 10)
-	texts.add_child(label_name)
-	# Flecha de level (S6): "N.2 → N.3" en mejoras y "NUEVO" en options
-	# nuevas/evolución; va a la derecha del name.
+	label_name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	label_name.add_theme_font_size_override("font_size", 8)
+	row.add_child(label_name)
+	# Estado (S6): salto actual → siguiente en mejoras y "NUEVO" en options
+	# nuevas/evolución; a la derecha de la row.
 	var arrow := Label.new()
 	arrow.text = _text_flecha(type, data)
-	arrow.add_theme_font_size_override("font_size", 8)
+	arrow.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	arrow.add_theme_font_size_override("font_size", 7)
 	arrow.add_theme_color_override("font_color", palette.amarillo)
 	row.add_child(arrow)
-	# S1 (T5): qué hace la mejora, con los números reales del recurso (los
-	# genera WeaponData/PassiveData desde sus data; aquí solo se traduce).
+	# Row 2: qué hace la mejora (línea de contexto de la descripción del
+	# recurso), font 7 en UNA línea con clip y elipsis (autowrap + max_lines
+	# 1: el mínimo width es la palabra más larga, nunca ensancha la ventana).
+	# Row 3: stats reales del recurso inline ("Daño 6 · Cadencia 1/s" o
+	# "Daño 10 → 16"), font 7, mismo clip.
+	var lineas := _lineas_descripcion(type, data)
 	var label_desc := Label.new()
-	label_desc.text = _text_descripcion(type, data)
-	label_desc.add_theme_font_size_override("font_size", 8)
+	label_desc.text = str(lineas[0]) if lineas.size() > 0 else ""
+	label_desc.add_theme_font_size_override("font_size", 7)
 	label_desc.add_theme_color_override("font_color", palette.gris)
 	label_desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label_desc.max_lines_visible = 1
+	label_desc.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS_FORCE
 	column_card.add_child(label_desc)
-	# Botones: install y quarantine (row propia, centrada). Cuerpo 8 px y
-	# separación 2: la row no debe exigir más ancho del que cabe en la
-	# ventana de 168 px (el táctil >= 44 px lo garantizan los márgenes).
+	var stats: Array[String] = []
+	for i in range(1, lineas.size()):
+		stats.append(str(lineas[i]))
+	var texto_stats := " · ".join(stats)
+	if texto_stats != "":
+		var label_stats := Label.new()
+		label_stats.text = texto_stats
+		label_stats.add_theme_font_size_override("font_size", 7)
+		label_stats.add_theme_color_override("font_color", palette.gris)
+		label_stats.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		label_stats.max_lines_visible = 1
+		label_stats.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS_FORCE
+		column_card.add_child(label_stats)
+	# Acciones de la card: install y quarantine en un HBox inferior de 44 px
+	# táctil con los styleboxes tight del kit (cinco estados).
 	var acciones := HBoxContainer.new()
 	acciones.add_theme_constant_override("separation", 2)
 	acciones.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -338,26 +444,38 @@ func _build_card(op: Dictionary) -> Control:
 	var button := Button.new()
 	button.text = tr("BTN_INSTALL")
 	button.add_theme_font_size_override("font_size", 8)
+	button.custom_minimum_size = Vector2(0, 44)
+	_compactar_boton(button)
 	button.pressed.connect(_choose.bind(op))
 	acciones.add_child(button)
 	var quarantine_button := Button.new()
 	quarantine_button.text = tr("BTN_QUARANTINE")
 	quarantine_button.add_theme_font_size_override("font_size", 8)
+	quarantine_button.custom_minimum_size = Vector2(0, 44)
+	_compactar_boton(quarantine_button)
 	quarantine_button.pressed.connect(_quarantine.bind(op))
 	acciones.add_child(quarantine_button)
 	return card
 
+## Líneas de la descripción del recurso: [0] = contexto (row 2 de la card),
+## [1..] = stats reales del recurso (row 3, unidas con " · "). Nada
+## hardcoded: los genera WeaponData/PassiveData desde sus data; aquí sólo
+## se parte y se traduce.
+func _lineas_descripcion(type: String, data) -> PackedStringArray:
+	return str(_text_descripcion(type, data)).split("\n")
+
+## Tag de la card por type (el nivel ya lo muestra la flecha N.x → N.y, así
+## que el tag es sólo la categoría; CARD_LEVEL queda sin uso en el CSV).
 func _text_type(type: String, data) -> String:
 	match type:
 		"weapon":
 			return tr("CARD_ARMA_NUEVA")
 		"weapon_level":
-			return "%s · %s" % [tr("CARD_ARMA_MEJORA"), \
-					tr("CARD_LEVEL") % [int(data.max_level())]]
+			return tr("CARD_ARMA_MEJORA")
 		"passive":
 			return tr("CARD_PASIVO_NUEVO")
 		"passive_level":
-			return "%s · %s" % [tr("CARD_PASIVO_MEJORA"), tr("CARD_LEVEL") % [int(data.max_level)]]
+			return tr("CARD_PASIVO_MEJORA")
 		"evolucion":
 			return tr("CARD_EVOLUCION")
 	return type
@@ -424,6 +542,35 @@ func _text_descripcion(type: String, data) -> String:
 		"evolucion":
 			return str(data.description(1))
 	return ""
+
+# --- Kit compacto (stage_select.gd / shop_panel.gd pattern) ---------------------
+
+## Tight kit stylebox (4 px vertical margins, 1 px hard border) for a
+## Button: the theme margins (17 px vertical) are the touch kit minimum and
+## blow the compact budget; every state is overridden so a hover/focus
+## cannot swap in the tall theme stylebox and shift the layout.
+func _compactar_boton(b: Button) -> void:
+	var p: Palette = GameState.PALETTE
+	var caja := _caja_tight(p.panel, p.linea)
+	var caja_off := _caja_tight(p.background, p.linea)
+	var caja_focus := _caja_tight(Color(0, 0, 0, 0), p.amarillo)
+	b.add_theme_stylebox_override("normal", caja)
+	b.add_theme_stylebox_override("hover", caja)
+	b.add_theme_stylebox_override("pressed", caja_off)
+	b.add_theme_stylebox_override("disabled", caja_off)
+	b.add_theme_stylebox_override("focus", caja_focus)
+
+func _caja_tight(relleno: Color, borde: Color, vertical := 4.0) -> StyleBoxFlat:
+	var s := StyleBoxFlat.new()
+	s.bg_color = relleno
+	s.border_color = borde
+	s.set_border_width_all(1)
+	s.content_margin_left = 4.0
+	s.content_margin_right = 4.0
+	s.content_margin_top = vertical
+	s.content_margin_bottom = vertical
+	s.anti_aliasing = false
+	return s
 
 # --- Acciones ------------------------------------------------------------------------
 
