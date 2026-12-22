@@ -4,27 +4,51 @@ extends CanvasLayer
 ## touch (buy buttons >= 44 px). UI Kit v2 aesthetics.
 ##
 ## No-scroll contract (user requirement: "la tienda debe mostrarse toda de
-## una, sin scroll"): the whole list is visible at once on canvases as short
-## as 320 px logical height (the 180x320 base viewport; ≈389 px at 390x844
-## web) — there is NO ScrollContainer anywhere in this panel. The shell
+## una, sin scroll"): the whole list is visible at once on ANY canvas height
+## — there is NO ScrollContainer anywhere in this panel. The shell
 ## (MarginContainer+CenterContainer) keeps it centered: header + 4 compact
-## cards + close = 289 px total (measured). Each card is an HBox [ VBox(name + level on
+## cards + close + build tag. Each card is an HBox [ VBox(name + level on
 ## line 1, description on line 2), buy button on the right ] with tight kit
 ## styleboxes (4 px vertical margins on all five states, the stage_select.gd
 ## _compactar_boton pattern) and card separation 2. The shell is 176 px wide
 ## (the 180 px logical viewport leaves no more room) and the buy button uses
-## font 7 so the name+level wraps to two lines, keeping the shell at 289 px.
+## font 7 so the name+level wraps to two lines. On canvases shorter than the
+## shell, the shell is uniform fit-scaled (s = clamp(min(1, vis_h/min_h,
+## vis_w/min_w), 0.5, 1), the menu.gd _fit_menu pattern) and re-centered
+## instead of clipping or scrolling; s = 1 on tall canvases leaves the look
+## untouched.
 
 signal cerrado
+
+## Build identifier shown at the bottom of the shell: cache disputes are
+## decidable from a screenshot (which build rendered it).
+const BUILD_TAG := "build v616f684"
 
 var _titulo: Label
 var _cryptos: Label
 var _lista: VBoxContainer
 var _boton_cerrar: Button
+var _ventana: PanelContainer
+## Cached shell minimum measured once after layout (menu.gd _min_cache
+## pattern): the fit-scale s is computed from this cache so it is stable;
+## invalidated on viewport resize and refilled by _process once the shell
+## has been laid out at the current width.
+var _min_cache := Vector2.ZERO
 
 func _ready() -> void:
 	layer = 30
 	_build()
+	# Fit-scale wiring (menu.gd _fit_menu pattern): the shell is scaled down
+	# uniformly when it does not fit the visible canvas; re-run on every
+	# viewport resize, once more deferred (post-layout) and every frame
+	# (_process: container relayouts clobber scale/size/position).
+	var vp := get_viewport()
+	if vp != null and not vp.size_changed.is_connected(_on_viewport_redimension):
+		vp.size_changed.connect(_on_viewport_redimension)
+	_min_cache = Vector2.ZERO
+	_fit_tienda()
+	call_deferred("_refrescar_min_cache")
+	call_deferred("_fit_tienda")
 
 func _build() -> void:
 	var palette: Palette = GameState.PALETTE
@@ -44,6 +68,7 @@ func _build() -> void:
 	ventana.set_anchors_preset(Control.PRESET_CENTER)
 	ventana.custom_minimum_size = Vector2(176, 0)
 	centro.add_child(ventana)
+	_ventana = ventana
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 2)
 	ventana.add_child(col)
@@ -72,6 +97,16 @@ func _build() -> void:
 		AudioManager.play_sfx("click", 3)
 		cerrado.emit())
 	col.add_child(_boton_cerrar)
+	# Build identifier at the bottom of the shell (below the close button):
+	# small and dim (font 6, palette gray); inside the shell so the
+	# fit-scale scales it too. Hardcoded const: it must never be translated
+	# or reformatted (it identifies the exact build in a screenshot).
+	var build_tag := Label.new()
+	build_tag.text = BUILD_TAG
+	build_tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	build_tag.add_theme_font_size_override("font_size", 6)
+	build_tag.add_theme_color_override("font_color", palette.gris)
+	col.add_child(build_tag)
 	_refresh()
 	UIManager.apply_safe_area(margen)
 
@@ -191,3 +226,68 @@ func _caja_tight(relleno: Color, borde: Color, vertical := 4.0) -> StyleBoxFlat:
 	s.content_margin_bottom = vertical
 	s.anti_aliasing = false
 	return s
+
+## Invalidates the cached shell min on viewport resize: the autowrapped card
+## labels wrap against their laid-out width, so the min height is width
+## dependent. _process refills the cache once the shell has been laid out at
+## the new width (the menu.gd _on_viewport_redimension pattern).
+func _on_viewport_redimension() -> void:
+	_min_cache = Vector2.ZERO
+
+func _process(_delta: float) -> void:
+	if _min_cache == Vector2.ZERO:
+		_refrescar_min_cache() # fills as soon as the shell is laid out
+	_fit_tienda() # every frame: container relayouts clobber scale/size/position
+
+## Measures the shell minimum ONCE (menu.gd _refrescar_min_cache pattern).
+## The measurement is only valid once the shell has been laid out at the
+## current width: the autowrapped card labels have a garbage minimum height
+## at size.x = 0 (their whole text unwrapped), so the measurement is refused
+## until the CenterContainer has sized the shell (size.x > 0). The shell
+## width is fixed at 176 px by its custom_minimum_size, so one measurement
+## stays valid across resizes that keep the width; below that width the
+## CenterContainer clamps it and size_changed invalidates the cache anyway.
+func _refrescar_min_cache() -> bool:
+	if _ventana == null or _ventana.size.x <= 0.5:
+		return false
+	_min_cache = _ventana.get_combined_minimum_size()
+	return true
+
+## Uniform fit-scale of the shop shell (menu.gd _fit_menu pattern): the shell
+## (PanelContainer centered by the CenterContainer) is scaled about its
+## top-left pivot by s = clamp(min(1, vis_h/min_h, vis_w/min_w), 0.5, 1) and,
+## when scaled down (s < 1), re-positioned so the scaled visual box (min * s)
+## is centered in the visible rect; its size is pinned to the exact minimum
+## box so the panel background matches the scaled content (the CenterContainer
+## may clamp an oversized child to the canvas size, which would draw the
+## background larger than the content). At s = 1 nothing is applied: the
+## CenterContainer layout stays authoritative and the current look is
+## untouched. Both are re-applied every frame because container relayouts
+## clobber them. Without a ScrollContainer the shop can never show
+## scrollbars; when the shell exceeds the viewport it is scaled down instead
+## (never scroll).
+func _fit_tienda() -> void:
+	var vp := get_viewport()
+	if _ventana == null or vp == null:
+		return
+	# Cached min (measured post-layout); before the first layout any live min
+	# is garbage (autowrap labels at size.x = 0), so the fit is skipped until
+	# the shell has been laid out once (<= 1 frame, invisible).
+	var m := _min_cache
+	if m == Vector2.ZERO:
+		if _ventana.size.x <= 0.5:
+			return
+		m = _ventana.get_combined_minimum_size()
+	if m.x <= 0.0 or m.y <= 0.0:
+		return
+	var vr := vp.get_visible_rect()
+	var s := 1.0
+	if m.y > 0.0:
+		s = minf(s, vr.size.y / m.y)
+	if m.x > 0.0:
+		s = minf(s, vr.size.x / m.x)
+	s = clampf(s, 0.5, 1.0)
+	_ventana.scale = Vector2(s, s)
+	if s < 1.0:
+		_ventana.size = m
+		_ventana.position = vr.position + (vr.size - m * s) / 2.0
