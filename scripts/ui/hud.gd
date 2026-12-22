@@ -17,6 +17,14 @@ var _label_health: Label
 var _label_xp: Label
 var _label_infection: Label
 var _label_result: Label
+## Narrow-canvas header (180 px): the horizontal status row (TIME · DEF ·
+## KILLS · SCAN) overflowed and clipped left+right. _header_vbox stacks two
+## short lines (font 8, autowrap) composed from the original labels' texts;
+## the original labels keep their nodes and update logic, hidden inside the
+## collapsed FilaEstado1 row.
+var _header_vbox: VBoxContainer
+var _label_header1: Label
+var _label_header2: Label
 var _notice: Label
 var _row_weapons: HBoxContainer
 var _row_passives: HBoxContainer
@@ -60,6 +68,7 @@ func _ready() -> void:
 	(_bar_xp as SegmentedBar).color_relleno = palette.amarillo
 	(_bar_infection as SegmentedBar).color_relleno = palette.magenta
 	_label_def.text = tr("HUD_DEF")
+	_compactar_header()
 	_label_result.visible = false
 	_notice.visible = false
 	# HUD inside safe areas (notch/bar margins).
@@ -71,6 +80,41 @@ func _ready() -> void:
 	GameState.state_changed.connect(_on_state_changed)
 	_apply_visibilidad_por_estado()
 	_conectar_arsenal()
+
+## Stacks the header into two short lines whose combined minimum width fits
+## a 180 px canvas: line1 "TIME mm:ss · DEF: …", line2 "Bajas NNNN ·
+## Escaneo NN%". The scene row (FilaEstado1) is hidden but its labels stay
+## in the tree and keep being refreshed by _process (same update logic,
+## same nodes); the stacked lines are composed from their texts.
+func _compactar_header() -> void:
+	var columna := $Margen/Column as VBoxContainer
+	var fila_estado := $Margen/Column/FilaEstado1 as Control
+	if columna == null or fila_estado == null or _header_vbox != null:
+		return
+	fila_estado.visible = false
+	_header_vbox = VBoxContainer.new()
+	_header_vbox.add_theme_constant_override("separation", 0)
+	columna.add_child(_header_vbox)
+	columna.move_child(_header_vbox, 0)
+	_label_header1 = _crear_linea_header()
+	_label_header2 = _crear_linea_header()
+	_header_vbox.add_child(_label_header1)
+	_header_vbox.add_child(_label_header2)
+	_refrescar_lineas_header()
+
+func _crear_linea_header() -> Label:
+	var lb := Label.new()
+	lb.add_theme_font_size_override("font_size", 8)
+	lb.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	lb.custom_minimum_size = Vector2(0, 0)
+	return lb
+
+## Composes the stacked header lines from the refreshed label texts.
+func _refrescar_lineas_header() -> void:
+	if _label_header1 == null or _label_header2 == null:
+		return
+	_label_header1.text = "%s · %s" % [str(_label_time.text), str(_label_def.text)]
+	_label_header2.text = "%s · %s" % [str(_label_kills.text), str(_label_scan.text)]
 
 ## Visibility per state: the HUD is only seen during the run. In MENU,
 ## stage selection and results it stays hidden (web start-screen bugfix:
@@ -125,6 +169,7 @@ func _ranura(icon_path: String, text: String) -> Control:
 	var label := Label.new()
 	label.text = text
 	label.add_theme_font_size_override("font_size", 8)
+	_addar_ancho_min_palabras(label, text)
 	caja.add_child(label)
 	return caja
 
@@ -133,8 +178,23 @@ func _ranura_vacia() -> Control:
 	var label := Label.new()
 	label.text = tr("HUD_EMPTY")
 	label.add_theme_font_size_override("font_size", 8)
+	_addar_ancho_min_palabras(label, tr("HUD_EMPTY"))
 	label.add_theme_color_override("font_color", GameState.PALETTE.linea)
 	return label
+
+## Narrow canvas (180 px): an autowrap label with min width 0 collapses to
+## one character per line when the row squeezes it (observed: the weapon
+## slot rendered vertical). The min width is pinned to the LONGEST WORD so
+## the label wraps between words but never below them.
+func _addar_ancho_min_palabras(label: Label, text: String) -> void:
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	var ancho := 0.0
+	var fuente: Font = label.get_theme_font("font")
+	if fuente != null:
+		for palabra in text.split(" "):
+			ancho = maxf(ancho, fuente.get_string_size(palabra, \
+					HORIZONTAL_ALIGNMENT_LEFT, -1.0, 8).x)
+	label.custom_minimum_size = Vector2(ancho, 0)
 
 func _on_level_up(_level: int) -> void:
 	AudioManager.play_sfx("level_up", 5)
@@ -169,6 +229,7 @@ func _process(delta: float) -> void:
 			int(GameState.time / 60.0), int(GameState.time) % 60]
 	_label_kills.text = "%s %04d" % [tr("HUD_KILLS"), GameState.kills]
 	_label_scan.text = "%s %d%%" % [tr("HUD_SCAN"), int(round(GameState.progress_scan() * 100.0))]
+	_refrescar_lineas_header() # stacked narrow-canvas header lines
 	# Infection level (T8, S5): own segmented bar + kit magenta
 	# color (besides the length, legible without relying on color alone).
 	_bar_infection.set_proption(GameState.infection / 100.0)

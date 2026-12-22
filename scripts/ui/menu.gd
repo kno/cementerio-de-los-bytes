@@ -39,6 +39,13 @@ var _consola_lista := false
 ## botones no se muevan con la consola).
 var _cursor_t := 0.0
 var _cursor_encendido := true
+## Cached Column minimum measured ONCE with the FINAL console text applied
+## (_medir_min_consola). The fit-scale s is computed from this cache, so the
+## scale/position are stable while the console types: the old every-frame
+## recompute of get_combined_minimum_size() tracked the typed prefix (the
+## min width grew 137 -> 175 px while typing) and made the whole menu
+## wobble left/right (menu wobble bugfix).
+var _min_cache := Vector2.ZERO
 
 func _ready() -> void:
 	layer = 10
@@ -99,6 +106,7 @@ func _ready() -> void:
 		sta.text = _consola_status[i]
 		sta.visible = false
 	_consola_text = "\n".join(_consola_left)
+	# The fit-scale cache is measured with the FINAL text (see _min_cache).
 	# QUIT on web: the browser does not allow closing the tab, so the
 	# button stays disabled and keeps its SHORT text (the long concatenated
 	# "SALIR · SALIR NO DISPONIBLE EN WEB" clipped on narrow canvases,
@@ -154,9 +162,16 @@ func _ready() -> void:
 	# more a frame later (post-layout) and while the console types (its min
 	# width grows with the typed text: 137 -> 175 px measured at 390x844).
 	var vp := get_viewport()
-	if vp != null and not vp.size_changed.is_connected(_fit_menu):
-		vp.size_changed.connect(_fit_menu)
+	if vp != null and not vp.size_changed.is_connected(_on_viewport_redimension):
+		vp.size_changed.connect(_on_viewport_redimension)
+	# The cache cannot be measured inside _ready: the autowrap labels have no
+	# laid-out width yet (size.x = 0 -> their wrapped minimum height blows up,
+	# 1283 px observed), so it is (re)filled by _refrescar_min_cache() once the
+	# Column has been laid out at the current width (first frame, viewport
+	# resize, completar_consola).
+	_min_cache = Vector2.ZERO
 	_fit_menu()
+	_refrescar_min_cache()
 	call_deferred("_fit_menu")
 	%AchButton.pressed.connect(func() -> void:
 		AudioManager.play_sfx("click", 3)
@@ -206,7 +221,70 @@ func completar_consola() -> void:
 	_consola_idx = _consola_total()
 	_consola_lista = true
 	_aplicar_consola()
-	_fit_menu() # the min size grew with the full text: refit the scale.
+	# The cache already holds the full-text min; recompute anyway (cheap and
+	# idempotent) so a stale cache can never survive, then refit.
+	_refrescar_min_cache(true)
+	_fit_menu()
+
+## Measures the Column minimum ONCE with the FINAL console text applied:
+## temporarily sets the 4 ConTxt labels to their full left texts and their
+## status labels visible, reads get_combined_minimum_size() and restores
+## the current (empty/typed) state. The fit-scale must not depend on the
+## typed prefix (the menu wobble bugfix): with the cache the every-frame
+## re-application of scale/position becomes idempotent and stable.
+func _medir_min_consola() -> Vector2:
+	var col := get_node_or_null("Margen/Column") as Control
+	if col == null or _consola_left.is_empty():
+		return Vector2.ZERO
+	var guardados_texto: Array = []
+	var guardados_vis: Array = []
+	for i in _consola_left.size():
+		var txt: Label = get_node_or_null("%ConTxt" + str(i + 1))
+		if txt == null:
+			continue
+		var sta: Label = get_node_or_null("%ConSta" + str(i + 1))
+		guardados_texto.append(txt.text)
+		guardados_vis.append(sta.visible if sta != null else false)
+		txt.text = str(_consola_left[i])
+		if sta != null:
+			sta.visible = true
+	var m := col.get_combined_minimum_size()
+	for i in guardados_texto.size():
+		var txt: Label = get_node("%ConTxt" + str(i + 1))
+		txt.text = guardados_texto[i]
+		var sta: Label = get_node_or_null("%ConSta" + str(i + 1))
+		if sta != null:
+			sta.visible = guardados_vis[i]
+	return m
+
+## Refreshes the cached Column min (the min depends on the viewport width:
+## autowrap widths and Title2's custom min are measured from the viewport).
+## The measurement is only valid once the Column has been laid out at the
+## CURRENT width (the autowrap labels wrap against their laid-out width; at
+## size.x = 0 or a stale width their wrapped minimum height is garbage). So
+## the refresh is rejected until the Column width equals the width the
+## MarginContainer will give it at this viewport; `force` bypasses the guard
+## (completar_consola runs post-layout).
+func _refrescar_min_cache(force: bool = false) -> bool:
+	var col := get_node_or_null("Margen/Column") as Control
+	var margen := get_node_or_null("Margen") as Control
+	if col == null or margen == null:
+		return false
+	if not force:
+		var esperado := margen.size.x - \
+				margen.get_theme_constant("margin_left") - \
+				margen.get_theme_constant("margin_right")
+		if absf(col.size.x - esperado) > 0.5:
+			return false # not laid out at the current width yet
+	_min_cache = _medir_min_consola()
+	return true
+
+func _on_viewport_redimension() -> void:
+	# Invalidate and refit: the cache is refilled by _process once the Column
+	# has been laid out at the new width (1 frame of live-min fallback).
+	_min_cache = Vector2.ZERO
+	_refrescar_min_cache()
+	_fit_menu()
 
 ## Uniform fit-scale of the menu column: s = min(1, vis_h/min_h, vis_w/min_w)
 ## clamped to >= 0.5, applied as Column.scale about its top-left pivot
@@ -235,7 +313,13 @@ func _fit_menu() -> void:
 		margen.position = Vector2.ZERO
 	var vr := vp.get_visible_rect()
 	var vis := vr.size
-	var m := col.get_combined_minimum_size()
+	# Cached min (final console text): s and the centering offset are stable
+	# while the console types. Until the cache is filled (first frames after
+	# _ready/resize, before the Column is laid out at the current width) the
+	# live min is used as a fallback, same as the pre-cache behavior.
+	var m := _min_cache
+	if m == Vector2.ZERO:
+		m = col.get_combined_minimum_size()
 	var s := 1.0
 	if m.y > 0.0:
 		s = minf(s, vis.y / m.y)
@@ -281,6 +365,8 @@ func _refrescar_record() -> void:
 	%MaxVal.text = "N.%d" % max_level
 
 func _process(delta: float) -> void:
+	if _min_cache == Vector2.ZERO:
+		_refrescar_min_cache() # fills as soon as the Column is laid out
 	# Cursor del título (mock): parpadeo cada 0.5 s alternando la opacidad
 	# (ver _cursor_encendido: la visibilidad sacaría el ColorRect del layout
 	# del HBox y movería el menú entero).
