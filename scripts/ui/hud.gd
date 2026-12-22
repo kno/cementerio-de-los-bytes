@@ -28,6 +28,14 @@ var _label_header2: Label
 var _notice: Label
 var _row_weapons: HBoxContainer
 var _row_passives: HBoxContainer
+## Equipment grids (narrow canvas): the scene rows (WeaponsRow/PassivesRow,
+## HBoxContainer — kept for the % lookups) each hold a single 2-column
+## GridContainer; slots wrap in rows of 2 and the total width is fixed by
+## the cells (2 × 88 px = 176 px = Margen/Column), not by the number of
+## improvements. Without it, the horizontal HBox rows overflowed as the run
+## added weapons/passives (icons pushed out of frame, header misaligned).
+var _grid_weapons: GridContainer
+var _grid_passives: GridContainer
 var _row_boss: HBoxContainer
 var _label_boss: Label
 var _bar_boss: ProgressBar
@@ -79,6 +87,7 @@ func _ready() -> void:
 	# MENU/FIN so its bars are not drawn over the menus.
 	GameState.state_changed.connect(_on_state_changed)
 	_apply_visibilidad_por_estado()
+	_preparar_grids_equipamiento()
 	_conectar_arsenal()
 
 ## Stacks the header into two short lines whose combined minimum width fits
@@ -132,69 +141,90 @@ func _conectar_arsenal() -> void:
 		_arsenal.arsenal_cambiado.connect(_refresh_equipment)
 		_refresh_equipment()
 
+## Cell width of an equipment slot: two of these fit exactly the 176 px of
+## Margen/Column on the 180 px canvas (2 px margin each side), so the
+## equipment grids never overflow no matter how full the arsenal is.
+const ANCHO_CELDA_EQUIPO := 88.0
+
+## Puts a 2-column GridContainer inside each scene row (WeaponsRow/
+## PassivesRow keep their HBoxContainer type and unique names; the grid is
+## their single child). Slots then wrap in rows of 2 instead of piling up
+## horizontally out of the canvas.
+func _preparar_grids_equipamiento() -> void:
+	_grid_weapons = _crear_grid_equipo(_row_weapons)
+	_grid_passives = _crear_grid_equipo(_row_passives)
+
+func _crear_grid_equipo(row: Container) -> GridContainer:
+	if row == null:
+		return null
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("separation", 0)
+	row.add_child(grid)
+	return grid
+
 ## Rebuilds the weapon and passive slots (only when the arsenal changes):
 ## icon + name + level (N.2, N.1...); if free slots remain a EMPTY slot
-## is added (mock S5: "N.2  N.1  EMPTY").
+## is added (mock S5: "N.2  N.1  EMPTY"). Cells go into the 2-column grids.
 func _refresh_equipment() -> void:
-	if _arsenal == null or _row_weapons == null:
+	if _arsenal == null or _grid_weapons == null or _grid_passives == null:
 		return
-	for h in _row_weapons.get_children():
+	for h in _grid_weapons.get_children():
 		h.queue_free()
-	for h in _row_passives.get_children():
+	for h in _grid_passives.get_children():
 		h.queue_free()
 	for a in _arsenal.weapons:
 		var a_dict: Dictionary = a
-		_row_weapons.add_child(_ranura(str(a_dict["data"].icono), \
+		_grid_weapons.add_child(_ranura(str(a_dict["data"].icono), \
 				"%s N.%d" % [str(a_dict["data"].name), int(a_dict["level"])]))
 	for p in _arsenal.passives:
 		var p_dict: Dictionary = p
-		_row_passives.add_child(_ranura(str(p_dict["data"].icono), \
+		_grid_passives.add_child(_ranura(str(p_dict["data"].icono), \
 				"%s N.%d" % [tr(str(p_dict["data"].name_clave)), int(p_dict["level"])]))
 	if _arsenal.weapons.size() < Arsenal.MAX_ARMAS:
-		_row_weapons.add_child(_ranura_vacia())
+		_grid_weapons.add_child(_ranura_vacia())
 	if _arsenal.passives.size() < Arsenal.MAX_PASIVOS:
-		_row_passives.add_child(_ranura_vacia())
+		_grid_passives.add_child(_ranura_vacia())
 
-## Equipment slot: icon + text (name and level) at 8 px.
+## Equipment slot (grid cell): icon + name and level on a single line.
+## The cell has a bounded min width (88 px, two per row fit the 176 px of
+## Margen/Column); the icon (12 px, size_flags 0) can never be collapsed by
+## the cell, and the label (font 7, autowrap OFF, clipped, size_flags 3)
+## shrinks to the cell's remaining width instead of stretching it out.
 func _ranura(icon_path: String, text: String) -> Control:
 	var caja := HBoxContainer.new()
 	caja.add_theme_constant_override("separation", 1)
+	caja.custom_minimum_size = Vector2(ANCHO_CELDA_EQUIPO, 0)
 	var icono := TextureRect.new()
 	icono.custom_minimum_size = Vector2(12, 12)
 	icono.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	icono.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	icono.size_flags_horizontal = 0 # fixed: the cell never collapses the icon
 	if icon_path != "" and ResourceLoader.exists(icon_path):
 		icono.texture = load(icon_path)
 	caja.add_child(icono)
 	var label := Label.new()
 	label.text = text
-	label.add_theme_font_size_override("font_size", 8)
-	_addar_ancho_min_palabras(label, text)
+	label.add_theme_font_size_override("font_size", 7)
+	# Single line clipped to the cell: without clip_text a Label reports the
+	# full text width as its minimum (80 px for the longest name at font 7),
+	# which would push the cell (and the grid) past the 176 px of the canvas.
+	label.clip_text = true
+	label.size_flags_horizontal = 3 # fills and shrinks to the remaining width
 	caja.add_child(label)
 	return caja
 
-## Free slot: EMPTY arsenal gap (dimmed name, no icon).
+## Free slot: EMPTY arsenal gap (dimmed name, no icon). Also a grid cell
+## (same bounded width) so the EMPTY slots keep the columns aligned.
 func _ranura_vacia() -> Control:
+	var caja := HBoxContainer.new()
+	caja.custom_minimum_size = Vector2(ANCHO_CELDA_EQUIPO, 0)
 	var label := Label.new()
 	label.text = tr("HUD_EMPTY")
 	label.add_theme_font_size_override("font_size", 8)
-	_addar_ancho_min_palabras(label, tr("HUD_EMPTY"))
 	label.add_theme_color_override("font_color", GameState.PALETTE.linea)
-	return label
-
-## Narrow canvas (180 px): an autowrap label with min width 0 collapses to
-## one character per line when the row squeezes it (observed: the weapon
-## slot rendered vertical). The min width is pinned to the LONGEST WORD so
-## the label wraps between words but never below them.
-func _addar_ancho_min_palabras(label: Label, text: String) -> void:
-	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	var ancho := 0.0
-	var fuente: Font = label.get_theme_font("font")
-	if fuente != null:
-		for palabra in text.split(" "):
-			ancho = maxf(ancho, fuente.get_string_size(palabra, \
-					HORIZONTAL_ALIGNMENT_LEFT, -1.0, 8).x)
-	label.custom_minimum_size = Vector2(ancho, 0)
+	caja.add_child(label)
+	return caja
 
 func _on_level_up(_level: int) -> void:
 	AudioManager.play_sfx("level_up", 5)
