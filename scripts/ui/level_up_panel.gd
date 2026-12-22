@@ -11,12 +11,14 @@ extends CanvasLayer
 ## Cabecera compacta de dos líneas: título "SUBIDA DE LEVEL · N.x → N.y"
 ## font 9 cian en una línea + "TU BUILD <x>" font 7 gris a la derecha con
 ## autowrap (los arsenales largos de final se pliegan en vez de ensanchar
-## la ventana). Cada card es ~70-85 px: row 1 icono(12px)+tag+name+estado
-## (N.x → N.y / NUEVO) a la derecha, row 2 descripción font 7 en una línea
-## (clip con elipsis), row 3 stats font 7 inline ("Daño 6 · Cadencia 1/s"
-## o "Daño 10 → 16") y row de acciones (Instalar / Poner en quarantine)
-## como HBox inferior de 44 px táctil con styleboxes tight del kit (cinco
-## estados, patrón stage_select.gd _compactar_boton). El pie REINTENTAR /
+## la ventana). Cada card es ~90 px: row 1 icono(12px)+tag a la izquierda +
+## estado (N.x → N.y / NUEVO) alineado a la derecha (separación 4), row 2
+## nombre del weapon/passive font 8 a ancho completo en una línea (clip con
+## elipsis), row 3 descripción font 7 en una línea (clip con elipsis), row 4
+## stats font 7 inline ("Daño 6 · Cadencia 1/s" o "Daño 10 → 16") y row de
+## acciones (Instalar / Poner en quarantine) como HBox inferior de 44 px
+## táctil con styleboxes tight del kit (cinco estados, patrón stage_select.gd
+## _compactar_boton). El pie REINTENTAR /
 ## OMITIR +50 XP es un HBox inferior de 44 px táctil.
 ##
 ## En lienzos más cortos que la carcasa, el panel se escala uniforme
@@ -125,7 +127,7 @@ func _build_ui() -> void:
 	_ventana.custom_minimum_size = Vector2(ANCHO_VENTANA, 0)
 	centro.add_child(_ventana)
 	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation", 2)
+	column.add_theme_constant_override("separation", 1)
 	_ventana.add_child(column)
 	_column = column
 	# Cabecera línea 1: título font 9 cian, UNA línea (autowrap sólo como
@@ -154,7 +156,7 @@ func _build_ui() -> void:
 	# Opciones SIN scroll: la lista vive directa en la columna (las cards
 	# compactas + fit-scale garantizan que todo cabe).
 	_container = VBoxContainer.new()
-	_container.add_theme_constant_override("separation", 2)
+	_container.add_theme_constant_override("separation", 1)
 	_container.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	column.add_child(_container)
 	# Compat node fuera del árbol (check_project.gd S6): el pie "TOCA UNA
@@ -362,20 +364,25 @@ func _build_card(op: Dictionary) -> Control:
 	var type: String = op.get("type", "")
 	var path: String = op.get("path", "")
 	var data = load(path) # WeaponData o PassiveData según el type
-	# Card compacta (contrato sin scroll, ~70-85 px): shell tight del kit y
-	# tres rows de texto + row de acciones de 44 px.
+	# Card compacta (contrato sin scroll, ~90 px): shell tight del kit y
+	# cuatro rows de texto + row de acciones de 44 px. Separación 0 entre
+	# rows y margen vertical 1 px del stylebox: el presupuesto de altura del
+	# shell (352 px de ui_layout_check) exige que cada card se quede en ~90 px
+	# con la row de acciones de 44 px; las line boxes de las fuentes ya llevan
+	# su leading, así que el texto no toca el borde.
 	var card := PanelContainer.new()
 	card.add_theme_stylebox_override("panel",
-			_caja_tight(palette.panel, palette.linea, 2.0))
+			_caja_tight(palette.panel, palette.linea, 1.0))
 	var column_card := VBoxContainer.new()
-	column_card.add_theme_constant_override("separation", 1)
+	column_card.add_theme_constant_override("separation", 0)
 	card.add_child(column_card)
-	# Row 1: icono (12 px, flags fijos) + tag de tipo + name/level + estado
-	# (N.x → N.y / NUEVO) a la derecha. Tag y estado sin autowrap (su mínimo
-	# es el texto entero y son cortos); el name expande y se pliega sólo si
-	# el ancho aprieta de verdad.
+	# Row 1: icono (12 px, flags fijos) + tag de tipo a la izquierda + estado
+	# (N.x → N.y / NUEVO) alineado a la derecha (separación 4). Tag y estado
+	# sin autowrap (su mínimo es el texto entero y son cortos). El nombre ya
+	# NO vive en esta row: ocupa su propia línea a ancho completo (row 2) para
+	# nunca plegarse en columna estrecha ni pegar al tag.
 	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 2)
+	row.add_theme_constant_override("separation", 4)
 	column_card.add_child(row)
 	var icono := TextureRect.new()
 	icono.custom_minimum_size = Vector2(12, 12)
@@ -394,24 +401,30 @@ func _build_card(op: Dictionary) -> Control:
 	label_type.add_theme_color_override("font_color", \
 			palette.amarillo if type == "evolucion" else palette.cian)
 	row.add_child(label_type)
-	var label_name := Label.new()
-	label_name.text = _name_op(type, data)
-	label_name.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	label_name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	label_name.add_theme_font_size_override("font_size", 8)
-	row.add_child(label_name)
 	# Estado (S6): salto actual → siguiente en mejoras y "NUEVO" en options
-	# nuevas/evolución; a la derecha de la row.
+	# nuevas/evolución; a la derecha de la row (expand + alineación derecha).
 	var arrow := Label.new()
 	arrow.text = _text_flecha(type, data)
-	arrow.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	arrow.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	arrow.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	arrow.add_theme_font_size_override("font_size", 7)
 	arrow.add_theme_color_override("font_color", palette.amarillo)
 	row.add_child(arrow)
-	# Row 2: qué hace la mejora (línea de contexto de la descripción del
+	# Row 2: nombre del weapon/passive a ancho completo, font 8 en UNA línea
+	# con clip y elipsis (autowrap + max_lines 1: el mínimo width es la
+	# palabra más larga, nunca ensancha la ventana; en su propia row nunca
+	# queda atrapado en una columna estrecha).
+	var label_name := Label.new()
+	label_name.text = _name_op(type, data)
+	label_name.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label_name.max_lines_visible = 1
+	label_name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS_FORCE
+	label_name.add_theme_font_size_override("font_size", 8)
+	column_card.add_child(label_name)
+	# Row 3: qué hace la mejora (línea de contexto de la descripción del
 	# recurso), font 7 en UNA línea con clip y elipsis (autowrap + max_lines
 	# 1: el mínimo width es la palabra más larga, nunca ensancha la ventana).
-	# Row 3: stats reales del recurso inline ("Daño 6 · Cadencia 1/s" o
+	# Row 4: stats reales del recurso inline ("Daño 6 · Cadencia 1/s" o
 	# "Daño 10 → 16"), font 7, mismo clip.
 	var lineas := _lineas_descripcion(type, data)
 	var label_desc := Label.new()
